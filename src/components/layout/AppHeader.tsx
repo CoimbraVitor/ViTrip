@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Compass, LogOut, Sparkles, Users } from "lucide-react";
+import { Compass, KeyRound, LogOut, Sparkles, Users } from "lucide-react";
 
 interface AppHeaderProps {
   mode: "demo" | "auth";
@@ -53,7 +53,14 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#0F4C5C] transition hover:bg-[#F8F9FA]"
               >
                 <Users className="h-4 w-4" aria-hidden="true" />
-                <span>Viajantes</span>
+                <span className="hidden sm:inline">Viajantes</span>
+              </Link>
+              <Link
+                href="/settings"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#0F4C5C] transition hover:bg-[#F8F9FA]"
+              >
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">IA / BYOK</span>
               </Link>
               <Link
                 href="/demo"

@@ -20,6 +20,7 @@ import {
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import { HotelOptionsBoard } from "@/components/wallet/HotelOptionsBoard";
 import { DayItineraryMapView } from "@/components/itinerary/DayItineraryMapView";
+import { DemoRagChatCard } from "@/components/demo/DemoRagChatCard";
 
 type DemoTab = "wallet" | "hotels" | "itinerary" | "personas";
 
@@ -233,6 +234,8 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                 })}
               </div>
             </section>
+
+            <DemoRagChatCard />
           </div>
         ) : null}
       </div>

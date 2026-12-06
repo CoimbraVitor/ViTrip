@@ -9,10 +9,12 @@ import {
   Plane,
   Plus,
   Settings2,
+  Sparkles,
   Trash2,
   Users,
   Wallet,
 } from "lucide-react";
+import type { TripAlert, TripDocument } from "@/domain/ai";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { TravelerProfile } from "@/domain/traveler";
 import {
@@ -35,8 +37,9 @@ import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import { HotelOptionsBoard } from "@/components/wallet/HotelOptionsBoard";
 import { TripItineraryTab } from "@/components/trips/TripItineraryTab";
 import { TripTravelersTab } from "@/components/trips/TripTravelersTab";
+import { TripAiRagTab } from "@/components/trips/TripAiRagTab";
 
-type DetailTab = "wallet" | "hotels" | "map" | "travelers" | "settings";
+type DetailTab = "wallet" | "hotels" | "map" | "travelers" | "ai" | "settings";
 
 const initialResult: ActionResult = { ok: false, error: null };
 
@@ -45,6 +48,8 @@ interface TripDetailClientProps {
   itineraryDays: ItineraryDay[];
   linkedTravelers: TravelerProfile[];
   allTravelers: TravelerProfile[];
+  alerts: TripAlert[];
+  documents: TripDocument[];
   phase2Warning?: string | null;
 }
 
@@ -53,6 +58,8 @@ export function TripDetailClient({
   itineraryDays,
   linkedTravelers,
   allTravelers,
+  alerts,
+  documents,
   phase2Warning,
 }: TripDetailClientProps) {
   const selectedHotel = getSelectedHotel(trip.hotelOptions);
@@ -149,14 +156,15 @@ export function TripDetailClient({
 
       <nav
         aria-label="Seções da viagem"
-        className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5"
+        className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
       >
         {(
           [
             { id: "wallet", label: "Carteira", icon: Wallet },
-            { id: "hotels", label: "Hotéis (A/B/C)", icon: Building2 },
+            { id: "hotels", label: "Hotéis", icon: Building2 },
             { id: "map", label: "Mapa & Roteiro", icon: Map },
             { id: "travelers", label: "Viajantes", icon: Users },
+            { id: "ai", label: "IA & Docs", icon: Sparkles },
             { id: "settings", label: "Editar Dados", icon: Settings2 },
           ] as const
         ).map(({ id, label, icon: Icon }) => {
@@ -429,6 +437,14 @@ export function TripDetailClient({
             tripId={trip.id}
             linkedTravelers={linkedTravelers}
             allTravelers={allTravelers}
+          />
+        ) : null}
+
+        {tab === "ai" ? (
+          <TripAiRagTab
+            tripId={trip.id}
+            initialAlerts={alerts}
+            initialDocuments={documents}
           />
         ) : null}
 
