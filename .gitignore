@@ -1,0 +1,57 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Next.js & Build Outputs
+/.next/
+/out/
+/build
+/dist
+/.netlify
+/.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# Testing & Coverage
+/coverage
+/playwright-report
+/test-results
+
+# Environment Variables & Secrets (STRICT ZERO-SECRET POLICY)
+.env
+.env.*
+!.env.example
+.mcp.json
+*.pem
+*.key
+*.p12
+*.crt
+
+# User Uploaded Documents & Private Data (STRICT ZERO-PII POLICY)
+*.pdf
+/uploads
+/tmp
+/scratch
+
+# Supabase Local
+/supabase/.branches
+/supabase/.temp
+
+# Logs & OS Artifacts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+.idea/
