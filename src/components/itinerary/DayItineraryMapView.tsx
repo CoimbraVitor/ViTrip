@@ -87,7 +87,7 @@ export function DayItineraryMapView({
 
   if (!currentDay) {
     return (
-      <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-6 text-center text-sm text-[#475569]">
+      <div className="rounded-2xl border border-dashed border-black/[0.12] bg-[#FFFFFF] p-6 text-center text-sm text-[#515154]">
         Nenhum dia cadastrado ainda. Crie o Dia 1 para ver a rota no mapa e onde comer por perto.
       </div>
     );
@@ -102,10 +102,10 @@ export function DayItineraryMapView({
 
   return (
     <div className="space-y-5">
-      {/* Compact controls bar: Day selector + Dining category filter */}
+      {/* Segmented day selector + compact dining filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div
-          className="flex flex-wrap gap-1.5"
+          className="inline-flex flex-wrap gap-1 rounded-2xl bg-black/[0.05] p-1"
           role="tablist"
           aria-label="Dias do roteiro"
         >
@@ -116,10 +116,10 @@ export function DayItineraryMapView({
               role="tab"
               aria-selected={currentDay.dayNumber === day.dayNumber}
               onClick={() => selectDay(day.dayNumber)}
-              className={`min-h-11 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+              className={`vitrip-press min-h-11 rounded-xl px-4 text-sm font-semibold tabular-nums ${
                 currentDay.dayNumber === day.dayNumber
-                  ? "bg-[#0F4C5C] text-white"
-                  : "border border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:bg-[#F8F9FA]"
+                  ? "bg-[#FFFFFF] text-[#1D1D1F] shadow-[0_1px_2px_rgba(29,29,31,0.1)]"
+                  : "text-[#515154] hover:text-[#1D1D1F]"
               }`}
             >
               Dia {day.dayNumber}
@@ -144,10 +144,10 @@ export function DayItineraryMapView({
               type="button"
               onClick={() => setFoodFilter(item.id)}
               aria-pressed={foodFilter === item.id}
-              className={`min-h-11 rounded-lg px-3 text-xs font-semibold transition-colors ${
+              className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold ${
                 foodFilter === item.id
-                  ? "bg-[#C2510E] text-white"
-                  : "border border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:bg-[#F8F9FA]"
+                  ? "bg-[#0066CC] text-white"
+                  : "border border-black/[0.08] bg-[#FFFFFF] text-[#1D1D1F] hover:bg-[#F5F5F7]"
               }`}
             >
               {item.label}
@@ -156,7 +156,7 @@ export function DayItineraryMapView({
         </div>
       </div>
 
-      {/* Interactive Leaflet Map (ssr: false, OpenStreetMap) */}
+      {/* Interactive Apple Maps-style Leaflet Map */}
       <TripDayMap
         hotel={hotel}
         attractions={currentDay.attractions}
@@ -167,17 +167,17 @@ export function DayItineraryMapView({
 
       {/* Day Header directly on canvas */}
       <div className="pt-1">
-        <h2 className="text-lg font-bold text-[#0F172A]">
+        <h2 className="text-xl font-semibold tracking-tight text-[#1D1D1F] tabular-nums">
           Dia {currentDay.dayNumber}: {currentDay.title}
         </h2>
         {currentDay.summary ? (
-          <p className="mt-1 text-sm text-[#475569]">{currentDay.summary}</p>
+          <p className="mt-1 text-sm text-[#515154]">{currentDay.summary}</p>
         ) : null}
       </div>
 
-      {/* Attractions — flat 1px cards, zero nested cards inside */}
+      {/* Attractions — flat 1px Apple HIG cards, zero nested cards inside */}
       {currentDay.attractions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-6 text-center text-sm text-[#475569]">
+        <div className="rounded-2xl border border-dashed border-black/[0.12] bg-[#FFFFFF] p-6 text-center text-sm text-[#515154]">
           Nenhuma atração cadastrada neste dia.
         </div>
       ) : null}
@@ -193,10 +193,10 @@ export function DayItineraryMapView({
           <article
             key={attr.id}
             data-selected={isSelected ? "true" : "false"}
-            className={`rounded-xl bg-[#FFFFFF] p-5 transition-colors ${
+            className={`rounded-2xl bg-[#FFFFFF] p-5 transition-[border-color] duration-150 ${
               isSelected
-                ? "border-2 border-[#0F4C5C]"
-                : "border border-[#E2E8F0]"
+                ? "border-2 border-[#0066CC]"
+                : "border border-black/[0.08]"
             }`}
           >
             <div className="flex items-start justify-between gap-3">
@@ -205,16 +205,18 @@ export function DayItineraryMapView({
                   type="button"
                   onClick={() => setSelectedAttractionId(attr.id)}
                   aria-label={`Destacar parada ${attr.orderIndex} no mapa`}
-                  className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0F4C5C] text-xs font-bold text-white"
+                  className={`vitrip-press mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white tabular-nums ${
+                    isSelected ? "bg-[#1D1D1F]" : "bg-[#0066CC]"
+                  }`}
                 >
                   {attr.orderIndex}
                 </button>
                 <div>
-                  <h3 className="text-base font-bold text-[#0F172A]">
+                  <h3 className="text-base font-semibold tracking-tight text-[#1D1D1F]">
                     {attr.name}
                   </h3>
                   {attr.description ? (
-                    <p className="mt-1 text-sm text-[#475569]">
+                    <p className="mt-1 text-sm text-[#515154]">
                       {attr.description}
                     </p>
                   ) : null}
@@ -225,7 +227,7 @@ export function DayItineraryMapView({
                 <button
                   type="button"
                   onClick={() => onDeleteAttraction(attr.id)}
-                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-red-200 text-red-700 transition-colors hover:bg-red-50"
+                  className="vitrip-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-red-200 text-[#C91D2A] hover:bg-red-50"
                   aria-label={`Remover atração ${attr.name}`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -234,23 +236,23 @@ export function DayItineraryMapView({
             </div>
 
             {attr.bestTimeToVisit || attr.curiosities ? (
-              <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-3.5 text-sm sm:grid-cols-2">
+              <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-black/[0.06] pt-3.5 text-sm sm:grid-cols-2">
                 {attr.bestTimeToVisit ? (
                   <div>
-                    <dt className="text-xs font-semibold text-[#0F4C5C]">
+                    <dt className="text-xs font-semibold text-[#0066CC]">
                       Melhor horário
                     </dt>
-                    <dd className="mt-0.5 text-xs text-[#0F172A]">
+                    <dd className="mt-0.5 text-xs text-[#1D1D1F]">
                       {attr.bestTimeToVisit}
                     </dd>
                   </div>
                 ) : null}
                 {attr.curiosities ? (
                   <div>
-                    <dt className="text-xs font-semibold text-[#0F4C5C]">
+                    <dt className="text-xs font-semibold text-[#0066CC]">
                       Curiosidade
                     </dt>
-                    <dd className="mt-0.5 text-xs text-[#0F172A]">
+                    <dd className="mt-0.5 text-xs text-[#1D1D1F]">
                       {attr.curiosities}
                     </dd>
                   </div>
@@ -259,13 +261,13 @@ export function DayItineraryMapView({
             ) : null}
 
             {attr.physicalEffortWarning ? (
-              <div className="mt-3.5 flex items-start gap-2.5 rounded-lg bg-[#FFF4EC] p-3 text-sm text-[#0F172A]">
+              <div className="mt-3.5 flex items-start gap-2.5 rounded-xl bg-[#FFF7ED] p-3 text-sm text-[#1D1D1F]">
                 <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#B84B0A]"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#B94A00]"
                   aria-hidden="true"
                 />
                 <p className="text-xs leading-relaxed">
-                  <strong className="text-[#B84B0A]">
+                  <strong className="text-[#B94A00]">
                     Alerta de esforço físico:
                   </strong>{" "}
                   {attr.physicalEffortWarning}
@@ -282,7 +284,7 @@ export function DayItineraryMapView({
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0F4C5C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#0A3642]"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
               >
                 <MapPin className="h-4 w-4" aria-hidden="true" />
                 Google Maps
@@ -295,7 +297,7 @@ export function DayItineraryMapView({
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F8F9FA]"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.1] bg-[#FFFFFF] px-4 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
               >
                 <Car className="h-4 w-4" aria-hidden="true" />
                 Chamar Uber
@@ -303,17 +305,17 @@ export function DayItineraryMapView({
             </div>
 
             {/* Nearby Dining — clean hairline-divided rows (zero nested cards!) */}
-            <div className="mt-5 border-t border-[#E2E8F0] pt-4">
-              <h4 className="text-xs font-semibold text-[#475569]">
+            <div className="mt-5 border-t border-black/[0.06] pt-4">
+              <h4 className="text-xs font-semibold text-[#515154] tabular-nums">
                 Onde comer por perto ({filteredDining.length})
               </h4>
 
               {filteredDining.length === 0 ? (
-                <p className="mt-2 text-xs text-[#475569]">
+                <p className="mt-2 text-xs text-[#515154]">
                   Nenhuma opção nesta categoria perto desta parada.
                 </p>
               ) : (
-                <ul className="mt-2 divide-y divide-[#E2E8F0]">
+                <ul className="mt-2 divide-y divide-black/[0.06]">
                   {filteredDining.map((food) => (
                     <li
                       key={food.id}
@@ -321,18 +323,24 @@ export function DayItineraryMapView({
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline gap-2">
-                          <span className="text-sm font-semibold text-[#0F172A]">
+                          <span className="text-sm font-semibold text-[#1D1D1F]">
                             {food.name}
                           </span>
-                          <span className="text-xs font-semibold text-[#0F4C5C]">
+                          <span
+                            className={`text-xs font-semibold ${
+                              food.category === "must_try"
+                                ? "text-[#B94A00]"
+                                : "text-[#0066CC]"
+                            }`}
+                          >
                             {DINING_CATEGORY_LABELS[food.category]}
                           </span>
-                          <span className="text-xs text-[#475569]">
+                          <span className="text-xs text-[#515154] tabular-nums">
                             {food.priceRange} · {food.walkingMinutes} min a pé
                           </span>
                         </div>
                         {food.specialty ? (
-                          <p className="mt-0.5 text-xs text-[#475569]">
+                          <p className="mt-0.5 text-xs text-[#515154]">
                             {food.specialty}
                           </p>
                         ) : null}
@@ -347,7 +355,7 @@ export function DayItineraryMapView({
                           })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#CBD5E1] px-2.5 text-xs font-semibold text-[#0F4C5C] transition-colors hover:bg-[#F8F9FA]"
+                          className="vitrip-press inline-flex min-h-10 items-center gap-1 rounded-xl border border-black/[0.1] px-3 text-xs font-semibold text-[#0066CC] hover:bg-[#F5F5F7]"
                         >
                           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                           Maps
@@ -360,7 +368,7 @@ export function DayItineraryMapView({
                           })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#CBD5E1] px-2.5 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F8F9FA]"
+                          className="vitrip-press inline-flex min-h-10 items-center gap-1 rounded-xl border border-black/[0.1] px-3 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
                         >
                           <Car className="h-3.5 w-3.5" aria-hidden="true" />
                           Uber
@@ -369,7 +377,7 @@ export function DayItineraryMapView({
                           <button
                             type="button"
                             onClick={() => onDeleteDining(food.id)}
-                            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-red-200 text-red-700 transition-colors hover:bg-red-50"
+                            className="vitrip-press inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-red-200 text-[#C91D2A] hover:bg-red-50"
                             aria-label={`Remover ${food.name}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

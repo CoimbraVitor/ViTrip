@@ -104,29 +104,33 @@ export function TripDetailClient({
     <main className="mx-auto max-w-5xl px-4 py-6 pb-16">
       <Link
         href="/trips"
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0F4C5C] transition-colors hover:text-[#0A3642]"
+        className="vitrip-press inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0066CC] hover:text-[#004FA3]"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Minhas viagens
       </Link>
 
-      {/* Clean Hero Banner — metadata underneath H1, zero eyebrow badge */}
-      <section className="mt-2 rounded-xl bg-[#0F4C5C] p-5 text-white sm:p-6">
-        <h1 className="text-2xl font-bold tracking-tight">{trip.title}</h1>
-        <p className="mt-1 text-sm font-medium text-white/85">
+      {/* Airy Apple-style trip header */}
+      <section className="mt-2 rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5 sm:p-7">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#1D1D1F] sm:text-3xl">
+          {trip.title}
+        </h1>
+        <p className="mt-1.5 text-sm font-medium text-[#0066CC] tabular-nums">
           {trip.destination}
           {trip.country ? `, ${trip.country}` : ""} ·{" "}
           {formatTripDateRange(trip.startDate, trip.endDate)}
         </p>
         {trip.notes ? (
-          <p className="mt-2.5 max-w-2xl text-sm text-white/90">{trip.notes}</p>
+          <p className="mt-2.5 max-w-2xl text-sm text-[#515154]">
+            {trip.notes}
+          </p>
         ) : null}
       </section>
 
       {/* Clean horizontal underline tabs */}
       <nav
         aria-label="Seções da viagem"
-        className="vitrip-tabs-scroll mt-5 flex gap-1 border-b border-[#E2E8F0]"
+        className="vitrip-tabs-scroll mt-5 flex gap-1 border-b border-black/[0.08]"
       >
         {(
           [
@@ -145,10 +149,10 @@ export function TripDetailClient({
               type="button"
               onClick={() => setTab(id)}
               aria-pressed={active}
-              className={`min-h-11 shrink-0 snap-start border-b-2 px-3.5 text-sm font-semibold transition-colors ${
+              className={`vitrip-press min-h-11 shrink-0 snap-start border-b-2 px-3.5 text-sm font-semibold ${
                 active
-                  ? "border-[#0F4C5C] text-[#0F4C5C]"
-                  : "border-transparent text-[#475569] hover:text-[#0F172A]"
+                  ? "border-[#0066CC] text-[#0066CC]"
+                  : "border-transparent text-[#515154] hover:text-[#1D1D1F]"
               }`}
             >
               {label}
@@ -185,15 +189,15 @@ export function TripDetailClient({
               deletingFlightId={deletingFlightId}
             />
 
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+            <div className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-[#0F172A]">
+                <h3 className="text-sm font-semibold text-[#1D1D1F]">
                   Adicionar voo
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowAddFlight((v) => !v)}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0F4C5C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#0A3642]"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   {showAddFlight ? "Fechar" : "Novo voo"}
@@ -207,7 +211,7 @@ export function TripDetailClient({
                       name="direction"
                       defaultValue="outbound"
                       aria-label="Trecho do voo"
-                      className="min-h-11 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-sm"
+                      className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-sm text-[#1D1D1F]"
                     >
                       <option value="outbound">Ida</option>
                       <option value="return">Volta</option>
@@ -217,56 +221,56 @@ export function TripDetailClient({
                       name="airline"
                       required
                       placeholder="Companhia (ex.: TAP)"
-                      className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
                     />
                     <input
                       name="flightNumber"
                       required
                       placeholder="Voo (ex.: TP 082)"
-                      className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
                     />
                     <input
                       name="departureAirport"
                       required
                       placeholder="Origem (ex.: GRU)"
-                      className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm uppercase"
+                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
                     />
                     <input
                       name="arrivalAirport"
                       required
                       placeholder="Destino (ex.: LIS)"
-                      className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm uppercase"
+                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
                     />
                     <input
                       name="bookingReference"
                       placeholder="Localizador"
-                      className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm uppercase"
+                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
                     />
                     <input
                       name="departureAt"
                       placeholder="Saída (ex.: 11/09 16:40)"
-                      className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
                     />
                     <input
                       name="arrivalAt"
                       placeholder="Chegada (ex.: 12/09 06:25)"
-                      className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
                     />
                     <input
                       name="baggageAllowance"
                       placeholder="Bagagem (ex.: 23kg + 10kg)"
-                      className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
                     />
                   </div>
                   {flightFormState.error ? (
-                    <p className="text-sm font-medium text-red-700">
+                    <p className="text-sm font-medium text-[#C91D2A]">
                       {flightFormState.error}
                     </p>
                   ) : null}
                   <button
                     type="submit"
                     disabled={flightFormPending}
-                    className="min-h-11 rounded-lg bg-[#C2510E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#A3420A] disabled:opacity-60"
+                    className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
                   >
                     {flightFormPending ? "Salvando..." : "Salvar voo"}
                   </button>
@@ -279,13 +283,13 @@ export function TripDetailClient({
         {tab === "hotels" ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-[#475569]">
+              <p className="text-sm text-[#515154]">
                 Compare as cotações A, B e C e marque a opção escolhida.
               </p>
               <button
                 type="button"
                 onClick={() => setShowAddHotel((v) => !v)}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#C2510E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#A3420A]"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 {showAddHotel ? "Fechar" : "Adicionar hotel"}
@@ -295,7 +299,7 @@ export function TripDetailClient({
             {showAddHotel ? (
               <form
                 action={hotelFormAction}
-                className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+                className="space-y-3 rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <input
@@ -303,37 +307,37 @@ export function TripDetailClient({
                     required
                     defaultValue={nextHotelOptionLabel(trip.hotelOptions)}
                     placeholder="Letra (A, B, C)"
-                    className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm uppercase"
+                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
                   />
                   <input
                     name="hotelName"
                     required
                     placeholder="Nome do hotel *"
-                    className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm sm:col-span-2"
+                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] sm:col-span-2"
                   />
                   <input
                     name="address"
                     placeholder="Endereço completo"
-                    className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm sm:col-span-2"
+                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] sm:col-span-2"
                   />
                   <input
                     name="mealPlan"
                     placeholder="Regime (ex.: Café da manhã)"
-                    className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
                   />
                   <input
                     name="latitude"
                     type="number"
                     step="any"
                     placeholder="Latitude (opcional)"
-                    className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
                   />
                   <input
                     name="longitude"
                     type="number"
                     step="any"
                     placeholder="Longitude (opcional)"
-                    className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
                   />
                   <input
                     name="priceTotal"
@@ -341,21 +345,21 @@ export function TripDetailClient({
                     step="0.01"
                     min="0"
                     placeholder="Preço total"
-                    className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
                   />
                   <input
                     name="currency"
                     defaultValue="BRL"
                     maxLength={3}
                     placeholder="Moeda (BRL/EUR/USD)"
-                    className="min-h-11 rounded-lg border border-[#CBD5E1] px-3 text-sm uppercase"
+                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
                   />
-                  <label className="flex min-h-11 items-center gap-2 rounded-lg border border-[#E2E8F0] px-3 text-sm font-medium text-[#0F172A]">
+                  <label className="flex min-h-11 items-center gap-2 rounded-xl border border-black/[0.12] px-3 text-sm font-medium text-[#1D1D1F]">
                     <input
                       type="checkbox"
                       name="isSelected"
                       defaultChecked={trip.hotelOptions.length === 0}
-                      className="h-4 w-4 accent-[#0F4C5C]"
+                      className="h-4 w-4 accent-[#0066CC]"
                     />
                     Marcar como selecionada
                   </label>
@@ -364,17 +368,17 @@ export function TripDetailClient({
                   name="notes"
                   rows={2}
                   placeholder="Prós, contras, distância do metrô, escadas..."
-                  className="w-full rounded-lg border border-[#CBD5E1] p-3 text-sm"
+                  className="w-full rounded-xl border border-black/[0.12] p-3 text-sm text-[#1D1D1F]"
                 />
                 {hotelFormState.error ? (
-                  <p className="text-sm font-medium text-red-700">
+                  <p className="text-sm font-medium text-[#C91D2A]">
                     {hotelFormState.error}
                   </p>
                 ) : null}
                 <button
                   type="submit"
                   disabled={hotelFormPending}
-                  className="min-h-11 rounded-lg bg-[#0F4C5C] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#0A3642] disabled:opacity-60"
+                  className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
                 >
                   {hotelFormPending ? "Salvando..." : "Salvar opção"}
                 </button>

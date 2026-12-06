@@ -42,26 +42,29 @@ src/
 
 Design **Mobile-First (PWA)**, limpo, espaçado e legível sob luz solar intensa na rua.
 
-### Paleta Oficial
-| Token | Nome | Hex | Uso |
+### Paleta Oficial (Apple HIG Light Neutral + Single Accent)
+| Token | Nome | Valor | Uso |
 | :--- | :--- | :--- | :--- |
-| `--color-primary` | Azul Petróleo | `#0F4C5C` | Cabeçalhos, navegação, ações primárias, ênfases |
-| `--color-accent` | Terracota | `#E36414` | CTAs de destaque, badges de ação, seleção ativa |
-| `--color-bg` | Areia Clara | `#F8F9FA` | Fundo principal da página |
-| `--color-surface` | Branco | `#FFFFFF` | Cards, modais, folhas inferiores (bordas `#E2E8F0`) |
-| `--color-text` | Slate 900 | `#0F172A` | Texto principal |
+| `--vitrip-bg` | Off-White Apple | `#F5F5F7` | Fundo principal da página |
+| `--vitrip-surface` | Branco | `#FFFFFF` | Cards e sheets (borda ultrafina `rgba(29, 29, 31, 0.09)`) |
+| `--vitrip-glass` | Vidro Translúcido | `rgba(255, 255, 255, 0.84)` + `backdrop-blur-xl` | Cabeçalho, controles e inspector do mapa |
+| `--vitrip-accent` | Azul Oceano Apple | `#0066CC` (`hover: #004FA3`) | Único accent principal para CTAs, abas e rota (`5.57:1` WCAG AA) |
+| `--vitrip-text` | Tinta Principal | `#1D1D1F` | Texto principal (`16.8:1` sobre branco) |
+| `--vitrip-muted` | Tinta Secundária | `#515154` | Metadados e legendas (`7.9:1` sobre branco) |
+| `--vitrip-warning` | Âmbar Queimado | `#B94A00` sobre `#FFF7ED` | Alertas de esforço físico e destaque "Indispensável" (`5.2:1`) |
 
 ### Regras de Contraste e Ergonomia Mobile
-- **WCAG AA mínimo:** Contraste `>= 4.5:1` para texto normal e `>= 3:1` para texto grande (`>= 18pt` ou `14pt bold`) e componentes gráficos.
-  - `#FFFFFF` sobre `#0F4C5C` tem contraste `> 9:1` (AAA).
-  - `#0F172A` sobre `#FFFFFF` e `#F8F9FA` tem contraste `> 16:1` (AAA).
-  - Atenção ao `#E36414` (Terracota): sobre `#FFFFFF` tem contraste ~`3.35:1`. Mantenha `#E36414` para bordas, ícones e elementos gráficos; para **botões pequenos/médios com texto branco**, use obrigatoriamente fundo `#C2510E` (`hover: #A3420A`, contraste `4.69:1` — WCAG AA estrito) e `#B84B0A` para textos pequenos terracota sobre fundo claro.
+- **WCAG AA mínimo:** Contraste `>= 4.5:1` para texto normal e botões; `>= 3:1` para componentes gráficos.
+  - `#FFFFFF` sobre `#0066CC` tem contraste `5.57:1` (WCAG AA estrito); sobre `#1D1D1F` tem `16.8:1` (AAA).
+  - `#1D1D1F` sobre `#FFFFFF` e `#F5F5F7` tem contraste `> 15:1` (AAA).
+  - `#FFFFFF` sobre `#B94A00` tem contraste `5.2:1` (WCAG AA estrito).
+- **Tipografia e Movimento:** Consulte [`.agent/rules/apple-hig-fluid-web.md`](./apple-hig-fluid-web.md) (`tabular-nums`, `active:scale-[0.98]`, `prefers-reduced-motion`).
 - **Alvos de toque:** Mínimo `44x44px` em botões, filtros e controles móveis.
 - **Viewport prioritário:** Mobile `390x844`, sem scroll horizontal indevido.
-- **Mapas Leaflet:**
+- **Mapas Leaflet (estilo Apple Maps):**
   - Sempre carregados client-side (`dynamic(..., { ssr: false })`) para evitar erros de hidratação.
-  - Usar OpenStreetMap (100% gratuito, sem Google Maps Billing).
-  - O container do mapa deve ter altura controlada e comportamento que **não trave o scroll vertical da página** em telas móveis.
+  - Tiles gratuitos **CartoDB Voyager** (`basemaps.cartocdn.com`), pinos customizados (`L.divIcon`), rotas com pontas arredondadas e bottom-sheet translúcido (zero popups padrão do Leaflet).
+  - O container do mapa deve ter altura controlada e trava de rolagem (`touch-action: pan-y`) que **não trave o scroll vertical da página** em telas móveis.
 
 ---
 
@@ -86,16 +89,19 @@ Este repositório é preparado para se tornar open-source desde o dia 1.
 
 ---
 
-## 6. Governança de Autonomia & Confirmação Explícita (Regra Inviolável)
+## 6. Governança de Autonomia & Confirmação Explícita
 
-Mesmo quando o desenvolvedor estiver operando em **modo auto**, o agente **NUNCA** deve executar qualquer uma das ações abaixo sem antes apresentar o **resumo exato do que será executado** e aguardar **confirmação explícita**:
+### Trava de Confirmação Obrigatória (Mesmo em Modo Auto)
+O agente **NUNCA** deve executar as ações abaixo sem apresentar o resumo exato e aguardar confirmação explícita do desenvolvedor:
 
-- **Ações via MCP do Supabase:** aplicar migrations, alterar schema, modificar políticas RLS, executar SQL destrutivo ou deletar dados.
-- **Ações via MCP da Netlify:** disparar deploys ou criar/alterar/remover variáveis de ambiente.
-- **Git remoto:** executar `git push` (branches ou tags).
+- **Supabase via MCP:** migrations destrutivas, alterações de schema, modificação de políticas RLS ou deleção de dados.
 
-### Escopo com Autonomia Total (Local)
-Para edições locais de código, geração de arquivos de migration em `supabase/migrations/`, `npm run lint`, `npx tsc --noEmit`, `npm run arch:check`, `npm run build` e testes locais com `MOCK_AI=true`, o agente tem autonomia total.
+### Escopo Liberado Automaticamente (Após Passar no Portão Técnico + QA)
+Assim que `npm run lint`, `npx tsc --noEmit`, `npm run arch:check`, `npm test`, `npm run build` e o QA em browser (`MOCK_AI=true`, com Teardown) passarem com sucesso, o agente está autorizado a executar automaticamente sem pedir confirmação prévia:
+
+- Edições locais de código, testes e geração de migrations locais.
+- `git commit`, criação de tags e `git push origin main`.
+- Deploy de produção na **Netlify via MCP** (preferência do desenvolvedor por testar direto em produção).
 
 ---
 

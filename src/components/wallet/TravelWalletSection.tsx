@@ -54,17 +54,17 @@ export function TravelWalletSection({
       {/* Selected Hotel */}
       <section
         aria-labelledby="wallet-hotel-heading"
-        className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+        className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2
             id="wallet-hotel-heading"
-            className="text-sm font-semibold text-[#475569]"
+            className="text-xs font-semibold text-[#515154]"
           >
             Hotel selecionado
           </h2>
           {selectedHotel ? (
-            <span className="rounded-md bg-[#0F4C5C] px-2.5 py-0.5 text-xs font-semibold text-white">
+            <span className="rounded-full bg-[#0066CC]/10 px-2.5 py-0.5 text-xs font-semibold text-[#0066CC]">
               Opção {selectedHotel.optionLabel}
             </span>
           ) : null}
@@ -73,17 +73,17 @@ export function TravelWalletSection({
         {selectedHotel ? (
           <div className="mt-2.5 space-y-3">
             <div>
-              <p className="text-lg font-bold text-[#0F172A]">
+              <p className="text-lg font-semibold tracking-tight text-[#1D1D1F]">
                 {selectedHotel.hotelName}
               </p>
               {selectedHotel.address ? (
-                <p className="mt-0.5 text-sm text-[#475569]">
+                <p className="mt-0.5 text-sm text-[#515154]">
                   {selectedHotel.address}
                 </p>
               ) : null}
             </div>
 
-            <p className="text-sm font-medium text-[#0F172A]">
+            <p className="text-sm font-medium text-[#1D1D1F] tabular-nums">
               {formatCurrencyValue(
                 selectedHotel.priceTotal,
                 selectedHotel.currency
@@ -103,7 +103,7 @@ export function TravelWalletSection({
                   })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0F4C5C] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0A3642]"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
                 >
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                   Abrir no Maps
@@ -114,16 +114,16 @@ export function TravelWalletSection({
                 <button
                   type="button"
                   onClick={() => copyValue("hotel-addr", selectedHotel.address)}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8F9FA]"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.1] bg-[#FFFFFF] px-3.5 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
                 >
                   {copiedKey === "hotel-addr" ? (
                     <>
-                      <Check className="h-4 w-4 text-[#0F4C5C]" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-[#0066CC]" aria-hidden="true" />
                       Copiado
                     </>
                   ) : (
                     <>
-                      <Copy className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                      <Copy className="h-4 w-4 text-[#515154]" aria-hidden="true" />
                       Copiar endereço
                     </>
                   )}
@@ -133,14 +133,14 @@ export function TravelWalletSection({
           </div>
         ) : (
           <div className="mt-3 space-y-3">
-            <p className="text-sm text-[#475569]">
+            <p className="text-sm text-[#515154]">
               Nenhuma opção de hotel selecionada ainda.
             </p>
             {onSelectHotelsTab ? (
               <button
                 type="button"
                 onClick={onSelectHotelsTab}
-                className="inline-flex min-h-11 items-center rounded-lg bg-[#0F4C5C] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0A3642]"
+                className="vitrip-press inline-flex min-h-11 items-center rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
               >
                 Comparar hotéis
               </button>
@@ -152,21 +152,21 @@ export function TravelWalletSection({
       {/* Flights — hairline-divided rows, zero nested cards */}
       <section
         aria-labelledby="wallet-flights-heading"
-        className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+        className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
       >
         <h2
           id="wallet-flights-heading"
-          className="text-sm font-semibold text-[#475569]"
+          className="text-xs font-semibold text-[#515154]"
         >
           Voos e bagagem
         </h2>
 
         {trip.flights.length === 0 ? (
-          <p className="mt-2.5 text-sm text-[#475569]">
+          <p className="mt-2.5 text-sm text-[#515154]">
             Nenhum voo cadastrado para esta viagem.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-[#E2E8F0]">
+          <ul className="mt-3 divide-y divide-black/[0.06]">
             {trip.flights.map((flight) => (
               <li
                 key={flight.id}
@@ -174,10 +174,10 @@ export function TravelWalletSection({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-[#0F4C5C] px-2 py-0.5 text-xs font-semibold text-white">
+                    <span className="rounded-full bg-[#1D1D1F] px-2.5 py-0.5 text-xs font-semibold text-white">
                       {DIRECTION_LABEL[flight.direction] ?? flight.direction}
                     </span>
-                    <span className="text-sm font-semibold text-[#0F172A]">
+                    <span className="text-sm font-semibold text-[#1D1D1F] tabular-nums">
                       {flight.airline} · {flight.flightNumber}
                     </span>
                   </div>
@@ -189,13 +189,13 @@ export function TravelWalletSection({
                         onClick={() =>
                           copyValue(`ref-${flight.id}`, flight.bookingReference)
                         }
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F8F9FA]"
+                        className="vitrip-press inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-black/[0.1] bg-[#FFFFFF] px-2.5 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
                         title="Copiar localizador"
                       >
                         {copiedKey === `ref-${flight.id}` ? (
-                          <Check className="h-3.5 w-3.5 text-[#0F4C5C]" aria-hidden="true" />
+                          <Check className="h-3.5 w-3.5 text-[#0066CC]" aria-hidden="true" />
                         ) : (
-                          <Copy className="h-3.5 w-3.5 text-[#475569]" aria-hidden="true" />
+                          <Copy className="h-3.5 w-3.5 text-[#515154]" aria-hidden="true" />
                         )}
                         <span className="font-mono">{flight.bookingReference}</span>
                       </button>
@@ -205,7 +205,7 @@ export function TravelWalletSection({
                         type="button"
                         disabled={deletingFlightId === flight.id}
                         onClick={() => onDeleteFlight(flight.id)}
-                        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-red-200 text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                        className="vitrip-press inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-red-200 text-[#C91D2A] hover:bg-red-50 disabled:opacity-50"
                         aria-label={`Remover voo ${flight.flightNumber}`}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -214,14 +214,14 @@ export function TravelWalletSection({
                   </div>
                 </div>
 
-                <div className="mt-2 flex flex-wrap items-baseline gap-2 text-base font-bold text-[#0F172A]">
+                <div className="mt-2 flex flex-wrap items-baseline gap-2 text-base font-semibold tracking-tight text-[#1D1D1F] tabular-nums">
                   <span>{flight.departureAirport}</span>
-                  <span className="text-[#B84B0A]" aria-hidden="true">
+                  <span className="text-[#0066CC]" aria-hidden="true">
                     →
                   </span>
                   <span>{flight.arrivalAirport}</span>
                   {flight.departureAt || flight.arrivalAt ? (
-                    <span className="text-xs font-medium text-[#475569]">
+                    <span className="text-xs font-medium text-[#515154]">
                       {flight.departureAt}
                       {flight.arrivalAt ? ` → ${flight.arrivalAt}` : ""}
                     </span>
@@ -229,7 +229,7 @@ export function TravelWalletSection({
                 </div>
 
                 {flight.baggageAllowance ? (
-                  <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-[#0F4C5C]">
+                  <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-[#0066CC]">
                     <Luggage className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>{flight.baggageAllowance}</span>
                   </p>
@@ -240,15 +240,15 @@ export function TravelWalletSection({
         )}
       </section>
 
-      {/* Insurance & Agency — clean two-column cards, no icon tile spam */}
+      {/* Insurance & Agency */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <section
           aria-labelledby="wallet-insurance-heading"
-          className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+          className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
         >
           <h2
             id="wallet-insurance-heading"
-            className="text-sm font-semibold text-[#475569]"
+            className="text-xs font-semibold text-[#515154]"
           >
             Seguro viagem
           </h2>
@@ -256,18 +256,18 @@ export function TravelWalletSection({
           {trip.insuranceProvider || trip.insurancePolicyNumber ? (
             <dl className="mt-3 space-y-2.5 text-sm">
               <div>
-                <dt className="text-xs text-[#475569]">Seguradora</dt>
-                <dd className="font-semibold text-[#0F172A]">
+                <dt className="text-xs text-[#515154]">Seguradora</dt>
+                <dd className="font-semibold text-[#1D1D1F]">
                   {trip.insuranceProvider || "Não informada"}
                 </dd>
               </div>
               {trip.insurancePolicyNumber ? (
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <dt className="text-xs text-[#475569]">Apólice</dt>
+                    <dt className="text-xs text-[#515154]">Apólice</dt>
                     <dd
                       data-slop-allow="oversized-number"
-                      className="font-mono text-sm font-bold text-[#0F172A]"
+                      className="font-mono text-sm font-semibold text-[#1D1D1F] tabular-nums"
                     >
                       {trip.insurancePolicyNumber}
                     </dd>
@@ -277,16 +277,16 @@ export function TravelWalletSection({
                     onClick={() =>
                       copyValue("policy", trip.insurancePolicyNumber)
                     }
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#CBD5E1] px-3 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F8F9FA]"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.1] px-3 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
                   >
                     {copiedKey === "policy" ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-[#0F4C5C]" aria-hidden="true" />
+                        <Check className="h-3.5 w-3.5 text-[#0066CC]" aria-hidden="true" />
                         Copiada
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3.5 w-3.5 text-[#475569]" aria-hidden="true" />
+                        <Copy className="h-3.5 w-3.5 text-[#515154]" aria-hidden="true" />
                         Copiar
                       </>
                     )}
@@ -298,7 +298,7 @@ export function TravelWalletSection({
                   <a
                     href={`tel:${trip.insurancePhone.replace(/\s+/g, "")}`}
                     data-slop-allow="oversized-number"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#CBD5E1] px-3.5 text-sm font-semibold text-[#0F4C5C] transition-colors hover:bg-[#F8F9FA]"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl border border-black/[0.1] px-3.5 text-sm font-semibold text-[#0066CC] tabular-nums hover:bg-[#F5F5F7]"
                   >
                     <Phone className="h-4 w-4" aria-hidden="true" />
                     {trip.insurancePhone}
@@ -307,7 +307,7 @@ export function TravelWalletSection({
               ) : null}
             </dl>
           ) : (
-            <p className="mt-2.5 text-sm text-[#475569]">
+            <p className="mt-2.5 text-sm text-[#515154]">
               Nenhuma apólice registrada ainda.
             </p>
           )}
@@ -315,11 +315,11 @@ export function TravelWalletSection({
 
         <section
           aria-labelledby="wallet-agency-heading"
-          className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+          className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
         >
           <h2
             id="wallet-agency-heading"
-            className="text-sm font-semibold text-[#475569]"
+            className="text-xs font-semibold text-[#515154]"
           >
             Contato da agência
           </h2>
@@ -328,16 +328,16 @@ export function TravelWalletSection({
             <dl className="mt-3 space-y-2.5 text-sm">
               {trip.agencyName ? (
                 <div>
-                  <dt className="text-xs text-[#475569]">Agência</dt>
-                  <dd className="font-semibold text-[#0F172A]">
+                  <dt className="text-xs text-[#515154]">Agência</dt>
+                  <dd className="font-semibold text-[#1D1D1F]">
                     {trip.agencyName}
                   </dd>
                 </div>
               ) : null}
               {trip.agencyContact ? (
                 <div>
-                  <dt className="text-xs text-[#475569]">Consultor(a)</dt>
-                  <dd className="font-medium text-[#0F172A]">
+                  <dt className="text-xs text-[#515154]">Consultor(a)</dt>
+                  <dd className="font-medium text-[#1D1D1F]">
                     {trip.agencyContact}
                   </dd>
                 </div>
@@ -347,7 +347,7 @@ export function TravelWalletSection({
                   <a
                     href={`tel:${trip.agencyPhone.replace(/\s+/g, "")}`}
                     data-slop-allow="oversized-number"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#CBD5E1] px-3.5 text-sm font-semibold text-[#0F4C5C] transition-colors hover:bg-[#F8F9FA]"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl border border-black/[0.1] px-3.5 text-sm font-semibold text-[#0066CC] tabular-nums hover:bg-[#F5F5F7]"
                   >
                     <Phone className="h-4 w-4" aria-hidden="true" />
                     {trip.agencyPhone}
@@ -356,7 +356,7 @@ export function TravelWalletSection({
               ) : null}
             </dl>
           ) : (
-            <p className="mt-2.5 text-sm text-[#475569]">
+            <p className="mt-2.5 text-sm text-[#515154]">
               Nenhum contato de agência cadastrado.
             </p>
           )}

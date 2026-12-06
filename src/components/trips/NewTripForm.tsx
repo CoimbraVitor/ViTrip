@@ -18,7 +18,7 @@ export function NewTripForm() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#C2510E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#A3420A]"
+        className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
         Nova Viagem
@@ -29,16 +29,19 @@ export function NewTripForm() {
   return (
     <section
       aria-labelledby="new-trip-heading"
-      className="w-full rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+      className="w-full rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5 sm:p-6"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 id="new-trip-heading" className="text-lg font-bold text-[#0F172A]">
+        <h2
+          id="new-trip-heading"
+          className="text-lg font-semibold tracking-tight text-[#1D1D1F]"
+        >
           Cadastrar nova viagem
         </h2>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#E2E8F0] text-[#475569] hover:bg-[#F8F9FA]"
+          className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-black/[0.08] text-[#515154] hover:bg-[#F5F5F7]"
           aria-label="Fechar formulário"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -50,7 +53,7 @@ export function NewTripForm() {
           <div>
             <label
               htmlFor="title"
-              className="mb-1 block text-xs font-bold text-[#0F172A]"
+              className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
             >
               Título da viagem *
             </label>
@@ -59,14 +62,14 @@ export function NewTripForm() {
               name="title"
               required
               placeholder="Ex.: Férias Europa 2026"
-              className="min-h-11 w-full rounded-xl border border-[#CBD5E1] px-3.5 text-sm text-[#0F172A]"
+              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3.5 text-sm text-[#1D1D1F]"
             />
           </div>
 
           <div>
             <label
               htmlFor="destination"
-              className="mb-1 block text-xs font-bold text-[#0F172A]"
+              className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
             >
               Destino *
             </label>
@@ -75,14 +78,14 @@ export function NewTripForm() {
               name="destination"
               required
               placeholder="Ex.: Lisboa & Sintra"
-              className="min-h-11 w-full rounded-xl border border-[#CBD5E1] px-3.5 text-sm text-[#0F172A]"
+              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3.5 text-sm text-[#1D1D1F]"
             />
           </div>
 
           <div>
             <label
               htmlFor="country"
-              className="mb-1 block text-xs font-bold text-[#0F172A]"
+              className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
             >
               País
             </label>
@@ -90,14 +93,14 @@ export function NewTripForm() {
               id="country"
               name="country"
               placeholder="Ex.: Portugal"
-              className="min-h-11 w-full rounded-xl border border-[#CBD5E1] px-3.5 text-sm text-[#0F172A]"
+              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3.5 text-sm text-[#1D1D1F]"
             />
           </div>
 
           <div>
             <label
               htmlFor="status"
-              className="mb-1 block text-xs font-bold text-[#0F172A]"
+              className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
             >
               Status
             </label>
@@ -105,7 +108,7 @@ export function NewTripForm() {
               id="status"
               name="status"
               defaultValue="planning"
-              className="min-h-11 w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-sm text-[#0F172A]"
+              className="min-h-11 w-full rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3.5 text-sm text-[#1D1D1F]"
             >
               <option value="planning">Planejando</option>
               <option value="confirmed">Confirmada</option>
@@ -116,7 +119,7 @@ export function NewTripForm() {
           <div>
             <label
               htmlFor="startDate"
-              className="mb-1 block text-xs font-bold text-[#0F172A]"
+              className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
             >
               Data de início *
             </label>
@@ -125,14 +128,14 @@ export function NewTripForm() {
               name="startDate"
               type="date"
               required
-              className="min-h-11 w-full rounded-xl border border-[#CBD5E1] px-3.5 text-sm text-[#0F172A]"
+              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3.5 text-sm text-[#1D1D1F] tabular-nums"
             />
           </div>
 
           <div>
             <label
               htmlFor="endDate"
-              className="mb-1 block text-xs font-bold text-[#0F172A]"
+              className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
             >
               Data de término *
             </label>
@@ -141,7 +144,7 @@ export function NewTripForm() {
               name="endDate"
               type="date"
               required
-              className="min-h-11 w-full rounded-xl border border-[#CBD5E1] px-3.5 text-sm text-[#0F172A]"
+              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3.5 text-sm text-[#1D1D1F] tabular-nums"
             />
           </div>
         </div>
@@ -149,7 +152,7 @@ export function NewTripForm() {
         <div>
           <label
             htmlFor="notes"
-            className="mb-1 block text-xs font-bold text-[#0F172A]"
+            className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
           >
             Observações gerais
           </label>
@@ -158,14 +161,14 @@ export function NewTripForm() {
             name="notes"
             rows={2}
             placeholder="Preferências, objetivos ou lembretes desta viagem"
-            className="w-full rounded-xl border border-[#CBD5E1] p-3 text-sm text-[#0F172A]"
+            className="w-full rounded-xl border border-black/[0.12] p-3 text-sm text-[#1D1D1F]"
           />
         </div>
 
         {state.error ? (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-900"
+            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-[#991B1B]"
           >
             {state.error}
           </div>
@@ -175,14 +178,14 @@ export function NewTripForm() {
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="min-h-11 rounded-xl border border-[#CBD5E1] px-4 text-sm font-semibold text-[#0F172A]"
+            className="vitrip-press min-h-11 rounded-xl border border-black/[0.12] px-4 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={isPending}
-            className="min-h-11 rounded-xl bg-[#0F4C5C] px-5 text-sm font-bold text-white hover:bg-[#0A3642] disabled:opacity-60"
+            className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
             {isPending ? "Salvando..." : "Criar viagem"}
           </button>

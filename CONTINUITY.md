@@ -6,7 +6,7 @@ Documento vivo de estado do projeto, decisões arquiteturais, controle de fases 
 
 ## Estado Atual
 
-- **Fase Atual:** Todas as 4 Fases (`v0.1.0` a `v0.4.0`) concluídas, migrations aplicadas no Supabase (13 tabelas + `pgvector` + Storage privado com RLS) e deploy de produção na Netlify em andamento.
+- **Fase Atual:** Todas as 4 Fases (`v0.1.0` a `v0.4.0`) concluídas + refatoração visual **Apple HIG / Fluid Interfaces** + overhaul do mapa Leaflet estilo **Apple Maps (CartoDB Voyager)** publicados em produção (`https://vitrip-app.netlify.app`).
 - **Última Tag:** `v0.4.0`
 - **Bloqueios / Aguardando:** Nenhum.
 
@@ -28,8 +28,11 @@ Documento vivo de estado do projeto, decisões arquiteturais, controle de fases 
   - `ponytail` (minimalismo pragmático)
   - `pstack` (rigor de engenharia, investigação e verificação)
   - `thermo-nuclear-code-quality-review` (auditoria estrutural estrita)
+  - `no-ai-design-slop` + `@gessobuild/anti-slop` (higienização visual)
+  - `impeccable` + `apple-design` (direção estética Apple HIG / Fluid Interfaces)
 - **Regras Locais:**
   - `.agent/rules/vitrip-domain-standards.md`
+  - `.agent/rules/apple-hig-fluid-web.md`
   - `.agent/rules/ai-grounding-rag.md`
 - **Workflow:**
   - `.agent/workflows/dev-qa-loop.md` (Circuit Breaker: máx. 3 ciclos/fase)
@@ -48,6 +51,7 @@ Documento vivo de estado do projeto, decisões arquiteturais, controle de fases 
 | ADR-006 | 2026-12-06 | Leaflet direto (`ssr: false`, sem wrapper `react-leaflet`), `touch-action: pan-y` com botão "Mover mapa" e `zoomAnimation: false` + `map.stop()` no unmount. | Zero conflito com React 19, scroll vertical 100% livre no mobile `390x844` e eliminação do bug `_leaflet_pos` ao alternar abas durante zoom. |
 | ADR-007 | 2026-12-06 | `unpdf` para extração local de texto de PDF (fallback multimodal OCR no Gemini apenas se `< 80` chars alfanuméricos) + `pgvector` `vector(768)` HNSW + bucket privado `trip-documents` com RLS por `auth.uid()`. | Economia máxima de tokens, compatibilidade limpa com Next.js 15 / Netlify serverless sem dependência de canvas e isolamento multi-tenant completo de PDFs. |
 | ADR-008 | 2026-12-06 | PWA offline leve com Service Worker próprio (`public/sw.js` sem dependências pesadas) + espelhamento da Carteira ativa em `localStorage` via `useOfflineWalletSync` para consulta instantânea em `/offline`. | Garante acesso offline aos voos, hotel selecionado, seguro e agência em modo avião sem complexidade de build do Workbox e sem cachear respostas sensíveis de `/api/*`. |
+| ADR-009 | 2026-12-06 | Design system **Apple HIG Light Neutral + Single Accent (`#0066CC`)** com superfícies translúcidas (`backdrop-blur-xl`), `tabular-nums`, feedback tátil (`active:scale-[0.98]`), respeito a `prefers-reduced-motion` / `prefers-reduced-transparency` e mapa Leaflet migrado para tiles **CartoDB Voyager**, pinos customizados `L.divIcon`, rota de duas camadas e bottom-sheet flutuante translúcido (zero popups padrão do Leaflet). | Eleva legibilidade ao sol (WCAG AA >= 4.5:1), sensação de app nativo iOS no mobile `390x844` e mapa limpo estilo Apple Maps 100% gratuito. |
 
 ---
 
@@ -58,4 +62,5 @@ Documento vivo de estado do projeto, decisões arquiteturais, controle de fases 
 | Fase 1 | 2 / 3 | PASS (`lint`, `tsc`, `arch:check`, `test` 8/8, `build`) | PASS (`390x844`, 0 erros console/hidratação, 0 overflow) | PASS (`1280x800`, 0 erros console/hidratação, 0 overflow) | Concluída (Teardown OK, porta 3000 livre) |
 | Fase 2 | 2 / 3 | PASS (`lint`, `tsc`, `arch:check`, `test` 14/14, `build`) | PASS (`390x844`, Leaflet 9→5 pinos, scrollY=450, 0 erros) | PASS (`1280x800`, Leaflet 9→5 pinos, hotel sync HA, 0 erros) | Concluída (Teardown OK, porta 3000 livre; migration aguarda aprovação) |
 | Fase 3 | 1 / 3 | PASS (`lint`, `tsc`, `arch:check`, `test` 22/22, `build`) | PASS (`390x844`, RAG citações OK, `/settings` + API 401, 0 erros) | PASS (`1280x800`, RAG citações OK, Leaflet OK, 0 erros) | Concluída (Teardown OK, porta 3000 livre; migration aguarda aprovação) |
-| Fase 4 | 2 / 3 | PASS (`lint`, `tsc`, `arch:check`, `test` 24/24, `build`) | PASS (`390x844`, `MOCK_AI=true` forçado, 3 destinos, `/offline` OK, 0 erros) | PASS (`1280x800`, Manifest/SW 200, `/api/next-trip` 401, 0 erros) | Concluída (Teardown OK, porta 3000 livre; migration aguarda aprovação) |
+| Fase 4 | 2 / 3 | PASS (`lint`, `tsc`, `arch:check`, `test` 24/24, `build`) | PASS (`390x844`, `MOCK_AI=true` forçado, 3 destinos, `/offline` OK, 0 erros) | PASS (`1280x800`, Manifest/SW 200, `/api/next-trip` 401, 0 erros) | Concluída (Teardown OK, porta 3000 livre; migration aplicada & produção live) |
+| UI Apple HIG + Maps | 1 / 3 | PASS (`lint`, `tsc`, `arch:check`, `test` 24/24, `build`) | PASS (`390x844`, contraste 5.57 / 16.83, CartoDB Voyager + floating sheet OK, scrollY=400, 0 erros) | PASS (`1280x800`, 0 popups padrão, 0 overflow, 0 erros) | Concluída (Teardown OK, porta 3000 livre; commit, push e deploy Netlify) |

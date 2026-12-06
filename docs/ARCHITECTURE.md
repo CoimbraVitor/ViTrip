@@ -54,13 +54,14 @@ flowchart LR
 
 ---
 
-## 2. Identidade Visual & Mobile-First (WCAG AA)
+## 2. Identidade Visual & Mobile-First (Apple HIG + WCAG AA)
 
-- **Primária (Azul Petróleo):** `#0F4C5C`
-- **Destaque / Ação (Terracota):** `#E36414`
-- **Fundo da Página (Areia Clara):** `#F8F9FA`
-- **Superfície / Cards:** `#FFFFFF` (bordas `#E2E8F0`)
-- **Texto Principal:** `#0F172A`
+- **Accent Principal (Apple Ocean Blue):** `#0066CC` (`hover: #004FA3`, contraste `5.57:1` com branco e sobre branco)
+- **Fundo da Página (Apple Grouped Off-White):** `#F5F5F7`
+- **Superfície / Cards:** `#FFFFFF` (bordas hairline `1px` `rgba(29,29,31,0.09)`)
+- **Chrome Translúcido (`.vitrip-glass`):** `rgba(255,255,255,0.84)` + `backdrop-filter: blur(20px) saturate(160%)` (com fallback sólido em `prefers-reduced-transparency: reduce`)
+- **Texto Principal / Secundário:** `#1D1D1F` (`16.8:1`) / `#515154` (`7.9:1`)
+- **Alerta / Indispensável:** `#B94A00` sobre `#FFF7ED` (`5.2:1` com branco)
 - **Viewports Alvo:** Mobile `390x844` (prioritário, uso em rua sob luz solar) e Desktop `1280x800`.
 
 ---
@@ -116,10 +117,11 @@ erDiagram
 - Supabase Auth com `@supabase/ssr` (cookies HTTP-only) e validação obrigatória via `supabase.auth.getUser()` em middleware, Server Components e Route Handlers.
 - Botão **"Ver Demonstração"** no login redireciona para rota `/demo` (ou ativa contexto demo local) carregando `src/mocks/demo-trip.ts` (Lisboa & Sintra — 4 dias) sem autenticação e sem consumo de tokens.
 
-### 4.2 Mapas Leaflet & Deep-Links
+### 4.2 Mapas Leaflet (Estilo Apple Maps) & Deep-Links
 - Componente de mapa carregado exclusivamente via `next/dynamic(..., { ssr: false })`.
-- Tiles gratuitos OpenStreetMap com atribuição correta.
-- Mobile scroll protection: no viewport `390x844`, arrastar com um dedo não deve aprisionar o usuário no mapa (controle explícito de interação / altura adequada).
+- Tiles gratuitos **CartoDB Voyager** (`basemaps.cartocdn.com/rastertiles/voyager`) com atribuição discreta e legível (`© OpenStreetMap · © CARTO`).
+- Pinos customizados `L.divIcon`, rota de duas camadas (halo branco + `#0066CC` com pontas arredondadas), controles flutuantes translúcidos (`+`, `−`, centralizar) e card bottom-sheet flutuante (`backdrop-blur-xl`) substituindo integralmente popups HTML padrão do Leaflet.
+- Mobile scroll protection: no viewport `390x844`, `touch-action: pan-y` mantém a rolagem vertical 100% livre até tocar em **"Mover mapa"**.
 - Deep-links por atração/restaurante:
   - Google Maps: `https://www.google.com/maps/search/?api=1&query=<lat>,<lng>`
   - Uber: `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[latitude]=<lat>&dropoff[longitude]=<lng>&dropoff[nickname]=<name>`
@@ -135,7 +137,7 @@ erDiagram
 ## 5. PWA Offline & Deploy (Netlify)
 
 - **PWA (Fase 4 — Entregue):**
-  - `src/app/manifest.ts` (`/manifest.webmanifest`, `theme_color: #0F4C5C`, `display: standalone`).
+  - `src/app/manifest.ts` (`/manifest.webmanifest`, `theme_color: #F5F5F7`, `display: standalone`).
   - `public/sw.js` (Service Worker cacheando app shell, `/demo`, `/offline`, ícones e assets estáticos; network-first com fallback offline para navegações; nunca cacheia mutações nem `/api/*`).
   - `src/app/offline/page.tsx` + `src/components/pwa/PwaRegistrar.tsx`: espelha automaticamente a última Carteira de Viagem (`OFFLINE_WALLET_STORAGE_KEY`) no dispositivo para acesso instantâneo sem internet (voos, hotel selecionado, seguro e agência).
 - **Deploy Netlify (Preparado):**

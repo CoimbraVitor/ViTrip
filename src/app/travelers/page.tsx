@@ -28,7 +28,7 @@ export default async function TravelersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA]">
+    <div className="min-h-screen bg-[#F5F5F7]">
       <AppHeader
         mode="auth"
         userEmail={user.email}

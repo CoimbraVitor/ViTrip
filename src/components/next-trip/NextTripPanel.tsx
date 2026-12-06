@@ -119,26 +119,26 @@ export function NextTripPanel({
 
   return (
     <div className="space-y-8">
-      <section className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+      <section className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-xl font-bold tracking-tight text-[#0F172A]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#1D1D1F]">
             Próxima viagem
           </h1>
           {mode === "demo" ? (
-            <span className="text-xs font-medium text-[#475569]">
+            <span className="text-xs font-medium text-[#515154]">
               Simulação local
             </span>
           ) : null}
         </div>
 
-        <p className="mt-1 text-sm text-[#475569]">
+        <p className="mt-1 text-sm text-[#515154]">
           Escolha quem viaja e suas restrições para gerar 3 destinos com melhores datas e justificativa.
         </p>
 
         <form onSubmit={handleGenerate} className="mt-5 space-y-4">
           {travelers.length > 0 ? (
             <fieldset>
-              <legend className="text-xs font-semibold text-[#0F172A]">
+              <legend className="text-xs font-semibold text-[#1D1D1F] tabular-nums">
                 Viajantes considerados ({selectedIds.length} de {travelers.length})
               </legend>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -150,10 +150,10 @@ export function NextTripPanel({
                       type="button"
                       onClick={() => toggleTraveler(t.id)}
                       aria-pressed={checked}
-                      className={`min-h-11 rounded-lg px-3.5 text-xs font-semibold transition-colors ${
+                      className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold tabular-nums ${
                         checked
-                          ? "bg-[#0F4C5C] text-white"
-                          : "border border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:bg-[#F8F9FA]"
+                          ? "bg-[#0066CC] text-white"
+                          : "border border-black/[0.1] bg-[#FFFFFF] text-[#1D1D1F] hover:bg-[#F5F5F7]"
                       }`}
                     >
                       {t.name}, {t.age} · {MOBILITY_LABELS[t.mobilityLevel]}
@@ -168,7 +168,7 @@ export function NextTripPanel({
             <div>
               <label
                 htmlFor="next-budget"
-                className="mb-1 block text-xs font-semibold text-[#0F172A]"
+                className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
               >
                 Orçamento
               </label>
@@ -176,7 +176,7 @@ export function NextTripPanel({
                 id="next-budget"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value as BudgetLevel)}
-                className="min-h-11 w-full rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-sm"
+                className="min-h-11 w-full rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-sm text-[#1D1D1F]"
               >
                 {(Object.keys(BUDGET_LABELS) as BudgetLevel[]).map((level) => (
                   <option key={level} value={level}>
@@ -189,7 +189,7 @@ export function NextTripPanel({
             <div>
               <label
                 htmlFor="next-days"
-                className="mb-1 block text-xs font-semibold text-[#0F172A]"
+                className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
               >
                 Duração (dias)
               </label>
@@ -200,14 +200,14 @@ export function NextTripPanel({
                 max={30}
                 value={durationDays}
                 onChange={(e) => setDurationDays(Number(e.target.value) || 5)}
-                className="min-h-11 w-full rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
               />
             </div>
 
             <div>
               <label
                 htmlFor="next-season"
-                className="mb-1 block text-xs font-semibold text-[#0F172A]"
+                className="mb-1 block text-xs font-semibold text-[#1D1D1F]"
               >
                 Época ou clima
               </label>
@@ -216,18 +216,18 @@ export function NextTripPanel({
                 value={preferredSeason}
                 onChange={(e) => setPreferredSeason(e.target.value)}
                 placeholder="Ex.: Outono ou Maio"
-                className="min-h-11 w-full rounded-lg border border-[#CBD5E1] px-3 text-sm"
+                className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73]"
               />
             </div>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-sm font-medium text-[#0F172A]">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3.5 text-sm font-medium text-[#1D1D1F]">
               <input
                 type="checkbox"
                 checked={noCar}
                 onChange={(e) => setNoCar(e.target.checked)}
-                className="h-4 w-4 accent-[#0F4C5C]"
+                className="h-4 w-4 accent-[#0066CC]"
               />
               Sem carro (transporte público / a pé)
             </label>
@@ -236,14 +236,14 @@ export function NextTripPanel({
               value={extraNotes}
               onChange={(e) => setExtraNotes(e.target.value)}
               placeholder="Outras preferências (ex.: voo curto, museus, praias calmas)"
-              className="min-h-11 flex-1 rounded-lg border border-[#CBD5E1] px-3.5 text-sm"
+              className="min-h-11 flex-1 rounded-xl border border-black/[0.12] px-3.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73]"
             />
           </div>
 
           {error ? (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-900"
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-[#991B1B]"
             >
               {error}
             </div>
@@ -252,7 +252,7 @@ export function NextTripPanel({
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#C2510E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#A3420A] disabled:opacity-60"
+            className="vitrip-press inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
             {loading
               ? "Gerando 3 destinos..."
@@ -268,14 +268,14 @@ export function NextTripPanel({
           data-testid="next-trip-result"
           className="space-y-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
-            <h2 className="text-sm font-semibold text-[#0F4C5C]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.08] pb-2.5">
+            <h2 className="text-sm font-semibold text-[#0066CC]">
               {summarizeConstraints(rec.constraints)}
             </h2>
             <button
               type="button"
               onClick={() => handleDelete(rec.id)}
-              className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-red-200 bg-[#FFFFFF] text-red-700 transition-colors hover:bg-red-50"
+              className="vitrip-press inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-red-200 bg-[#FFFFFF] text-[#C91D2A] hover:bg-red-50"
               aria-label="Remover sugestão"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -286,39 +286,39 @@ export function NextTripPanel({
             {rec.suggestions.map((opt, idx) => (
               <article
                 key={`${rec.id}-opt-${idx}`}
-                className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+                className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
               >
                 <div>
-                  <h3 className="text-base font-bold text-[#0F172A]">
+                  <h3 className="text-base font-semibold tracking-tight text-[#1D1D1F] tabular-nums">
                     {idx + 1}. {opt.destination}
                   </h3>
-                  <p className="text-xs font-medium text-[#475569]">
+                  <p className="text-xs font-medium text-[#515154]">
                     {opt.country}
                   </p>
 
                   <div className="mt-3 space-y-1.5 text-xs">
-                    <p className="flex items-start gap-1.5 font-semibold text-[#0F4C5C]">
+                    <p className="flex items-start gap-1.5 font-semibold text-[#0066CC]">
                       <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>{opt.bestDates}</span>
                     </p>
-                    <p className="flex items-start gap-1.5 font-semibold text-[#B84B0A]">
-                      <Wallet className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <p className="flex items-start gap-1.5 font-semibold text-[#1D1D1F] tabular-nums">
+                      <Wallet className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#515154]" aria-hidden="true" />
                       <span>{opt.estimatedBudget}</span>
                     </p>
                   </div>
 
-                  <p className="mt-3 text-xs leading-relaxed text-[#0F172A]">
+                  <p className="mt-3 text-xs leading-relaxed text-[#1D1D1F]">
                     {opt.justification}
                   </p>
                 </div>
 
-                <div className="mt-3.5 space-y-1.5 border-t border-[#E2E8F0] pt-3 text-xs text-[#475569]">
+                <div className="mt-3.5 space-y-1.5 border-t border-black/[0.06] pt-3 text-xs text-[#515154]">
                   <p>
-                    <strong className="text-[#0F172A]">Para o grupo:</strong>{" "}
+                    <strong className="text-[#1D1D1F]">Para o grupo:</strong>{" "}
                     {opt.personaHighlights}
                   </p>
                   <p className="flex items-start gap-1.5">
-                    <Footprints className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F4C5C]" aria-hidden="true" />
+                    <Footprints className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0066CC]" aria-hidden="true" />
                     <span>{opt.mobilityFit}</span>
                   </p>
                 </div>

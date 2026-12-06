@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0F4C5C",
+  themeColor: "#F5F5F7",
 };
 
 export default function RootLayout({
@@ -26,7 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className="min-h-screen bg-[#F8F9FA] text-[#0F172A]">
+      <body className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F]">
         <PwaRegistrar />
         {children}
       </body>

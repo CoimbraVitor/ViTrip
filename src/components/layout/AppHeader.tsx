@@ -9,18 +9,18 @@ interface AppHeaderProps {
 
 export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-[#FFFFFF]">
+    <header className="vitrip-glass sticky top-0 z-30 border-b border-black/[0.08]">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
         <Link
           href={mode === "demo" ? "/demo" : "/trips"}
-          className="flex min-h-11 items-center gap-2.5 rounded-lg pr-2 text-[#0F172A] transition-colors hover:text-[#0F4C5C]"
+          className="vitrip-press flex min-h-11 items-center gap-2.5 rounded-xl pr-2 text-[#1D1D1F] hover:text-[#0066CC]"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F4C5C] text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0066CC] text-white">
             <Compass className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="text-base font-bold tracking-tight">ViTrip</span>
+          <span className="text-base font-semibold tracking-tight">ViTrip</span>
           {mode === "demo" ? (
-            <span className="text-xs font-medium text-[#475569]">
+            <span className="text-xs font-medium text-[#515154]">
               Demonstração
             </span>
           ) : null}
@@ -28,12 +28,12 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
 
         <nav
           aria-label="Navegação principal"
-          className="flex items-center gap-1.5 sm:gap-2"
+          className="flex items-center gap-1 sm:gap-1.5"
         >
           {mode === "demo" ? (
             <Link
               href="/login"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#0F4C5C] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0A3642]"
+              className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
             >
               Entrar
             </Link>
@@ -41,36 +41,39 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
             <>
               <Link
                 href="/next-trip"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F8F9FA] hover:text-[#0F4C5C]"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[#1D1D1F] hover:bg-black/[0.04] hover:text-[#0066CC]"
               >
-                <Map className="h-4 w-4 text-[#0F4C5C]" aria-hidden="true" />
+                <Map className="h-4 w-4 text-[#0066CC]" aria-hidden="true" />
                 <span className="hidden md:inline">Próxima viagem</span>
               </Link>
               <Link
                 href="/travelers"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F8F9FA] hover:text-[#0F4C5C]"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[#1D1D1F] hover:bg-black/[0.04] hover:text-[#0066CC]"
               >
-                <Users className="h-4 w-4 text-[#0F4C5C]" aria-hidden="true" />
+                <Users className="h-4 w-4 text-[#0066CC]" aria-hidden="true" />
                 <span className="hidden sm:inline">Viajantes</span>
               </Link>
               <Link
                 href="/settings"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F8F9FA] hover:text-[#0F4C5C]"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[#1D1D1F] hover:bg-black/[0.04] hover:text-[#0066CC]"
               >
-                <KeyRound className="h-4 w-4 text-[#0F4C5C]" aria-hidden="true" />
+                <KeyRound className="h-4 w-4 text-[#0066CC]" aria-hidden="true" />
                 <span className="hidden sm:inline">Chave IA</span>
               </Link>
               <Link
                 href="/demo"
-                className="inline-flex min-h-11 items-center justify-center rounded-lg px-2.5 text-sm font-medium text-[#475569] transition-colors hover:bg-[#F8F9FA] hover:text-[#0F4C5C]"
+                className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl px-2.5 text-sm font-medium text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]"
               >
                 Demo
               </Link>
               {signOutAction ? (
-                <form action={signOutAction} className="ml-1 border-l border-[#E2E8F0] pl-2">
+                <form
+                  action={signOutAction}
+                  className="ml-1 border-l border-black/[0.08] pl-2"
+                >
                   <button
                     type="submit"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-[#475569] transition-colors hover:bg-[#F8F9FA] hover:text-[#0F172A]"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]"
                     aria-label={
                       userEmail ? `Sair da conta ${userEmail}` : "Sair da conta"
                     }

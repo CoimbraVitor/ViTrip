@@ -18,7 +18,7 @@ export default async function SettingsPage() {
   const status = await getUserAiKeyStatus(repo, user.id, user.email);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA]">
+    <div className="min-h-screen bg-[#F5F5F7]">
       <AppHeader
         mode="auth"
         userEmail={user.email}

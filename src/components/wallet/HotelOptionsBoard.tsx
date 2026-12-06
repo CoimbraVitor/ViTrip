@@ -22,8 +22,8 @@ export function HotelOptionsBoard({
 }: HotelOptionsBoardProps) {
   if (options.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-6 text-center">
-        <p className="text-sm text-[#475569]">
+      <div className="rounded-2xl border border-dashed border-black/[0.12] bg-[#FFFFFF] p-6 text-center">
+        <p className="text-sm text-[#515154]">
           Nenhuma opção de hotel cadastrada. Adicione as cotações A, B e C para comparar e marcar a escolhida.
         </p>
       </div>
@@ -38,19 +38,19 @@ export function HotelOptionsBoard({
           <article
             key={option.id}
             data-selected={option.isSelected ? "true" : "false"}
-            className={`flex flex-col justify-between rounded-xl bg-[#FFFFFF] p-5 transition-colors ${
+            className={`flex flex-col justify-between rounded-2xl bg-[#FFFFFF] p-5 transition-[border-color] duration-150 ${
               option.isSelected
-                ? "border-2 border-[#0F4C5C]"
-                : "border border-[#E2E8F0]"
+                ? "border-2 border-[#0066CC]"
+                : "border border-black/[0.08]"
             }`}
           >
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     option.isSelected
-                      ? "bg-[#0F4C5C] text-white"
-                      : "bg-[#F8F9FA] text-[#0F172A]"
+                      ? "bg-[#0066CC] text-white"
+                      : "bg-[#F5F5F7] text-[#1D1D1F]"
                   }`}
                 >
                   {option.isSelected ? (
@@ -61,16 +61,16 @@ export function HotelOptionsBoard({
                 </span>
               </div>
 
-              <h3 className="mt-3 text-base font-bold text-[#0F172A]">
+              <h3 className="mt-3 text-base font-semibold tracking-tight text-[#1D1D1F]">
                 {option.hotelName}
               </h3>
 
-              <p className="mt-1 text-lg font-bold text-[#0F4C5C]">
+              <p className="mt-1 text-lg font-semibold text-[#0066CC] tabular-nums">
                 {formatCurrencyValue(option.priceTotal, option.currency)}
               </p>
 
               {option.mealPlan ? (
-                <p className="mt-0.5 text-xs font-medium text-[#475569]">
+                <p className="mt-0.5 text-xs font-medium text-[#515154]">
                   {option.mealPlan}
                 </p>
               ) : null}
@@ -84,7 +84,7 @@ export function HotelOptionsBoard({
                   })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-start gap-1.5 text-xs font-semibold text-[#0F4C5C] transition-colors hover:text-[#0A3642]"
+                  className="mt-3 inline-flex items-start gap-1.5 text-xs font-semibold text-[#0066CC] transition-colors hover:text-[#004FA3]"
                 >
                   <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{option.address}</span>
@@ -92,7 +92,7 @@ export function HotelOptionsBoard({
               ) : null}
 
               {option.notes ? (
-                <p className="mt-3 border-t border-[#E2E8F0] pt-3 text-xs leading-relaxed text-[#475569]">
+                <p className="mt-3 border-t border-black/[0.06] pt-3 text-xs leading-relaxed text-[#515154]">
                   {option.notes}
                 </p>
               ) : null}
@@ -100,7 +100,7 @@ export function HotelOptionsBoard({
 
             <div className="mt-4 flex items-center gap-2 pt-2">
               {option.isSelected ? (
-                <div className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0F4C5C]/8 px-3 text-sm font-semibold text-[#0F4C5C]">
+                <div className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC]/10 px-3 text-sm font-semibold text-[#0066CC]">
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   Ativa na carteira
                 </div>
@@ -109,7 +109,7 @@ export function HotelOptionsBoard({
                   type="button"
                   disabled={isBusy}
                   onClick={() => onSelect(option.id)}
-                  className="flex min-h-11 flex-1 items-center justify-center rounded-lg bg-[#C2510E] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#A3420A] disabled:opacity-60"
+                  className="vitrip-press flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#0066CC] px-3 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
                 >
                   {isBusy ? "Selecionando..." : `Selecionar Opção ${option.optionLabel}`}
                 </button>
@@ -120,7 +120,7 @@ export function HotelOptionsBoard({
                   type="button"
                   disabled={isBusy}
                   onClick={() => onDelete(option.id)}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-red-200 bg-[#FFFFFF] text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                  className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-red-200 bg-[#FFFFFF] text-[#C91D2A] hover:bg-red-50 disabled:opacity-50"
                   aria-label={`Remover opção ${option.optionLabel}`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />

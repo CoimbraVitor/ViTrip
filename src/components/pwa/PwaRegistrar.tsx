@@ -32,13 +32,13 @@ export function PwaRegistrar() {
   return (
     <div
       role="status"
-      className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-2 bg-[#0F4C5C] px-4 py-2 text-xs font-bold text-white"
+      className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-2 bg-[#1D1D1F] px-4 py-2 text-xs font-semibold text-white"
     >
       <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>Modo offline detectado.</span>
       <Link
         href="/offline"
-        className="rounded bg-white/15 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/25"
+        className="vitrip-press rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25"
       >
         Abrir Carteira Offline
       </Link>

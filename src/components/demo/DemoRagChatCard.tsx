@@ -47,18 +47,21 @@ export function DemoRagChatCard() {
   return (
     <section
       aria-labelledby="demo-rag-heading"
-      className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
+      className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="demo-rag-heading" className="text-base font-bold text-[#0F172A]">
+        <h2
+          id="demo-rag-heading"
+          className="text-base font-semibold tracking-tight text-[#1D1D1F]"
+        >
           Pergunte aos documentos da agência
         </h2>
-        <span className="text-xs font-medium text-[#475569]">
+        <span className="text-xs font-medium text-[#515154] tabular-nums">
           3 PDFs de exemplo
         </span>
       </div>
 
-      <p className="mt-1 text-sm text-[#475569]">
+      <p className="mt-1 text-sm text-[#515154]">
         Consulte detalhes do voucher da TAP, da apólice de seguro ou do roteiro sem abrir os arquivos.
       </p>
 
@@ -69,7 +72,7 @@ export function DemoRagChatCard() {
             type="button"
             disabled={loading}
             onClick={() => ask(q)}
-            className="min-h-11 rounded-lg border border-[#CBD5E1] bg-[#F8F9FA] px-3 text-left text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#FFFFFF] disabled:opacity-50"
+            className="vitrip-press min-h-11 rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3.5 text-left text-xs font-semibold text-[#1D1D1F] hover:bg-[#ECECF0] disabled:opacity-50"
           >
             {q}
           </button>
@@ -87,12 +90,12 @@ export function DemoRagChatCard() {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Pergunte sobre bagagem, seguro ou check-in..."
-          className="min-h-11 flex-1 rounded-lg border border-[#CBD5E1] px-3.5 text-sm text-[#0F172A]"
+          className="min-h-11 flex-1 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73]"
         />
         <button
           type="submit"
           disabled={loading || question.trim().length < 3}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[#0F4C5C] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0A3642] disabled:opacity-50"
+          className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-50"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
           {loading ? "Buscando..." : "Perguntar"}
@@ -100,7 +103,7 @@ export function DemoRagChatCard() {
       </form>
 
       {error ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+        <p role="alert" className="mt-3 text-sm font-medium text-[#C91D2A]">
           {error}
         </p>
       ) : null}
@@ -108,14 +111,16 @@ export function DemoRagChatCard() {
       {answer ? (
         <div
           data-testid="demo-rag-answer"
-          className="mt-4 border-t border-[#E2E8F0] pt-4"
+          className="mt-4 border-t border-black/[0.06] pt-4"
         >
-          <p className="text-xs font-semibold text-[#0F4C5C]">
+          <p className="text-xs font-semibold text-[#0066CC]">
             {answer.question}
           </p>
-          <p className="mt-1.5 text-sm text-[#0F172A]">{answer.result.answer}</p>
+          <p className="mt-1.5 text-sm text-[#1D1D1F]">
+            {answer.result.answer}
+          </p>
           {answer.result.citations.length > 0 ? (
-            <p className="mt-2 text-xs text-[#475569]">
+            <p className="mt-2 text-xs text-[#515154]">
               Fontes:{" "}
               {answer.result.citations.map((c) => c.fileName).join(", ")}
             </p>

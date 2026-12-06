@@ -29,24 +29,24 @@ export function LoginForm() {
   return (
     <div className="w-full max-w-md space-y-6">
       {/* Brand header directly on the page canvas */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0F4C5C] text-white">
+      <div className="space-y-2.5 text-center sm:text-left">
+        <div className="flex items-center justify-center gap-2.5 sm:justify-start">
+          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0066CC] text-white">
             <Compass className="h-5 w-5" aria-hidden="true" />
           </span>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+          <h1 className="text-3xl font-semibold tracking-tight text-[#1D1D1F]">
             ViTrip
           </h1>
         </div>
-        <p className="text-sm text-[#475569]">
+        <p className="text-sm text-[#515154]">
           Voos, hotéis, mapa do dia e documentos da viagem organizados em um só lugar.
         </p>
       </div>
 
-      {/* Primary Auth Card (flat 1px surface, zero shadow bloat) */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6">
+      {/* Primary Auth Sheet — iOS segmented control + 1px hairline surface */}
+      <div className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-6">
         <div
-          className="mb-5 flex border-b border-[#E2E8F0]"
+          className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-black/[0.05] p-1"
           role="tablist"
           aria-label="Modo de autenticação"
         >
@@ -55,10 +55,10 @@ export function LoginForm() {
             role="tab"
             aria-selected={mode === "signin"}
             onClick={() => setMode("signin")}
-            className={`min-h-11 flex-1 border-b-2 text-sm font-semibold transition-colors ${
+            className={`vitrip-press min-h-11 rounded-lg text-sm font-semibold ${
               mode === "signin"
-                ? "border-[#0F4C5C] text-[#0F4C5C]"
-                : "border-transparent text-[#475569] hover:text-[#0F172A]"
+                ? "bg-[#FFFFFF] text-[#1D1D1F] shadow-[0_1px_2px_rgba(29,29,31,0.1)]"
+                : "text-[#515154] hover:text-[#1D1D1F]"
             }`}
           >
             Entrar
@@ -68,10 +68,10 @@ export function LoginForm() {
             role="tab"
             aria-selected={mode === "signup"}
             onClick={() => setMode("signup")}
-            className={`min-h-11 flex-1 border-b-2 text-sm font-semibold transition-colors ${
+            className={`vitrip-press min-h-11 rounded-lg text-sm font-semibold ${
               mode === "signup"
-                ? "border-[#0F4C5C] text-[#0F4C5C]"
-                : "border-transparent text-[#475569] hover:text-[#0F172A]"
+                ? "bg-[#FFFFFF] text-[#1D1D1F] shadow-[0_1px_2px_rgba(29,29,31,0.1)]"
+                : "text-[#515154] hover:text-[#1D1D1F]"
             }`}
           >
             Criar conta
@@ -82,13 +82,13 @@ export function LoginForm() {
           <div>
             <label
               htmlFor="email"
-              className="mb-1.5 block text-sm font-medium text-[#0F172A]"
+              className="mb-1.5 block text-sm font-medium text-[#1D1D1F]"
             >
               E-mail
             </label>
             <div className="relative">
               <Mail
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#475569]"
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#515154]"
                 aria-hidden="true"
               />
               <input
@@ -98,7 +98,7 @@ export function LoginForm() {
                 required
                 autoComplete="email"
                 placeholder="voce@exemplo.com"
-                className="min-h-11 w-full rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] py-2.5 pr-3.5 pl-10 text-base text-[#0F172A] placeholder:text-[#64748B]"
+                className="min-h-11 w-full rounded-xl border border-black/[0.12] bg-[#FFFFFF] py-2.5 pr-3.5 pl-10 text-base text-[#1D1D1F] placeholder:text-[#6E6E73]"
               />
             </div>
           </div>
@@ -106,13 +106,13 @@ export function LoginForm() {
           <div>
             <label
               htmlFor="password"
-              className="mb-1.5 block text-sm font-medium text-[#0F172A]"
+              className="mb-1.5 block text-sm font-medium text-[#1D1D1F]"
             >
               Senha
             </label>
             <div className="relative">
               <Lock
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#475569]"
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#515154]"
                 aria-hidden="true"
               />
               <input
@@ -125,7 +125,7 @@ export function LoginForm() {
                   mode === "signin" ? "current-password" : "new-password"
                 }
                 placeholder="Mínimo 6 caracteres"
-                className="min-h-11 w-full rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] py-2.5 pr-3.5 pl-10 text-base text-[#0F172A] placeholder:text-[#64748B]"
+                className="min-h-11 w-full rounded-xl border border-black/[0.12] bg-[#FFFFFF] py-2.5 pr-3.5 pl-10 text-base text-[#1D1D1F] placeholder:text-[#6E6E73]"
               />
             </div>
           </div>
@@ -133,7 +133,7 @@ export function LoginForm() {
           {activeState.error ? (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-900"
+              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-[#991B1B]"
             >
               {activeState.error}
             </div>
@@ -142,7 +142,7 @@ export function LoginForm() {
           {activeState.message ? (
             <div
               role="status"
-              className="rounded-lg border border-[#0F4C5C]/25 bg-[#0F4C5C]/5 px-3.5 py-2.5 text-sm font-medium text-[#0F4C5C]"
+              className="rounded-xl border border-[#0066CC]/25 bg-[#0066CC]/5 px-3.5 py-2.5 text-sm font-medium text-[#0066CC]"
             >
               {activeState.message}
             </div>
@@ -151,7 +151,7 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={isPending}
-            className="flex min-h-12 w-full items-center justify-center rounded-lg bg-[#0F4C5C] px-4 text-base font-semibold text-white transition-colors hover:bg-[#0A3642] disabled:opacity-60"
+            className="vitrip-press flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0066CC] px-4 text-base font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
             {isPending
               ? "Entrando..."
@@ -162,18 +162,18 @@ export function LoginForm() {
         </form>
       </div>
 
-      {/* Zero-account Demo CTA — clean secondary band, zero eyebrow badge spam */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-        <h2 className="text-base font-bold text-[#0F172A]">
+      {/* Zero-account Demo CTA */}
+      <div className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5">
+        <h2 className="text-base font-semibold tracking-tight text-[#1D1D1F]">
           Ver uma viagem pronta antes de criar conta
         </h2>
-        <p className="mt-1 text-sm text-[#475569]">
+        <p className="mt-1 text-sm text-[#515154]">
           Explore o roteiro fictício de Lisboa e Sintra (4 dias) com carteira, hotéis A/B/C, mapa e alertas, sem gastar cota de IA.
         </p>
 
         <Link
           href="/demo"
-          className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#C2510E] px-4 text-base font-semibold text-white transition-colors hover:bg-[#A3420A]"
+          className="vitrip-press mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1D1D1F] px-4 text-base font-semibold text-white hover:bg-[#333336]"
         >
           <span>Ver Demonstração</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
