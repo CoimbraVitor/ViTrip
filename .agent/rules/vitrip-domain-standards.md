@@ -100,8 +100,7 @@ O agente **NUNCA** deve executar as ações abaixo sem apresentar o resumo exato
 Assim que `npm run lint`, `npx tsc --noEmit`, `npm run arch:check`, `npm test`, `npm run build` e o QA em browser (`MOCK_AI=true`, com Teardown) passarem com sucesso, o agente está autorizado a executar automaticamente sem pedir confirmação prévia:
 
 - Edições locais de código, testes e geração de migrations locais.
-- `git commit`, criação de tags e `git push origin main`.
-- Deploy de produção na **Netlify via MCP** (preferência do desenvolvedor por testar direto em produção).
+- `git commit`, criação de tags e `git push origin main` (que dispara automaticamente o deploy de produção na **Vercel** — não usar Netlify MCP).
 
 ---
 
