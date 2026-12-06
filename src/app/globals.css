@@ -1,18 +1,67 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --vitrip-bg: #f5f5f7;
+  --vitrip-bg: #f2f2f7;
   --vitrip-surface: #ffffff;
+  --vitrip-surface-subtle: #e9e9f0;
+  --vitrip-surface-tint: #f8f8fc;
   --vitrip-glass: rgba(255, 255, 255, 0.84);
-  --vitrip-hairline: rgba(29, 29, 31, 0.09);
-  --vitrip-border: #e5e5ea;
+  --vitrip-glass-strong: rgba(255, 255, 255, 0.94);
+  --vitrip-border: rgba(29, 29, 31, 0.11);
+  --vitrip-border-strong: rgba(29, 29, 31, 0.19);
+  --vitrip-divider: rgba(29, 29, 31, 0.08);
   --vitrip-text: #1d1d1f;
   --vitrip-muted: #515154;
   --vitrip-accent: #0066cc;
   --vitrip-accent-hover: #004fa3;
+  --vitrip-accent-ink: #0066cc;
+  --vitrip-accent-soft: rgba(0, 102, 204, 0.1);
   --vitrip-warning: #b94a00;
+  --vitrip-warning-bg: #fff5eb;
+  --vitrip-warning-border: rgba(185, 74, 0, 0.26);
   --vitrip-danger: #c91d2a;
+  --vitrip-danger-bg: #fef2f2;
+  --vitrip-danger-border: rgba(201, 29, 42, 0.26);
+  --vitrip-success: #046c4e;
+  --vitrip-success-bg: #ecfdf5;
+  --vitrip-success-border: rgba(4, 108, 78, 0.24);
+  --vitrip-curiosity-bg: #f4f7fc;
+  --vitrip-curiosity-border: rgba(0, 102, 204, 0.2);
+  --vitrip-card-shadow: 0 1px 2px rgba(29, 29, 31, 0.05),
+    0 4px 12px rgba(29, 29, 31, 0.03);
   --vitrip-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --vitrip-bg: #0b0b0f;
+  --vitrip-surface: #16161b;
+  --vitrip-surface-subtle: #23232b;
+  --vitrip-surface-tint: #1c1c23;
+  --vitrip-glass: rgba(22, 22, 27, 0.84);
+  --vitrip-glass-strong: rgba(22, 22, 27, 0.94);
+  --vitrip-border: rgba(255, 255, 255, 0.11);
+  --vitrip-border-strong: rgba(255, 255, 255, 0.2);
+  --vitrip-divider: rgba(255, 255, 255, 0.08);
+  --vitrip-text: #f5f5f7;
+  --vitrip-muted: #a1a1aa;
+  --vitrip-accent: #0066cc;
+  --vitrip-accent-hover: #0077ed;
+  --vitrip-accent-ink: #60a5fa;
+  --vitrip-accent-soft: rgba(96, 165, 250, 0.15);
+  --vitrip-warning: #ffb340;
+  --vitrip-warning-bg: rgba(255, 159, 10, 0.13);
+  --vitrip-warning-border: rgba(255, 179, 64, 0.3);
+  --vitrip-danger: #ff7b7b;
+  --vitrip-danger-bg: rgba(255, 69, 58, 0.14);
+  --vitrip-danger-border: rgba(255, 123, 123, 0.32);
+  --vitrip-success: #4ade80;
+  --vitrip-success-bg: rgba(74, 222, 128, 0.12);
+  --vitrip-success-border: rgba(74, 222, 128, 0.28);
+  --vitrip-curiosity-bg: #1a2130;
+  --vitrip-curiosity-border: rgba(96, 165, 250, 0.24);
+  --vitrip-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
 }
 
 @layer base {
@@ -32,11 +81,11 @@
       sans-serif;
     line-height: 1.5;
     overflow-x: hidden;
-    caret-color: var(--vitrip-accent);
+    caret-color: var(--vitrip-accent-ink);
   }
 
   ::selection {
-    background-color: rgba(0, 102, 204, 0.16);
+    background-color: var(--vitrip-accent-soft);
     color: var(--vitrip-text);
   }
 
@@ -59,22 +108,47 @@
   button:focus-visible,
   input:focus-visible,
   select:focus-visible,
-  textarea:focus-visible {
-    outline: 2px solid var(--vitrip-accent);
+  textarea:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--vitrip-accent-ink);
     outline-offset: 2px;
   }
 }
 
 @layer components {
+  .vitrip-card {
+    background-color: var(--vitrip-surface);
+    border: 1px solid var(--vitrip-border);
+    box-shadow: var(--vitrip-card-shadow);
+  }
+
+  .vitrip-input {
+    background-color: var(--vitrip-surface);
+    border: 1px solid var(--vitrip-border-strong);
+    color: var(--vitrip-text);
+  }
+
+  .vitrip-input::placeholder {
+    color: var(--vitrip-muted);
+    opacity: 0.85;
+  }
+
   .vitrip-glass {
     background-color: var(--vitrip-glass);
     backdrop-filter: blur(20px) saturate(160%);
     -webkit-backdrop-filter: blur(20px) saturate(160%);
   }
 
+  .vitrip-glass-strong {
+    background-color: var(--vitrip-glass-strong);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+  }
+
   @media (prefers-reduced-transparency: reduce) {
-    .vitrip-glass {
-      background-color: #ffffff;
+    .vitrip-glass,
+    .vitrip-glass-strong {
+      background-color: var(--vitrip-surface);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
     }
@@ -129,27 +203,39 @@
   display: none;
 }
 
-/* Apple Maps-inspired Leaflet surface polish */
+/* Clean accordion summary without default marker */
+details.vitrip-disclosure > summary {
+  list-style: none;
+}
+details.vitrip-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Apple Maps-inspired Leaflet surface polish (Light + Dark) */
 .vitrip-leaflet-shell .leaflet-container {
   background: #e9edf0;
   font-family: inherit;
 }
 
+.dark .vitrip-leaflet-shell .leaflet-container {
+  background: #1b1d22;
+}
+
 .vitrip-leaflet-shell .leaflet-control-attribution {
-  background: rgba(255, 255, 255, 0.84) !important;
+  background: var(--vitrip-glass) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: #515154 !important;
+  color: var(--vitrip-muted) !important;
   font-size: 10px !important;
   line-height: 1.3 !important;
   padding: 2px 8px !important;
   margin: 0 8px 8px 0 !important;
   border-radius: 9999px !important;
-  border: 1px solid rgba(29, 29, 31, 0.08) !important;
+  border: 1px solid var(--vitrip-border) !important;
 }
 
 .vitrip-leaflet-shell .leaflet-control-attribution a {
-  color: #1d1d1f !important;
+  color: var(--vitrip-text) !important;
   text-decoration: none !important;
 }
 

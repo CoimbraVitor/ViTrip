@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
   Luggage,
@@ -51,20 +52,20 @@ export function TravelWalletSection({
 
   return (
     <div className="space-y-4">
-      {/* Selected Hotel */}
+      {/* Selected Hotel — essential info upfront, address/actions accessible cleanly */}
       <section
         aria-labelledby="wallet-hotel-heading"
-        className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
+        className="vitrip-card rounded-2xl p-5"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2
             id="wallet-hotel-heading"
-            className="text-xs font-semibold text-[#515154]"
+            className="text-xs font-semibold text-[var(--vitrip-muted)]"
           >
             Hotel selecionado
           </h2>
           {selectedHotel ? (
-            <span className="rounded-full bg-[#0066CC]/10 px-2.5 py-0.5 text-xs font-semibold text-[#0066CC]">
+            <span className="rounded-full bg-[var(--vitrip-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
               Opção {selectedHotel.optionLabel}
             </span>
           ) : null}
@@ -73,25 +74,19 @@ export function TravelWalletSection({
         {selectedHotel ? (
           <div className="mt-2.5 space-y-3">
             <div>
-              <p className="text-lg font-semibold tracking-tight text-[#1D1D1F]">
+              <p className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
                 {selectedHotel.hotelName}
               </p>
-              {selectedHotel.address ? (
-                <p className="mt-0.5 text-sm text-[#515154]">
-                  {selectedHotel.address}
-                </p>
-              ) : null}
+              <p className="mt-0.5 text-sm font-medium text-[var(--vitrip-muted)] tabular-nums">
+                {formatCurrencyValue(
+                  selectedHotel.priceTotal,
+                  selectedHotel.currency
+                )}
+                {selectedHotel.mealPlan ? ` · ${selectedHotel.mealPlan}` : ""}
+              </p>
             </div>
 
-            <p className="text-sm font-medium text-[#1D1D1F] tabular-nums">
-              {formatCurrencyValue(
-                selectedHotel.priceTotal,
-                selectedHotel.currency
-              )}
-              {selectedHotel.mealPlan ? ` · ${selectedHotel.mealPlan}` : ""}
-            </p>
-
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap gap-2">
               {selectedHotel.address ||
               (selectedHotel.latitude !== null &&
                 selectedHotel.longitude !== null) ? (
@@ -114,27 +109,48 @@ export function TravelWalletSection({
                 <button
                   type="button"
                   onClick={() => copyValue("hotel-addr", selectedHotel.address)}
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.1] bg-[#FFFFFF] px-3.5 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3.5 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                 >
                   {copiedKey === "hotel-addr" ? (
                     <>
-                      <Check className="h-4 w-4 text-[#0066CC]" aria-hidden="true" />
+                      <Check
+                        className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
+                        aria-hidden="true"
+                      />
                       Copiado
                     </>
                   ) : (
                     <>
-                      <Copy className="h-4 w-4 text-[#515154]" aria-hidden="true" />
+                      <Copy
+                        className="h-4 w-4 text-[var(--vitrip-muted)]"
+                        aria-hidden="true"
+                      />
                       Copiar endereço
                     </>
                   )}
                 </button>
               ) : null}
             </div>
+
+            {selectedHotel.address ? (
+              <details className="vitrip-disclosure group border-t border-[var(--vitrip-divider)] pt-2">
+                <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-medium text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
+                  <span>Ver endereço completo</span>
+                  <ChevronDown
+                    className="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p className="mt-1.5 text-sm text-[var(--vitrip-text)]">
+                  {selectedHotel.address}
+                </p>
+              </details>
+            ) : null}
           </div>
         ) : (
           <div className="mt-3 space-y-3">
-            <p className="text-sm text-[#515154]">
-              Nenhuma opção de hotel selecionada ainda.
+            <p className="text-sm text-[var(--vitrip-muted)]">
+              Nenhum hotel selecionado ainda.
             </p>
             {onSelectHotelsTab ? (
               <button
@@ -149,35 +165,32 @@ export function TravelWalletSection({
         )}
       </section>
 
-      {/* Flights — hairline-divided rows, zero nested cards */}
+      {/* Flights — compact route + timing upfront */}
       <section
         aria-labelledby="wallet-flights-heading"
-        className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
+        className="vitrip-card rounded-2xl p-5"
       >
         <h2
           id="wallet-flights-heading"
-          className="text-xs font-semibold text-[#515154]"
+          className="text-xs font-semibold text-[var(--vitrip-muted)]"
         >
           Voos e bagagem
         </h2>
 
         {trip.flights.length === 0 ? (
-          <p className="mt-2.5 text-sm text-[#515154]">
-            Nenhum voo cadastrado para esta viagem.
+          <p className="mt-2.5 text-sm text-[var(--vitrip-muted)]">
+            Nenhum voo cadastrado.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-black/[0.06]">
+          <ul className="mt-3 divide-y divide-[var(--vitrip-divider)]">
             {trip.flights.map((flight) => (
-              <li
-                key={flight.id}
-                className="py-3.5 first:pt-1 last:pb-0"
-              >
+              <li key={flight.id} className="py-3.5 first:pt-1 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[#1D1D1F] px-2.5 py-0.5 text-xs font-semibold text-white">
+                    <span className="rounded-full bg-[#1D1D1F] px-2.5 py-0.5 text-xs font-semibold text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F]">
                       {DIRECTION_LABEL[flight.direction] ?? flight.direction}
                     </span>
-                    <span className="text-sm font-semibold text-[#1D1D1F] tabular-nums">
+                    <span className="text-sm font-semibold text-[var(--vitrip-text)] tabular-nums">
                       {flight.airline} · {flight.flightNumber}
                     </span>
                   </div>
@@ -189,15 +202,23 @@ export function TravelWalletSection({
                         onClick={() =>
                           copyValue(`ref-${flight.id}`, flight.bookingReference)
                         }
-                        className="vitrip-press inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-black/[0.1] bg-[#FFFFFF] px-2.5 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                        className="vitrip-press inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-2.5 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                         title="Copiar localizador"
                       >
                         {copiedKey === `ref-${flight.id}` ? (
-                          <Check className="h-3.5 w-3.5 text-[#0066CC]" aria-hidden="true" />
+                          <Check
+                            className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <Copy className="h-3.5 w-3.5 text-[#515154]" aria-hidden="true" />
+                          <Copy
+                            className="h-3.5 w-3.5 text-[var(--vitrip-muted)]"
+                            aria-hidden="true"
+                          />
                         )}
-                        <span className="font-mono">{flight.bookingReference}</span>
+                        <span className="font-mono">
+                          {flight.bookingReference}
+                        </span>
                       </button>
                     ) : null}
                     {onDeleteFlight ? (
@@ -205,7 +226,7 @@ export function TravelWalletSection({
                         type="button"
                         disabled={deletingFlightId === flight.id}
                         onClick={() => onDeleteFlight(flight.id)}
-                        className="vitrip-press inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-red-200 text-[#C91D2A] hover:bg-red-50 disabled:opacity-50"
+                        className="vitrip-press inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-[var(--vitrip-danger-border)] text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)] disabled:opacity-50"
                         aria-label={`Remover voo ${flight.flightNumber}`}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -214,14 +235,17 @@ export function TravelWalletSection({
                   </div>
                 </div>
 
-                <div className="mt-2 flex flex-wrap items-baseline gap-2 text-base font-semibold tracking-tight text-[#1D1D1F] tabular-nums">
+                <div className="mt-2 flex flex-wrap items-baseline gap-2 text-base font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums">
                   <span>{flight.departureAirport}</span>
-                  <span className="text-[#0066CC]" aria-hidden="true">
+                  <span
+                    className="text-[var(--vitrip-accent-ink)]"
+                    aria-hidden="true"
+                  >
                     →
                   </span>
                   <span>{flight.arrivalAirport}</span>
                   {flight.departureAt || flight.arrivalAt ? (
-                    <span className="text-xs font-medium text-[#515154]">
+                    <span className="text-xs font-medium text-[var(--vitrip-muted)]">
                       {flight.departureAt}
                       {flight.arrivalAt ? ` → ${flight.arrivalAt}` : ""}
                     </span>
@@ -229,8 +253,11 @@ export function TravelWalletSection({
                 </div>
 
                 {flight.baggageAllowance ? (
-                  <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-[#0066CC]">
-                    <Luggage className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--vitrip-accent-ink)]">
+                    <Luggage
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
                     <span>{flight.baggageAllowance}</span>
                   </p>
                 ) : null}
@@ -244,11 +271,11 @@ export function TravelWalletSection({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <section
           aria-labelledby="wallet-insurance-heading"
-          className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
+          className="vitrip-card rounded-2xl p-5"
         >
           <h2
             id="wallet-insurance-heading"
-            className="text-xs font-semibold text-[#515154]"
+            className="text-xs font-semibold text-[var(--vitrip-muted)]"
           >
             Seguro viagem
           </h2>
@@ -256,18 +283,18 @@ export function TravelWalletSection({
           {trip.insuranceProvider || trip.insurancePolicyNumber ? (
             <dl className="mt-3 space-y-2.5 text-sm">
               <div>
-                <dt className="text-xs text-[#515154]">Seguradora</dt>
-                <dd className="font-semibold text-[#1D1D1F]">
+                <dt className="text-xs text-[var(--vitrip-muted)]">Seguradora</dt>
+                <dd className="font-semibold text-[var(--vitrip-text)]">
                   {trip.insuranceProvider || "Não informada"}
                 </dd>
               </div>
               {trip.insurancePolicyNumber ? (
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <dt className="text-xs text-[#515154]">Apólice</dt>
+                    <dt className="text-xs text-[var(--vitrip-muted)]">Apólice</dt>
                     <dd
                       data-slop-allow="oversized-number"
-                      className="font-mono text-sm font-semibold text-[#1D1D1F] tabular-nums"
+                      className="font-mono text-sm font-semibold text-[var(--vitrip-text)] tabular-nums"
                     >
                       {trip.insurancePolicyNumber}
                     </dd>
@@ -277,16 +304,22 @@ export function TravelWalletSection({
                     onClick={() =>
                       copyValue("policy", trip.insurancePolicyNumber)
                     }
-                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.1] px-3 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] px-3 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                   >
                     {copiedKey === "policy" ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-[#0066CC]" aria-hidden="true" />
+                        <Check
+                          className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
+                          aria-hidden="true"
+                        />
                         Copiada
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3.5 w-3.5 text-[#515154]" aria-hidden="true" />
+                        <Copy
+                          className="h-3.5 w-3.5 text-[var(--vitrip-muted)]"
+                          aria-hidden="true"
+                        />
                         Copiar
                       </>
                     )}
@@ -298,7 +331,7 @@ export function TravelWalletSection({
                   <a
                     href={`tel:${trip.insurancePhone.replace(/\s+/g, "")}`}
                     data-slop-allow="oversized-number"
-                    className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl border border-black/[0.1] px-3.5 text-sm font-semibold text-[#0066CC] tabular-nums hover:bg-[#F5F5F7]"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--vitrip-border-strong)] px-3.5 text-sm font-semibold text-[var(--vitrip-accent-ink)] tabular-nums hover:bg-[var(--vitrip-surface-subtle)]"
                   >
                     <Phone className="h-4 w-4" aria-hidden="true" />
                     {trip.insurancePhone}
@@ -307,19 +340,19 @@ export function TravelWalletSection({
               ) : null}
             </dl>
           ) : (
-            <p className="mt-2.5 text-sm text-[#515154]">
-              Nenhuma apólice registrada ainda.
+            <p className="mt-2.5 text-sm text-[var(--vitrip-muted)]">
+              Nenhuma apólice registrada.
             </p>
           )}
         </section>
 
         <section
           aria-labelledby="wallet-agency-heading"
-          className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
+          className="vitrip-card rounded-2xl p-5"
         >
           <h2
             id="wallet-agency-heading"
-            className="text-xs font-semibold text-[#515154]"
+            className="text-xs font-semibold text-[var(--vitrip-muted)]"
           >
             Contato da agência
           </h2>
@@ -328,16 +361,18 @@ export function TravelWalletSection({
             <dl className="mt-3 space-y-2.5 text-sm">
               {trip.agencyName ? (
                 <div>
-                  <dt className="text-xs text-[#515154]">Agência</dt>
-                  <dd className="font-semibold text-[#1D1D1F]">
+                  <dt className="text-xs text-[var(--vitrip-muted)]">Agência</dt>
+                  <dd className="font-semibold text-[var(--vitrip-text)]">
                     {trip.agencyName}
                   </dd>
                 </div>
               ) : null}
               {trip.agencyContact ? (
                 <div>
-                  <dt className="text-xs text-[#515154]">Consultor(a)</dt>
-                  <dd className="font-medium text-[#1D1D1F]">
+                  <dt className="text-xs text-[var(--vitrip-muted)]">
+                    Consultor(a)
+                  </dt>
+                  <dd className="font-medium text-[var(--vitrip-text)]">
                     {trip.agencyContact}
                   </dd>
                 </div>
@@ -347,7 +382,7 @@ export function TravelWalletSection({
                   <a
                     href={`tel:${trip.agencyPhone.replace(/\s+/g, "")}`}
                     data-slop-allow="oversized-number"
-                    className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl border border-black/[0.1] px-3.5 text-sm font-semibold text-[#0066CC] tabular-nums hover:bg-[#F5F5F7]"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--vitrip-border-strong)] px-3.5 text-sm font-semibold text-[var(--vitrip-accent-ink)] tabular-nums hover:bg-[var(--vitrip-surface-subtle)]"
                   >
                     <Phone className="h-4 w-4" aria-hidden="true" />
                     {trip.agencyPhone}
@@ -356,8 +391,8 @@ export function TravelWalletSection({
               ) : null}
             </dl>
           ) : (
-            <p className="mt-2.5 text-sm text-[#515154]">
-              Nenhum contato de agência cadastrado.
+            <p className="mt-2.5 text-sm text-[var(--vitrip-muted)]">
+              Nenhum contato cadastrado.
             </p>
           )}
         </section>

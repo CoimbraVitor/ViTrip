@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ChevronDown,
+  Clock,
   ExternalLink,
   Info,
   Send,
@@ -16,11 +18,16 @@ import {
   type TripAlert,
   type TripDocument,
 } from "@/domain/ai";
+import {
+  AiErrorCallout,
+  type UiAiError,
+} from "@/components/ai/AiErrorCallout";
 
 interface TripAiRagTabProps {
   tripId: string;
   initialAlerts: TripAlert[];
   initialDocuments: TripDocument[];
+  focusUploadSignal?: number;
 }
 
 interface ChatTurn {
@@ -39,7 +46,11 @@ export function TripAiRagTab({
   tripId,
   initialAlerts,
   initialDocuments,
+  focusUploadSignal = 0,
 }: TripAiRagTabProps) {
+  const uploadSectionRef = useRef<HTMLElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [alerts, setAlerts] = useState<TripAlert[]>(initialAlerts);
   const [documents, setDocuments] = useState<TripDocument[]>(initialDocuments);
   const [docType, setDocType] = useState<DocumentType>("itinerary_pdf");
@@ -47,9 +58,24 @@ export function TripAiRagTab({
   const [auditing, setAuditing] = useState(false);
   const [asking, setAsking] = useState(false);
   const [question, setQuestion] = useState("");
+  const [lastQuestion, setLastQuestion] = useState<string>("");
   const [chatHistory, setChatHistory] = useState<ChatTurn[]>([]);
-  const [error, setError] = useState<string | null>(null);
+
+  const [uploadError, setUploadError] = useState<UiAiError | null>(null);
+  const [auditError, setAuditError] = useState<UiAiError | null>(null);
+  const [chatError, setChatError] = useState<UiAiError | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [warningNote, setWarningNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (focusUploadSignal > 0) {
+      uploadSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+      fileInputRef.current?.focus();
+    }
+  }, [focusUploadSignal]);
 
   const hasAgencyItineraryPdf = documents.some(
     (d) => d.docType === "itinerary_pdf"
@@ -57,14 +83,16 @@ export function TripAiRagTab({
 
   async function handlePdfUpload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
+    setUploadError(null);
     setStatusNote(null);
+    setWarningNote(null);
 
     const form = e.currentTarget;
-    const fileInput = form.elements.namedItem("file") as HTMLInputElement | null;
-    const file = fileInput?.files?.[0];
+    const file = fileInputRef.current?.files?.[0];
     if (!file) {
-      setError("Selecione um arquivo PDF antes de enviar.");
+      setUploadError({
+        message: "Selecione um arquivo PDF antes de enviar.",
+      });
       return;
     }
 
@@ -78,30 +106,41 @@ export function TripAiRagTab({
         method: "POST",
         body,
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error ?? "Erro ao processar o PDF.");
+        setUploadError({
+          message: json.error ?? "Não foi possível enviar o PDF.",
+          actionHint: json.actionHint,
+          needsSettings: Boolean(json.needsSettings),
+        });
         return;
       }
       const created = json.document as TripDocument;
       setDocuments((prev) => [created, ...prev]);
-      setStatusNote(
-        `PDF "${created.fileName}" indexado via ${
-          created.extractionMode === "local_text"
-            ? "extração local de texto"
-            : "leitura OCR"
-        } (${created.charCount} caracteres).`
-      );
+
+      if (json.pendingAiIndexing) {
+        setWarningNote(
+          json.aiWarning ??
+            `PDF "${created.fileName}" salvo, aguardando indexação de IA.`
+        );
+      } else {
+        setStatusNote(
+          `PDF "${created.fileName}" indexado (${created.charCount} caracteres).`
+        );
+      }
       form.reset();
     } catch {
-      setError("Falha de rede ao enviar o PDF.");
+      setUploadError({
+        message: "Falha de rede ao enviar o PDF.",
+        actionHint: "Verifique sua conexão e tente novamente.",
+      });
     } finally {
       setUploading(false);
     }
   }
 
   async function handleDeleteDocument(documentId: string) {
-    setError(null);
+    setUploadError(null);
     try {
       const res = await fetch(
         `/api/trips/${tripId}/documents?documentId=${encodeURIComponent(documentId)}`,
@@ -109,34 +148,43 @@ export function TripAiRagTab({
       );
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setError(json.error ?? "Erro ao remover documento.");
+        setUploadError({
+          message: json.error ?? "Erro ao remover documento.",
+        });
         return;
       }
       setDocuments((prev) => prev.filter((d) => d.id !== documentId));
     } catch {
-      setError("Falha de rede ao remover documento.");
+      setUploadError({ message: "Falha de rede ao remover documento." });
     }
   }
 
   async function handleRunAudit() {
-    setError(null);
+    setAuditError(null);
     setStatusNote(null);
     setAuditing(true);
     try {
       const res = await fetch(`/api/trips/${tripId}/audit`, { method: "POST" });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error ?? "Erro ao auditar roteiro.");
+        setAuditError({
+          message: json.error ?? "Não foi possível auditar o roteiro agora.",
+          actionHint: json.actionHint,
+          needsSettings: Boolean(json.needsSettings),
+        });
         return;
       }
       setAlerts(json.alerts as TripAlert[]);
       setStatusNote(
         json.usedMockAi
-          ? "Auditoria concluída em modo simulado e salva no banco."
-          : "Auditoria concluída com pesquisa atualizada e salva no banco."
+          ? "Auditoria concluída em modo simulado."
+          : "Auditoria atualizada e salva na viagem."
       );
     } catch {
-      setError("Falha de rede ao executar auditoria.");
+      setAuditError({
+        message: "Falha de rede ao auditar o roteiro.",
+        actionHint: "Verifique sua conexão e tente novamente.",
+      });
     } finally {
       setAuditing(false);
     }
@@ -145,7 +193,8 @@ export function TripAiRagTab({
   async function submitQuestion(text: string) {
     const clean = text.trim();
     if (!clean) return;
-    setError(null);
+    setChatError(null);
+    setLastQuestion(clean);
     setAsking(true);
     try {
       const res = await fetch(`/api/trips/${tripId}/chat`, {
@@ -153,18 +202,30 @@ export function TripAiRagTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: clean }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error ?? "Erro ao consultar documentos.");
+        setChatError({
+          message:
+            json.error ?? "Não foi possível consultar os documentos agora.",
+          actionHint: json.actionHint,
+          needsSettings: Boolean(json.needsSettings),
+        });
         return;
       }
       setChatHistory((prev) => [
-        { id: `${Date.now()}`, question: clean, result: json as RagAnswerResult },
+        {
+          id: `${Date.now()}`,
+          question: clean,
+          result: json as RagAnswerResult,
+        },
         ...prev,
       ]);
       setQuestion("");
     } catch {
-      setError("Falha de rede ao consultar documentos.");
+      setChatError({
+        message: "Falha de rede ao consultar documentos.",
+        actionHint: "Verifique sua conexão e tente novamente.",
+      });
     } finally {
       setAsking(false);
     }
@@ -172,38 +233,37 @@ export function TripAiRagTab({
 
   return (
     <div className="space-y-8">
-      {error ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-[#991B1B]"
-        >
-          {error}
-        </div>
-      ) : null}
-
       {statusNote ? (
         <div
           role="status"
-          className="rounded-xl border border-[#0066CC]/25 bg-[#0066CC]/5 px-4 py-3 text-sm font-medium text-[#0066CC]"
+          className="rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-success)]"
         >
           {statusNote}
         </div>
       ) : null}
 
-      {/* 1. PDF Upload & Local Extraction */}
-      <section className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5">
+      {warningNote ? (
+        <div
+          role="status"
+          className="rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-text)]"
+        >
+          {warningNote}
+        </div>
+      ) : null}
+
+      {/* 1. PDF Upload & Resilient Local Extraction */}
+      <section
+        ref={uploadSectionRef}
+        className="vitrip-card rounded-2xl p-5"
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold tracking-tight text-[#1D1D1F]">
-            Documentos PDF da agência
+          <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
+            Documentos PDF
           </h2>
-          <span className="text-xs font-medium text-[#515154] tabular-nums">
+          <span className="text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
             {documents.length} anexado(s)
           </span>
         </div>
-
-        <p className="mt-1 text-sm text-[#515154]">
-          O texto é extraído localmente antes de enviar à IA. PDFs de roteiro recebem prioridade na auditoria.
-        </p>
 
         <form
           onSubmit={handlePdfUpload}
@@ -214,7 +274,7 @@ export function TripAiRagTab({
             value={docType}
             onChange={(e) => setDocType(e.target.value as DocumentType)}
             aria-label="Tipo do documento PDF"
-            className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-sm text-[#1D1D1F]"
+            className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
           >
             {(Object.keys(DOCUMENT_TYPE_LABELS) as DocumentType[]).map((key) => (
               <option key={key} value={key}>
@@ -224,11 +284,12 @@ export function TripAiRagTab({
           </select>
 
           <input
+            ref={fileInputRef}
             name="file"
             type="file"
             accept="application/pdf,.pdf"
             required
-            className="min-h-11 rounded-xl border border-black/[0.12] bg-[#F5F5F7] px-3 py-2 text-xs text-[#1D1D1F]"
+            className="vitrip-input min-h-11 rounded-xl px-3 py-2 text-xs"
           />
 
           <button
@@ -237,55 +298,73 @@ export function TripAiRagTab({
             className="vitrip-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            {uploading ? "Indexando..." : "Enviar PDF"}
+            {uploading ? "Enviando..." : "Enviar PDF"}
           </button>
         </form>
 
-        {documents.length > 0 ? (
-          <ul className="mt-4 divide-y divide-black/[0.06] border-t border-black/[0.06]">
-            {documents.map((doc) => (
-              <li
-                key={doc.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[#1D1D1F]">
-                    {doc.fileName}
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#515154] tabular-nums">
-                    {DOCUMENT_TYPE_LABELS[doc.docType]} ·{" "}
-                    {doc.extractionMode === "local_text"
-                      ? "Texto local"
-                      : "OCR"}{" "}
-                    · {doc.charCount} caracteres
-                  </p>
-                </div>
+        {uploadError ? (
+          <div className="mt-3">
+            <AiErrorCallout error={uploadError} />
+          </div>
+        ) : null}
 
-                <button
-                  type="button"
-                  onClick={() => handleDeleteDocument(doc.id)}
-                  className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-red-200 text-[#C91D2A] hover:bg-red-50"
-                  aria-label={`Remover ${doc.fileName}`}
+        {documents.length > 0 ? (
+          <ul className="mt-4 divide-y divide-[var(--vitrip-divider)] border-t border-[var(--vitrip-divider)]">
+            {documents.map((doc) => {
+              const isPendingAi = doc.extractedPreview.startsWith(
+                "[Pendente de IA]"
+              );
+              return (
+                <li
+                  key={doc.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0"
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-[var(--vitrip-text)]">
+                        {doc.fileName}
+                      </p>
+                      {isPendingAi ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--vitrip-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--vitrip-warning)]">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          IA pendente
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[var(--vitrip-muted)] tabular-nums">
+                      {DOCUMENT_TYPE_LABELS[doc.docType]} ·{" "}
+                      {doc.charCount > 0
+                        ? `${doc.charCount} caracteres`
+                        : "Arquivo salvo"}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteDocument(doc.id)}
+                    className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--vitrip-danger-border)] text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)]"
+                    aria-label={`Remover ${doc.fileName}`}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         ) : null}
       </section>
 
-      {/* 2. On-Demand AI Auditor */}
+      {/* 2. On-Demand AI Auditor with Friendly Error Fallback */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold tracking-tight text-[#1D1D1F]">
+            <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
               Auditoria do roteiro
             </h2>
-            <p className="mt-0.5 text-sm text-[#515154]">
+            <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
               {hasAgencyItineraryPdf
-                ? "Usa o PDF de roteiro da agência como base principal, checando datas e perfis dos viajantes."
-                : "Verifica fechamentos sazonais, eventos nas datas e compatibilidade com os viajantes."}
+                ? "Usa o PDF da agência como base principal."
+                : "Checa fechamentos, eventos e esforço físico."}
             </p>
           </div>
 
@@ -295,13 +374,21 @@ export function TripAiRagTab({
             onClick={handleRunAudit}
             className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-full bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
-            {auditing ? "Auditando..." : "Auditar roteiro com IA"}
+            {auditing ? "Auditando..." : "Auditar roteiro"}
           </button>
         </div>
 
+        {auditError ? (
+          <AiErrorCallout
+            error={auditError}
+            onRetry={handleRunAudit}
+            retrying={auditing}
+          />
+        ) : null}
+
         {alerts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-black/[0.12] bg-[#FFFFFF] p-5 text-sm text-[#515154]">
-            Nenhuma auditoria rodada ainda. A IA só é chamada quando você clicar no botão acima e o resultado fica salvo na viagem.
+          <div className="vitrip-card rounded-2xl border-dashed p-5 text-sm text-[var(--vitrip-muted)]">
+            Nenhuma auditoria rodada ainda.
           </div>
         ) : (
           <div className="space-y-3">
@@ -312,59 +399,72 @@ export function TripAiRagTab({
                   key={alert.id}
                   className={`rounded-2xl border p-4 ${
                     isWarn
-                      ? "border-[#B94A00]/25 bg-[#FFF7ED]"
-                      : "border-black/[0.08] bg-[#FFFFFF]"
+                      ? "border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)]"
+                      : "vitrip-card"
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
                     {isWarn ? (
                       <AlertTriangle
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[#B94A00]"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--vitrip-warning)]"
                         aria-hidden="true"
                       />
                     ) : (
                       <Info
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[#0066CC]"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--vitrip-accent-ink)]"
                         aria-hidden="true"
                       />
                     )}
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-semibold text-[#1D1D1F]">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm font-semibold text-[var(--vitrip-text)]">
                         {alert.title}
                       </h3>
-                      <p className="text-sm text-[#1D1D1F]">
-                        {alert.description}
-                      </p>
                       {alert.recommendation ? (
-                        <p className="text-xs font-semibold text-[#0066CC]">
-                          Sugestão: {alert.recommendation}
+                        <p className="mt-1 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
+                          {alert.recommendation}
                         </p>
                       ) : null}
-                      {alert.sources.length > 0 ? (
-                        <div className="flex flex-wrap gap-3 pt-1">
-                          {alert.sources.map((src, idx) =>
-                            src.url ? (
-                              <a
-                                key={`${alert.id}-src-${idx}`}
-                                href={src.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0066CC] transition-colors hover:text-[#004FA3]"
-                              >
-                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                                {src.title}
-                              </a>
-                            ) : (
-                              <span
-                                key={`${alert.id}-src-${idx}`}
-                                className="text-xs text-[#515154]"
-                              >
-                                {src.title}
-                              </span>
-                            )
-                          )}
-                        </div>
-                      ) : null}
+
+                      <details className="vitrip-disclosure group mt-2">
+                        <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-medium text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
+                          <span>Ver explicação e fontes</span>
+                          <ChevronDown
+                            className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"
+                            aria-hidden="true"
+                          />
+                        </summary>
+                        <p className="mt-1.5 text-sm text-[var(--vitrip-text)]">
+                          {alert.description}
+                        </p>
+                        {alert.sources.length > 0 ? (
+                          <div className="mt-2 flex flex-wrap gap-3">
+                            {alert.sources.map((src, idx) =>
+                              src.url ? (
+                                <a
+                                  key={`${alert.id}-src-${idx}`}
+                                  href={src.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-accent-ink)]"
+                                >
+                                  <ExternalLink
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                  {src.title}
+                                </a>
+                              ) : (
+                                <span
+                                  key={`${alert.id}-src-${idx}`}
+                                  className="text-xs text-[var(--vitrip-muted)]"
+                                >
+                                  {src.title}
+                                </span>
+                              )
+                            )}
+                          </div>
+                        ) : null}
+                      </details>
                     </div>
                   </div>
                 </article>
@@ -374,14 +474,11 @@ export function TripAiRagTab({
         )}
       </section>
 
-      {/* 3. RAG Chat over Trip PDFs */}
-      <section className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5">
-        <h2 className="text-base font-semibold tracking-tight text-[#1D1D1F]">
+      {/* 3. RAG Chat with Graceful Degradation + Retry */}
+      <section className="vitrip-card rounded-2xl p-5">
+        <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
           Pergunte aos documentos
         </h2>
-        <p className="mt-1 text-sm text-[#515154]">
-          Recupera apenas os trechos relevantes dos seus PDFs para responder dúvidas pontuais.
-        </p>
 
         <div className="mt-3 flex flex-wrap gap-2">
           {QUICK_QUESTIONS.map((q) => (
@@ -390,7 +487,7 @@ export function TripAiRagTab({
               type="button"
               disabled={asking}
               onClick={() => submitQuestion(q)}
-              className="vitrip-press min-h-11 rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3.5 text-left text-xs font-semibold text-[#1D1D1F] hover:bg-[#ECECF0] disabled:opacity-50"
+              className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] px-3.5 text-left text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] disabled:opacity-50"
             >
               {q}
             </button>
@@ -407,8 +504,8 @@ export function TripAiRagTab({
           <input
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Pergunte sobre bagagem, cobertura do seguro, check-in..."
-            className="min-h-11 flex-1 rounded-xl border border-black/[0.12] px-3.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73]"
+            placeholder="Pergunte sobre bagagem, seguro ou check-in..."
+            className="vitrip-input min-h-11 flex-1 rounded-xl px-3.5 text-sm"
           />
           <button
             type="submit"
@@ -420,23 +517,70 @@ export function TripAiRagTab({
           </button>
         </form>
 
+        {chatError ? (
+          <div className="mt-3">
+            <AiErrorCallout
+              error={chatError}
+              onRetry={
+                lastQuestion ? () => submitQuestion(lastQuestion) : undefined
+              }
+              retrying={asking}
+            />
+          </div>
+        ) : null}
+
         {chatHistory.length > 0 ? (
-          <div className="mt-4 divide-y divide-black/[0.06] border-t border-black/[0.06]">
+          <div className="mt-4 divide-y divide-[var(--vitrip-divider)] border-t border-[var(--vitrip-divider)]">
             {chatHistory.map((turn) => (
               <div key={turn.id} className="py-3.5 last:pb-0">
-                <p className="text-xs font-semibold text-[#0066CC]">
+                <p className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                   {turn.question}
                 </p>
-                <p className="mt-1.5 text-sm text-[#1D1D1F]">
+
+                {turn.result.degraded ? (
+                  <p className="mt-1.5 rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-3 py-2 text-xs text-[var(--vitrip-text)]">
+                    <strong className="text-[var(--vitrip-warning)]">
+                      Modo de contingência:
+                    </strong>{" "}
+                    {turn.result.degradedReason ??
+                      "Exibindo trechos encontrados diretamente nos seus PDFs."}
+                  </p>
+                ) : null}
+
+                <p className="mt-1.5 text-sm text-[var(--vitrip-text)]">
                   {turn.result.answer}
                 </p>
+
                 {turn.result.citations.length > 0 ? (
-                  <p className="mt-2 text-xs text-[#515154] tabular-nums">
-                    Fontes:{" "}
-                    {turn.result.citations
-                      .map((c) => `${c.fileName} (${Math.round(c.similarity * 100)}%)`)
-                      .join(", ")}
-                  </p>
+                  <div className="mt-2 space-y-2">
+                    {turn.result.degraded ? (
+                      <ul className="space-y-2">
+                        {turn.result.citations.map((c, idx) => (
+                          <li
+                            key={`${turn.id}-cite-${idx}`}
+                            className="rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] p-3 text-xs text-[var(--vitrip-text)]"
+                          >
+                            <p className="font-semibold text-[var(--vitrip-accent-ink)]">
+                              {c.fileName} ({Math.round(c.similarity * 100)}%)
+                            </p>
+                            <p className="mt-1 leading-relaxed text-[var(--vitrip-muted)]">
+                              {c.excerpt}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-[var(--vitrip-muted)] tabular-nums">
+                        Fontes:{" "}
+                        {turn.result.citations
+                          .map(
+                            (c) =>
+                              `${c.fileName} (${Math.round(c.similarity * 100)}%)`
+                          )
+                          .join(", ")}
+                      </p>
+                    )}
+                  </div>
                 ) : null}
               </div>
             ))}

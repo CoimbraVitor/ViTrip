@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { askTripDocumentsRag } from "@/application/phase3-use-cases";
-import {
-  AiKeyRequiredError,
-  resolveAiProviderForUser,
-} from "@/infrastructure/ai/resolve-ai-config";
+import { classifyAiError } from "@/domain/ai-errors";
+import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseAiRepository } from "@/infrastructure/supabase/ai-repository";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
@@ -50,23 +48,21 @@ export async function POST(
 
     return NextResponse.json(result);
   } catch (err) {
-    if (err instanceof AiKeyRequiredError) {
-      return NextResponse.json({ error: err.message }, { status: 402 });
-    }
     if (err instanceof ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message ?? "Pergunta inválida." },
+        { error: err.issues[0]?.message ?? "Pergunta inválida.", code: "validation" },
         { status: 400 }
       );
     }
+    const friendly = classifyAiError(err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Erro ao consultar documentos da viagem.",
+        error: friendly.message,
+        actionHint: friendly.actionHint,
+        code: friendly.code,
+        needsSettings: friendly.needsSettings,
       },
-      { status: 500 }
+      { status: friendly.status }
     );
   }
 }

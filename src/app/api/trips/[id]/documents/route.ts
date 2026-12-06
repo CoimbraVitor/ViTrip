@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { documentTypeSchema } from "@/application/phase3-schemas";
 import { ingestTripPdfDocument } from "@/application/phase3-use-cases";
+import { classifyAiError } from "@/domain/ai-errors";
+import type { AiProviderPort } from "@/domain/ai";
 import {
   AiKeyRequiredError,
   resolveAiProviderForUser,
@@ -73,11 +75,19 @@ export async function POST(
     }
 
     const settingsRepo = new SupabaseUserSettingsRepository(supabase);
-    const aiProvider = await resolveAiProviderForUser(
-      settingsRepo,
-      user.id,
-      user.email
-    );
+    let aiProvider: AiProviderPort | null = null;
+    try {
+      aiProvider = await resolveAiProviderForUser(
+        settingsRepo,
+        user.id,
+        user.email
+      );
+    } catch (err) {
+      if (!(err instanceof AiKeyRequiredError)) {
+        // Still allow saving the PDF safely without AI indexing
+        aiProvider = null;
+      }
+    }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const safeName = sanitizeFileName(file.name);
@@ -93,15 +103,19 @@ export async function POST(
 
     if (uploadError) {
       return NextResponse.json(
-        { error: `Erro ao enviar PDF ao Storage: ${uploadError.message}` },
-        { status: 500 }
+        {
+          error: "Não foi possível salvar o PDF no armazenamento agora. Tente novamente.",
+          code: "storage_error",
+          needsSettings: false,
+        },
+        { status: 503 }
       );
     }
 
     const aiRepo = new SupabaseAiRepository(supabase);
     const pdfExtractor = new LocalPdfExtractor();
 
-    const saved = await ingestTripPdfDocument(
+    const result = await ingestTripPdfDocument(
       { pdfExtractor, aiProvider, aiRepo },
       {
         userId: user.id,
@@ -115,26 +129,26 @@ export async function POST(
 
     // Audit log without PII
     console.info(
-      `[ViTrip PDF] strategy=${saved.extractionMode} chars=${saved.charCount} docType=${saved.docType} mock=${aiProvider.isMock}`
+      `[ViTrip PDF] strategy=${result.document.extractionMode} chars=${result.document.charCount} docType=${result.document.docType} pendingAi=${result.pendingAiIndexing} mock=${aiProvider?.isMock ?? false}`
     );
 
-    return NextResponse.json({ document: saved }, { status: 201 });
+    return NextResponse.json(result, { status: 201 });
   } catch (err) {
-    if (err instanceof AiKeyRequiredError) {
-      return NextResponse.json({ error: err.message }, { status: 402 });
-    }
     if (err instanceof ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message ?? "Dados inválidos." },
+        { error: err.issues[0]?.message ?? "Dados inválidos.", code: "validation" },
         { status: 400 }
       );
     }
+    const friendly = classifyAiError(err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : "Erro ao processar o documento.",
+        error: friendly.message,
+        actionHint: friendly.actionHint,
+        code: friendly.code,
+        needsSettings: friendly.needsSettings,
       },
-      { status: 500 }
+      { status: friendly.status }
     );
   }
 }

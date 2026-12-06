@@ -2,10 +2,8 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { nextTripRequestSchema } from "@/application/phase4-schemas";
 import { generateAndPersistNextTrip } from "@/application/phase4-use-cases";
-import {
-  AiKeyRequiredError,
-  resolveAiProviderForUser,
-} from "@/infrastructure/ai/resolve-ai-config";
+import { classifyAiError } from "@/domain/ai-errors";
+import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseNextTripRepository } from "@/infrastructure/supabase/next-trip-repository";
 import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
@@ -52,23 +50,21 @@ export async function POST(request: Request) {
 
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
-    if (err instanceof AiKeyRequiredError) {
-      return NextResponse.json({ error: err.message }, { status: 402 });
-    }
     if (err instanceof ZodError) {
       return NextResponse.json(
-        { error: err.issues[0]?.message ?? "Parâmetros inválidos." },
+        { error: err.issues[0]?.message ?? "Parâmetros inválidos.", code: "validation" },
         { status: 400 }
       );
     }
+    const friendly = classifyAiError(err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Erro ao gerar sugestões de próxima viagem.",
+        error: friendly.message,
+        actionHint: friendly.actionHint,
+        code: friendly.code,
+        needsSettings: friendly.needsSettings,
       },
-      { status: 500 }
+      { status: friendly.status }
     );
   }
 }

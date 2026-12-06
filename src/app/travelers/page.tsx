@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
 import { signOutAction } from "@/app/login/actions";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { TravelersManager } from "@/components/travelers/TravelersManager";
 
 export default async function TravelersPage() {
@@ -28,17 +29,17 @@ export default async function TravelersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7]">
+    <div className="min-h-screen bg-[var(--vitrip-bg)]">
       <AppHeader
         mode="auth"
         userEmail={user.email}
         signOutAction={signOutAction}
       />
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-16">
+      <main className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16">
         {loadError ? (
           <div
             role="alert"
-            className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950"
+            className="mb-6 rounded-2xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] p-5 text-sm text-[var(--vitrip-text)]"
           >
             <p className="font-bold">Migration da Fase 2 pendente no Supabase</p>
             <p className="mt-1">{loadError}</p>
@@ -46,6 +47,7 @@ export default async function TravelersPage() {
         ) : null}
         <TravelersManager travelers={travelers} />
       </main>
+      <MobileBottomNav />
     </div>
   );
 }

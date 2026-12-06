@@ -15,6 +15,7 @@ import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-r
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
 import { signOutAction } from "@/app/login/actions";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { TripDetailClient } from "@/components/trips/TripDetailClient";
 
 export default async function TripDetailPage({
@@ -72,7 +73,7 @@ export default async function TripDetailPage({
       : null;
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7]">
+    <div className="min-h-screen bg-[var(--vitrip-bg)]">
       <AppHeader
         mode="auth"
         userEmail={user.email}
@@ -87,6 +88,7 @@ export default async function TripDetailPage({
         documents={documents}
         phase2Warning={phase2Warning}
       />
+      <MobileBottomNav />
     </div>
   );
 }

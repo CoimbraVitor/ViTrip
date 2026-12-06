@@ -25,15 +25,15 @@ function TravelerFormCard({
   const [state, formAction, pending] = useActionState(actionFn, initialState);
 
   return (
-    <section className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5 sm:p-6">
+    <section className="vitrip-card rounded-2xl p-5 sm:p-6">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold tracking-tight text-[#1D1D1F]">
+        <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
           {editing ? `Editar persona: ${editing.name}` : "Novo perfil de viajante"}
         </h2>
         <button
           type="button"
           onClick={onClose}
-          className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-black/[0.08] text-[#515154] hover:bg-[#F5F5F7]"
+          className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--vitrip-border)] text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)]"
           aria-label="Fechar formulário"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -43,7 +43,7 @@ function TravelerFormCard({
       <form action={formAction} className="mt-4 space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
-            <label htmlFor="t-name" className="mb-1 block text-xs font-semibold text-[#1D1D1F]">
+            <label htmlFor="t-name" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
               Nome *
             </label>
             <input
@@ -52,12 +52,12 @@ function TravelerFormCard({
               required
               defaultValue={editing?.name ?? ""}
               placeholder="Ex.: Helena"
-              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
             />
           </div>
 
           <div>
-            <label htmlFor="t-age" className="mb-1 block text-xs font-semibold text-[#1D1D1F]">
+            <label htmlFor="t-age" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
               Idade *
             </label>
             <input
@@ -69,12 +69,12 @@ function TravelerFormCard({
               required
               defaultValue={editing?.age ?? ""}
               placeholder="Ex.: 58"
-              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
             />
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor="t-interests" className="mb-1 block text-xs font-semibold text-[#1D1D1F]">
+            <label htmlFor="t-interests" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
               Profissão &amp; Interesses
             </label>
             <input
@@ -82,19 +82,19 @@ function TravelerFormCard({
               name="professionInterests"
               defaultValue={editing?.professionInterests ?? ""}
               placeholder="Ex.: Psicóloga; história, literatura, cafés"
-              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
             />
           </div>
 
           <div>
-            <label htmlFor="t-mobility" className="mb-1 block text-xs font-semibold text-[#1D1D1F]">
+            <label htmlFor="t-mobility" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
               Mobilidade / Esforço Físico
             </label>
             <select
               id="t-mobility"
               name="mobilityLevel"
               defaultValue={editing?.mobilityLevel ?? "moderate"}
-              className="min-h-11 w-full rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-sm text-[#1D1D1F]"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
             >
               <option value="low_effort">Baixo esforço (evitar escadarias)</option>
               <option value="moderate">Moderada</option>
@@ -103,7 +103,7 @@ function TravelerFormCard({
           </div>
 
           <div className="sm:col-span-3">
-            <label htmlFor="t-mobility-notes" className="mb-1 block text-xs font-semibold text-[#1D1D1F]">
+            <label htmlFor="t-mobility-notes" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
               Observações de mobilidade
             </label>
             <input
@@ -111,12 +111,12 @@ function TravelerFormCard({
               name="mobilityNotes"
               defaultValue={editing?.mobilityNotes ?? ""}
               placeholder="Ex.: Evitar subidas íngremes, preferir elevadores ou Uber"
-              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
             />
           </div>
 
           <div className="sm:col-span-3">
-            <label htmlFor="t-diet" className="mb-1 block text-xs font-semibold text-[#1D1D1F]">
+            <label htmlFor="t-diet" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
               Preferências alimentares
             </label>
             <input
@@ -124,18 +124,18 @@ function TravelerFormCard({
               name="dietaryPreferences"
               defaultValue={editing?.dietaryPreferences ?? ""}
               placeholder="Ex.: Peixes, frutos do mar, sem glúten, pratos leves à noite"
-              className="min-h-11 w-full rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
             />
           </div>
         </div>
 
         {state.error ? (
-          <p role="alert" className="text-sm font-medium text-[#C91D2A]">
+          <p role="alert" className="text-sm font-medium text-[var(--vitrip-danger)]">
             {state.error}
           </p>
         ) : null}
         {state.ok ? (
-          <p role="status" className="text-sm font-semibold text-[#0066CC]">
+          <p role="status" className="text-sm font-semibold text-[var(--vitrip-accent-ink)]">
             Viajante salvo com sucesso.
           </p>
         ) : null}
@@ -144,7 +144,7 @@ function TravelerFormCard({
           <button
             type="button"
             onClick={onClose}
-            className="vitrip-press min-h-11 rounded-xl border border-black/[0.12] px-4 text-sm font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+            className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border-strong)] px-4 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
           >
             Fechar
           </button>
@@ -185,14 +185,9 @@ export function TravelersManager({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-            Perfis de Viajantes (Personas)
-          </h1>
-          <p className="mt-1 text-sm text-[#515154]">
-            Cadastre viajantes reutilizáveis com interesses, mobilidade e preferências alimentares para vincular em qualquer viagem.
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--vitrip-text)]">
+          Viajantes
+        </h1>
         {!showCreate && !editing ? (
           <button
             type="button"
@@ -220,19 +215,19 @@ export function TravelersManager({
       {error ? (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+          className="rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-danger)]"
         >
           {error}
         </div>
       ) : null}
 
       {travelers.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/[0.12] bg-[#FFFFFF] p-8 text-center">
-          <p className="text-sm font-semibold text-[#1D1D1F]">
+        <div className="vitrip-card rounded-2xl border-dashed p-8 text-center">
+          <p className="text-sm font-semibold text-[var(--vitrip-text)]">
             Nenhuma persona cadastrada ainda.
           </p>
-          <p className="mt-1 text-sm text-[#515154]">
-            Crie perfis como idade, profissão/interesses e nível de esforço físico para receber alertas sob medida.
+          <p className="mt-1 text-sm text-[var(--vitrip-muted)]">
+            Adicione perfis para receber alertas de mobilidade e sugestões sob medida.
           </p>
         </div>
       ) : (
@@ -240,14 +235,14 @@ export function TravelersManager({
           {travelers.map((t) => (
             <article
               key={t.id}
-              className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
+              className="vitrip-card flex flex-col justify-between rounded-2xl p-5"
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-semibold tracking-tight text-[#1D1D1F] tabular-nums">
+                  <h2 className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums">
                     {t.name}, {t.age} anos
                   </h2>
-                  <span className="text-xs font-semibold text-[#0066CC]">
+                  <span className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                     {MOBILITY_LABELS[t.mobilityLevel]}
                   </span>
                 </div>
@@ -255,39 +250,39 @@ export function TravelersManager({
                 <dl className="mt-3 space-y-2 text-sm">
                   {t.professionInterests ? (
                     <div>
-                      <dt className="text-xs font-medium text-[#515154]">
-                        Profissão &amp; Interesses
+                      <dt className="text-xs font-medium text-[var(--vitrip-muted)]">
+                        Interesses
                       </dt>
-                      <dd className="text-[#1D1D1F]">{t.professionInterests}</dd>
+                      <dd className="text-[var(--vitrip-text)]">{t.professionInterests}</dd>
                     </div>
                   ) : null}
                   {t.mobilityNotes ? (
                     <div>
-                      <dt className="text-xs font-medium text-[#515154]">
+                      <dt className="text-xs font-medium text-[var(--vitrip-muted)]">
                         Mobilidade
                       </dt>
-                      <dd className="text-[#1D1D1F]">{t.mobilityNotes}</dd>
+                      <dd className="text-[var(--vitrip-text)]">{t.mobilityNotes}</dd>
                     </div>
                   ) : null}
                   {t.dietaryPreferences ? (
                     <div>
-                      <dt className="text-xs font-medium text-[#515154]">
+                      <dt className="text-xs font-medium text-[var(--vitrip-muted)]">
                         Alimentação
                       </dt>
-                      <dd className="text-[#1D1D1F]">{t.dietaryPreferences}</dd>
+                      <dd className="text-[var(--vitrip-text)]">{t.dietaryPreferences}</dd>
                     </div>
                   ) : null}
                 </dl>
               </div>
 
-              <div className="mt-4 flex items-center justify-end gap-2 border-t border-black/[0.06] pt-3">
+              <div className="mt-4 flex items-center justify-end gap-2 border-t border-[var(--vitrip-divider)] pt-3">
                 <button
                   type="button"
                   onClick={() => {
                     setShowCreate(false);
                     setEditing(t);
                   }}
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.1] px-3.5 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] px-3.5 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   Editar
@@ -296,7 +291,7 @@ export function TravelersManager({
                   type="button"
                   disabled={deletingId === t.id}
                   onClick={() => handleDelete(t.id)}
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 px-3.5 text-xs font-semibold text-[#C91D2A] hover:bg-red-50 disabled:opacity-50"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-danger-border)] px-3.5 text-xs font-semibold text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)] disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Remover

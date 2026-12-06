@@ -69,6 +69,36 @@ export async function createTripAction(
   redirect(`/trips/${createdId}`);
 }
 
+export async function createTripWithIdAction(formData: FormData): Promise<{
+  ok: boolean;
+  tripId: string | null;
+  error: string | null;
+}> {
+  const { userId, repo } = await requireAuthenticatedRepo();
+
+  try {
+    const trip = await createUserTrip(repo, userId, {
+      title: formData.get("title"),
+      destination: formData.get("destination"),
+      country: formData.get("country") ?? "",
+      startDate: formData.get("startDate"),
+      endDate: formData.get("endDate"),
+      status: formData.get("status") ?? "planning",
+      insuranceProvider: formData.get("insuranceProvider") ?? "",
+      insurancePolicyNumber: formData.get("insurancePolicyNumber") ?? "",
+      insurancePhone: formData.get("insurancePhone") ?? "",
+      agencyName: formData.get("agencyName") ?? "",
+      agencyContact: formData.get("agencyContact") ?? "",
+      agencyPhone: formData.get("agencyPhone") ?? "",
+      notes: formData.get("notes") ?? "",
+    });
+    revalidatePath("/trips");
+    return { ok: true, tripId: trip.id, error: null };
+  } catch (err) {
+    return { ok: false, tripId: null, error: formatActionError(err) };
+  }
+}
+
 export async function updateTripWalletAction(
   tripId: string,
   _prevState: ActionResult,

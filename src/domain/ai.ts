@@ -90,6 +90,8 @@ export interface RagAnswerResult {
     similarity: number;
   }>;
   usedMockAi: boolean;
+  degraded?: boolean;
+  degradedReason?: string;
 }
 
 export interface UserAiKeyStatus {

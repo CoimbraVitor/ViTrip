@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { runItineraryAuditAndPersist } from "@/application/phase3-use-cases";
-import {
-  AiKeyRequiredError,
-  resolveAiProviderForUser,
-} from "@/infrastructure/ai/resolve-ai-config";
+import { classifyAiError } from "@/domain/ai-errors";
+import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseAiRepository } from "@/infrastructure/supabase/ai-repository";
 import { SupabaseItineraryRepository } from "@/infrastructure/supabase/itinerary-repository";
@@ -86,15 +84,15 @@ export async function POST(
 
     return NextResponse.json(result);
   } catch (err) {
-    if (err instanceof AiKeyRequiredError) {
-      return NextResponse.json({ error: err.message }, { status: 402 });
-    }
+    const friendly = classifyAiError(err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : "Erro ao auditar roteiro com IA.",
+        error: friendly.message,
+        actionHint: friendly.actionHint,
+        code: friendly.code,
+        needsSettings: friendly.needsSettings,
       },
-      { status: 500 }
+      { status: friendly.status }
     );
   }
 }

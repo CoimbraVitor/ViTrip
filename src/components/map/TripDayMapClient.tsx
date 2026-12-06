@@ -5,13 +5,16 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
   AlertTriangle,
+  BedDouble,
   Car,
   Hand,
+  Landmark,
   LocateFixed,
   Lock,
   MapPin,
   Minus,
   Plus,
+  Utensils,
   X,
 } from "lucide-react";
 import {
@@ -21,6 +24,7 @@ import {
   type MapHotelPoint,
 } from "@/domain/itinerary";
 import { buildGoogleMapsUrl, buildUberUrl } from "@/domain/trip";
+import { useTheme } from "@/components/theme/ThemeProvider";
 
 export interface MapAttractionPin {
   id: string;
@@ -57,6 +61,10 @@ type InspectedTarget =
   | { kind: "attraction"; id: string }
   | { kind: "dining"; id: string };
 
+const BED_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M12 4v6"/><path d="M2 18h20"/></svg>`;
+
+const UTENSILS_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`;
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -65,51 +73,62 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function createHotelIcon(label: string, isActive: boolean) {
-  const bg = isActive ? "#0066CC" : "#1D1D1F";
+function createHotelIcon(label: string, isActive: boolean, isDark: boolean) {
+  const bg = isActive ? "#0066CC" : isDark ? "#F5F5F7" : "#1D1D1F";
+  const fg = isActive ? "#FFFFFF" : isDark ? "#1D1D1F" : "#FFFFFF";
+  const halo = isDark ? "#16161B" : "#FFFFFF";
   const scale = isActive ? "transform:scale(1.08);" : "";
   return L.divIcon({
-    className: "vitrip-map-pin vitrip-map-pin-icon",
-    html: `<div style="display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:30px;padding:0 10px;border-radius:9999px;background:${bg};color:#FFFFFF;font-weight:700;font-size:12px;letter-spacing:-0.01em;outline:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(29,29,31,0.2);${scale}">H·${escapeHtml(label)}</div>`,
-    iconSize: [44, 30],
-    iconAnchor: [22, 15],
+    className: "vitrip-map-pin vitrip-map-pin-icon vitrip-pin-hotel",
+    html: `<div style="display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:48px;height:30px;padding:0 9px;border-radius:9999px;background:${bg};color:${fg};font-weight:700;font-size:11px;letter-spacing:-0.01em;outline:2px solid ${halo};box-shadow:0 2px 6px rgba(0,0,0,0.22);${scale}">${BED_SVG}<span>${escapeHtml(label)}</span></div>`,
+    iconSize: [48, 30],
+    iconAnchor: [24, 15],
   });
 }
 
-function createAttractionIcon(orderIndex: number, isActive: boolean) {
-  const bg = isActive ? "#1D1D1F" : "#0066CC";
+function createAttractionIcon(
+  orderIndex: number,
+  isActive: boolean,
+  isDark: boolean
+) {
+  const bg = isActive
+    ? isDark
+      ? "#F5F5F7"
+      : "#1D1D1F"
+    : "#0066CC";
+  const fg = isActive && isDark ? "#1D1D1F" : "#FFFFFF";
+  const halo = isDark ? "#16161B" : "#FFFFFF";
   const scale = isActive ? "transform:scale(1.14);" : "";
-  const shadow = isActive
-    ? "0 3px 10px rgba(0,102,204,0.25)"
-    : "0 2px 6px rgba(29,29,31,0.2)";
   return L.divIcon({
-    className: "vitrip-map-pin vitrip-map-pin-icon",
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9999px;background:${bg};color:#FFFFFF;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;outline:2px solid #FFFFFF;box-shadow:${shadow};${scale}">${orderIndex}</div>`,
+    className: "vitrip-map-pin vitrip-map-pin-icon vitrip-pin-attraction",
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9999px;background:${bg};color:${fg};font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;outline:2px solid ${halo};box-shadow:0 2px 6px rgba(0,0,0,0.22);${scale}">${orderIndex}</div>`,
     iconSize: [32, 32],
     iconAnchor: [16, 16],
   });
 }
 
-const DINING_PIN_GLYPH: Record<DiningCategory, string> = {
-  fast_food: "F",
-  cost_benefit: "$",
-  must_try: "★",
-};
-
-function createDiningIcon(category: DiningCategory, isActive: boolean) {
+function createDiningIcon(
+  category: DiningCategory,
+  isActive: boolean,
+  isDark: boolean
+) {
   const bg = isActive
-    ? "#1D1D1F"
+    ? isDark
+      ? "#F5F5F7"
+      : "#1D1D1F"
     : category === "must_try"
       ? "#B94A00"
       : category === "cost_benefit"
-        ? "#0066CC"
+        ? "#0F766E"
         : "#515154";
-  const scale = isActive ? "transform:scale(1.16);" : "";
+  const fg = isActive && isDark ? "#1D1D1F" : "#FFFFFF";
+  const halo = isDark ? "#16161B" : "#FFFFFF";
+  const scale = isActive ? "transform:scale(1.14);" : "";
   return L.divIcon({
-    className: "vitrip-map-pin vitrip-map-pin-icon",
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:9999px;background:${bg};color:#FFFFFF;font-weight:700;font-size:11px;outline:2px solid #FFFFFF;box-shadow:0 2px 5px rgba(29,29,31,0.2);${scale}">${DINING_PIN_GLYPH[category]}</div>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
+    className: "vitrip-map-pin vitrip-map-pin-icon vitrip-pin-dining",
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:${bg};color:${fg};outline:2px solid ${halo};box-shadow:0 2px 5px rgba(0,0,0,0.22);${scale}">${UTENSILS_SVG}</div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
   });
 }
 
@@ -120,37 +139,59 @@ export default function TripDayMapClient({
   selectedAttractionId,
   onSelectAttraction,
 }: TripDayMapProps) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileGroupRef = useRef<L.LayerGroup | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const boundsRef = useRef<L.LatLngBounds | null>(null);
+
   const [interactive, setInteractive] = useState(false);
   const [localTarget, setLocalTarget] = useState<InspectedTarget | null>(null);
 
+  // Independent layer visibility toggles
+  const [showAttractions, setShowAttractions] = useState(true);
+  const [showDining, setShowDining] = useState(true);
+  const [showHotel, setShowHotel] = useState(true);
+
   const activeTarget = useMemo<InspectedTarget | null>(() => {
     if (localTarget) {
-      if (localTarget.kind === "hotel" && hotel) return localTarget;
+      if (localTarget.kind === "hotel" && hotel && showHotel) return localTarget;
       if (
         localTarget.kind === "dining" &&
+        showDining &&
         diningPins.some((d) => d.id === localTarget.id)
       ) {
         return localTarget;
       }
       if (
         localTarget.kind === "attraction" &&
+        showAttractions &&
         attractions.some((a) => a.id === localTarget.id)
       ) {
         return localTarget;
       }
     }
     if (
+      showAttractions &&
       selectedAttractionId &&
       attractions.some((a) => a.id === selectedAttractionId)
     ) {
       return { kind: "attraction", id: selectedAttractionId };
     }
     return null;
-  }, [localTarget, hotel, attractions, diningPins, selectedAttractionId]);
+  }, [
+    localTarget,
+    hotel,
+    attractions,
+    diningPins,
+    selectedAttractionId,
+    showAttractions,
+    showDining,
+    showHotel,
+  ]);
 
   const activeAttraction =
     activeTarget?.kind === "attraction"
@@ -172,7 +213,7 @@ export default function TripDayMapClient({
       map.setView(bounds.getCenter(), 15, { animate: false });
     } else {
       map.fitBounds(bounds, {
-        paddingTopLeft: [36, 60],
+        paddingTopLeft: [36, 72],
         paddingBottomRight: [64, 48],
         maxZoom: 16,
         animate: false,
@@ -180,7 +221,7 @@ export default function TripDayMapClient({
     }
   }, []);
 
-  // Initialize Leaflet map once on client mount with clean CartoDB Voyager tiles
+  // Initialize Leaflet map once on client mount
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) return;
@@ -196,15 +237,7 @@ export default function TripDayMapClient({
       zoomAnimation: false,
     });
 
-    L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-      {
-        attribution:
-          '&copy; <a href="https://www.esri.com/">Esri</a> &middot; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
-        maxZoom: 19,
-      }
-    ).addTo(map);
-
+    tileGroupRef.current = L.layerGroup().addTo(map);
     layerGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
@@ -212,9 +245,48 @@ export default function TripDayMapClient({
       map.stop();
       map.remove();
       mapRef.current = null;
+      tileGroupRef.current = null;
       layerGroupRef.current = null;
     };
   }, []);
+
+  // Synchronize basemap tiles automatically with Light / Dark mode (keyless Esri tiles)
+  useEffect(() => {
+    const tileGroup = tileGroupRef.current;
+    if (!tileGroup) return;
+
+    tileGroup.clearLayers();
+
+    if (isDark) {
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution:
+            '&copy; <a href="https://www.esri.com/">Esri</a> &middot; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+          maxNativeZoom: 16,
+          maxZoom: 19,
+        }
+      ).addTo(tileGroup);
+
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxNativeZoom: 16,
+          maxZoom: 19,
+          opacity: 0.9,
+        }
+      ).addTo(tileGroup);
+    } else {
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution:
+            '&copy; <a href="https://www.esri.com/">Esri</a> &middot; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+          maxZoom: 19,
+        }
+      ).addTo(tileGroup);
+    }
+  }, [isDark]);
 
   // Toggle mobile-safe map drag/touch interaction
   useEffect(() => {
@@ -229,7 +301,7 @@ export default function TripDayMapClient({
     }
   }, [interactive]);
 
-  // Render double-layered Apple Maps route, custom minimal pins, and bind inspector clicks
+  // Render route polyline & visible layer pins
   useEffect(() => {
     const map = mapRef.current;
     const group = layerGroupRef.current;
@@ -238,10 +310,17 @@ export default function TripDayMapClient({
     group.clearLayers();
     const boundsPoints: Array<[number, number]> = [];
 
-    const routeCoords = buildDayRouteCoordinates(hotel, attractions);
+    const visibleHotel = showHotel ? hotel : null;
+    const visibleAttractions = showAttractions ? attractions : [];
+    const visibleDining = showDining ? diningPins : [];
+
+    const routeCoords = buildDayRouteCoordinates(
+      visibleHotel,
+      visibleAttractions
+    );
     if (routeCoords.length >= 2) {
       L.polyline(routeCoords, {
-        color: "#FFFFFF",
+        color: isDark ? "#0B0B0F" : "#FFFFFF",
         weight: 7,
         opacity: 0.92,
         lineCap: "round",
@@ -249,7 +328,7 @@ export default function TripDayMapClient({
       }).addTo(group);
 
       L.polyline(routeCoords, {
-        color: "#0066CC",
+        color: isDark ? "#60A5FA" : "#0066CC",
         weight: 4,
         opacity: 0.95,
         lineCap: "round",
@@ -257,25 +336,28 @@ export default function TripDayMapClient({
       }).addTo(group);
     }
 
-    if (hotel) {
-      boundsPoints.push([hotel.latitude, hotel.longitude]);
+    if (visibleHotel) {
+      boundsPoints.push([visibleHotel.latitude, visibleHotel.longitude]);
       const isHotelActive = activeTarget?.kind === "hotel";
-      const hotelMarker = L.marker([hotel.latitude, hotel.longitude], {
-        icon: createHotelIcon(hotel.optionLabel, isHotelActive),
-        zIndexOffset: isHotelActive ? 550 : 320,
-      }).addTo(group);
+      const hotelMarker = L.marker(
+        [visibleHotel.latitude, visibleHotel.longitude],
+        {
+          icon: createHotelIcon(visibleHotel.optionLabel, isHotelActive, isDark),
+          zIndexOffset: isHotelActive ? 550 : 320,
+        }
+      ).addTo(group);
 
       hotelMarker.on("click", () => {
         setLocalTarget({ kind: "hotel" });
       });
     }
 
-    for (const attr of attractions) {
+    for (const attr of visibleAttractions) {
       boundsPoints.push([attr.latitude, attr.longitude]);
       const isActive =
         activeTarget?.kind === "attraction" && activeTarget.id === attr.id;
       const marker = L.marker([attr.latitude, attr.longitude], {
-        icon: createAttractionIcon(attr.orderIndex, isActive),
+        icon: createAttractionIcon(attr.orderIndex, isActive, isDark),
         zIndexOffset: isActive ? 600 : 220,
       }).addTo(group);
 
@@ -285,12 +367,12 @@ export default function TripDayMapClient({
       });
     }
 
-    for (const food of diningPins) {
+    for (const food of visibleDining) {
       boundsPoints.push([food.latitude, food.longitude]);
       const isActive =
         activeTarget?.kind === "dining" && activeTarget.id === food.id;
       const foodMarker = L.marker([food.latitude, food.longitude], {
-        icon: createDiningIcon(food.category, isActive),
+        icon: createDiningIcon(food.category, isActive, isDark),
         zIndexOffset: isActive ? 580 : 120,
       }).addTo(group);
 
@@ -299,14 +381,21 @@ export default function TripDayMapClient({
       });
     }
 
-    if (boundsPoints.length > 0) {
-      boundsRef.current = L.latLngBounds(boundsPoints);
-    } else {
-      boundsRef.current = null;
-    }
-  }, [hotel, attractions, diningPins, activeTarget, onSelectAttraction]);
+    boundsRef.current =
+      boundsPoints.length > 0 ? L.latLngBounds(boundsPoints) : null;
+  }, [
+    hotel,
+    attractions,
+    diningPins,
+    activeTarget,
+    onSelectAttraction,
+    showAttractions,
+    showDining,
+    showHotel,
+    isDark,
+  ]);
 
-  // Refit bounds only when day pins / hotel / filtered dining change (not on pin click)
+  // Refit bounds when day or data changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -323,7 +412,7 @@ export default function TripDayMapClient({
       const nextBounds = L.latLngBounds(points);
       boundsRef.current = nextBounds;
       map.fitBounds(nextBounds, {
-        paddingTopLeft: [36, 60],
+        paddingTopLeft: [36, 72],
         paddingBottomRight: [64, 48],
         maxZoom: 16,
         animate: false,
@@ -345,21 +434,27 @@ export default function TripDayMapClient({
   }
 
   return (
-    <div className="vitrip-leaflet-shell overflow-hidden rounded-2xl border border-black/[0.08] bg-[#FFFFFF]">
-      {/* Compact top bar: clean map legend + mobile scroll lock */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#FFFFFF] px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-3.5 text-xs font-medium text-[#1D1D1F] tabular-nums">
+    <div className="vitrip-leaflet-shell vitrip-card overflow-hidden rounded-2xl">
+      {/* Compact top bar: discrete icon legend + mobile scroll lock */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--vitrip-divider)] bg-[var(--vitrip-surface)] px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#1D1D1F]" />
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#0066CC] text-[10px] font-bold text-white">
+              1
+            </span>
+            Atrações
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#B94A00] text-white">
+              <Utensils className="h-3 w-3" aria-hidden="true" />
+            </span>
+            Restaurantes
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F]">
+              <BedDouble className="h-3 w-3" aria-hidden="true" />
+            </span>
             Hotel
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#0066CC]" />
-            Paradas ({attractions.length})
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#B94A00]" />
-            Onde comer ({diningPins.length})
           </span>
         </div>
 
@@ -370,7 +465,7 @@ export default function TripDayMapClient({
           className={`vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold ${
             interactive
               ? "bg-[#0066CC] text-white hover:bg-[#004FA3]"
-              : "border border-black/[0.1] bg-[#F5F5F7] text-[#1D1D1F] hover:bg-[#ECECF0]"
+              : "border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-tint)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
           }`}
         >
           {interactive ? (
@@ -380,28 +475,86 @@ export default function TripDayMapClient({
             </>
           ) : (
             <>
-              <Hand className="h-3.5 w-3.5 text-[#0066CC]" aria-hidden="true" />
+              <Hand
+                className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
+                aria-hidden="true"
+              />
               Mover mapa
             </>
           )}
         </button>
       </div>
 
-      {/* Map canvas with floating Apple Maps controls and frosted bottom-sheet */}
+      {/* Map canvas with floating layer chips, zoom controls, and frosted bottom-sheet */}
       <div className="relative isolate">
         <div
           ref={containerRef}
           data-testid="vitrip-leaflet-map"
           data-interactive={interactive ? "true" : "false"}
+          data-map-theme={isDark ? "dark" : "light"}
           style={{
             touchAction: interactive ? "none" : "pan-y",
           }}
-          className="relative z-0 h-[380px] w-full bg-[#E9EDF0] sm:h-[420px]"
+          className="relative z-0 h-[400px] w-full sm:h-[440px]"
         />
+
+        {/* Floating translucent layer visibility chips (independent ON/OFF) */}
+        <div
+          className="pointer-events-none absolute top-3 right-16 left-3 z-[1000] flex flex-wrap gap-1.5"
+          role="group"
+          aria-label="Camadas visíveis no mapa"
+        >
+          <button
+            type="button"
+            data-testid="map-layer-attractions"
+            aria-pressed={showAttractions}
+            onClick={() => setShowAttractions((v) => !v)}
+            className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tabular-nums shadow-[0_2px_8px_rgba(0,0,0,0.12)] ${
+              showAttractions
+                ? "border-[#0066CC] bg-[#0066CC] text-white"
+                : "vitrip-glass border-[var(--vitrip-border)] text-[var(--vitrip-muted)]"
+            }`}
+          >
+            <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
+            Atrações ({attractions.length})
+          </button>
+
+          <button
+            type="button"
+            data-testid="map-layer-dining"
+            aria-pressed={showDining}
+            onClick={() => setShowDining((v) => !v)}
+            className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tabular-nums shadow-[0_2px_8px_rgba(0,0,0,0.12)] ${
+              showDining
+                ? "border-[#B94A00] bg-[#B94A00] text-white"
+                : "vitrip-glass border-[var(--vitrip-border)] text-[var(--vitrip-muted)]"
+            }`}
+          >
+            <Utensils className="h-3.5 w-3.5" aria-hidden="true" />
+            Restaurantes ({diningPins.length})
+          </button>
+
+          {hotel ? (
+            <button
+              type="button"
+              data-testid="map-layer-hotel"
+              aria-pressed={showHotel}
+              onClick={() => setShowHotel((v) => !v)}
+              className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-[0_2px_8px_rgba(0,0,0,0.12)] ${
+                showHotel
+                  ? "border-[#1D1D1F] bg-[#1D1D1F] text-white dark:border-[#F5F5F7] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]"
+                  : "vitrip-glass border-[var(--vitrip-border)] text-[var(--vitrip-muted)]"
+              }`}
+            >
+              <BedDouble className="h-3.5 w-3.5" aria-hidden="true" />
+              Hotel
+            </button>
+          ) : null}
+        </div>
 
         {/* Minimal floating translucent zoom & recenter controls */}
         <div
-          className="vitrip-glass absolute top-3 right-3 z-[1000] flex flex-col overflow-hidden rounded-xl border border-black/[0.08] shadow-[0_2px_10px_rgba(29,29,31,0.12)]"
+          className="vitrip-glass absolute top-3 right-3 z-[1000] flex flex-col overflow-hidden rounded-xl border border-[var(--vitrip-border)] shadow-[0_2px_10px_rgba(0,0,0,0.16)]"
           role="group"
           aria-label="Controles do mapa"
         >
@@ -409,7 +562,7 @@ export default function TripDayMapClient({
             type="button"
             onClick={handleZoomIn}
             aria-label="Aproximar mapa"
-            className="vitrip-press flex min-h-11 min-w-11 items-center justify-center border-b border-black/[0.08] text-[#1D1D1F] hover:bg-black/[0.04]"
+            className="vitrip-press flex min-h-11 min-w-11 items-center justify-center border-b border-[var(--vitrip-divider)] text-[var(--vitrip-text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -417,7 +570,7 @@ export default function TripDayMapClient({
             type="button"
             onClick={handleZoomOut}
             aria-label="Afastar mapa"
-            className="vitrip-press flex min-h-11 min-w-11 items-center justify-center border-b border-black/[0.08] text-[#1D1D1F] hover:bg-black/[0.04]"
+            className="vitrip-press flex min-h-11 min-w-11 items-center justify-center border-b border-[var(--vitrip-divider)] text-[var(--vitrip-text)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
           >
             <Minus className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -425,30 +578,31 @@ export default function TripDayMapClient({
             type="button"
             onClick={fitMapToDay}
             aria-label="Centralizar rota no mapa"
-            className="vitrip-press flex min-h-11 min-w-11 items-center justify-center text-[#0066CC] hover:bg-black/[0.04]"
+            className="vitrip-press flex min-h-11 min-w-11 items-center justify-center text-[var(--vitrip-accent-ink)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
           >
             <LocateFixed className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Floating frosted-glass bottom-sheet inspector (replaces default Leaflet popups) */}
+        {/* Floating frosted-glass bottom-sheet inspector */}
         {activeAttraction || activeDining || activeHotel ? (
           <div
             data-testid="map-floating-sheet"
-            className="vitrip-glass vitrip-sheet-enter absolute inset-x-3 bottom-3 z-[1100] rounded-2xl border border-black/[0.08] bg-white/92 p-3.5 shadow-[0_8px_24px_rgba(29,29,31,0.14)] sm:left-3 sm:right-auto sm:w-[360px]"
+            className="vitrip-glass-strong vitrip-sheet-enter absolute inset-x-3 bottom-3 z-[1100] rounded-2xl border border-[var(--vitrip-border)] p-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.2)] sm:left-3 sm:right-auto sm:w-[360px]"
           >
             {activeHotel ? (
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-[#0066CC]">
+                    <p className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
+                      <BedDouble className="h-3.5 w-3.5" aria-hidden="true" />
                       Hotel · Opção {activeHotel.optionLabel}
                     </p>
-                    <h3 className="mt-0.5 text-sm font-semibold text-[#1D1D1F]">
+                    <h3 className="mt-0.5 text-sm font-semibold text-[var(--vitrip-text)]">
                       {activeHotel.name}
                     </h3>
                     {activeHotel.address ? (
-                      <p className="mt-0.5 text-xs text-[#515154]">
+                      <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
                         {activeHotel.address}
                       </p>
                     ) : null}
@@ -457,7 +611,7 @@ export default function TripDayMapClient({
                     type="button"
                     onClick={handleCloseSheet}
                     aria-label="Fechar detalhes do pino"
-                    className="vitrip-press flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[#515154] hover:bg-black/[0.1] hover:text-[#1D1D1F]"
+                    className="vitrip-press flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full bg-[var(--vitrip-surface-subtle)] text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -484,7 +638,7 @@ export default function TripDayMapClient({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-black/[0.1] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                   >
                     <Car className="h-3.5 w-3.5" aria-hidden="true" />
                     Uber
@@ -495,14 +649,15 @@ export default function TripDayMapClient({
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-[#0066CC] tabular-nums">
+                    <p className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-accent-ink)] tabular-nums">
+                      <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
                       Parada #{activeAttraction.orderIndex}
                     </p>
-                    <h3 className="mt-0.5 text-sm font-semibold text-[#1D1D1F]">
+                    <h3 className="mt-0.5 text-sm font-semibold text-[var(--vitrip-text)]">
                       {activeAttraction.name}
                     </h3>
                     {activeAttraction.bestTimeToVisit ? (
-                      <p className="mt-0.5 text-xs text-[#515154]">
+                      <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
                         Melhor horário: {activeAttraction.bestTimeToVisit}
                       </p>
                     ) : null}
@@ -511,16 +666,16 @@ export default function TripDayMapClient({
                     type="button"
                     onClick={handleCloseSheet}
                     aria-label="Fechar detalhes do pino"
-                    className="vitrip-press flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[#515154] hover:bg-black/[0.1] hover:text-[#1D1D1F]"
+                    className="vitrip-press flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full bg-[var(--vitrip-surface-subtle)] text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
 
                 {activeAttraction.physicalEffortWarning ? (
-                  <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-[#FFF7ED] px-2.5 py-2 text-xs text-[#1D1D1F]">
+                  <p className="mt-2 flex items-start gap-1.5 rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-2 text-xs text-[var(--vitrip-text)]">
                     <AlertTriangle
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B94A00]"
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--vitrip-warning)]"
                       aria-hidden="true"
                     />
                     <span>{activeAttraction.physicalEffortWarning}</span>
@@ -549,7 +704,7 @@ export default function TripDayMapClient({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-black/[0.1] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                   >
                     <Car className="h-3.5 w-3.5" aria-hidden="true" />
                     Uber
@@ -560,18 +715,19 @@ export default function TripDayMapClient({
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-[#B94A00]">
+                    <p className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-warning)]">
+                      <Utensils className="h-3.5 w-3.5" aria-hidden="true" />
                       {DINING_CATEGORY_LABELS[activeDining.category]}
                     </p>
-                    <h3 className="mt-0.5 text-sm font-semibold text-[#1D1D1F]">
+                    <h3 className="mt-0.5 text-sm font-semibold text-[var(--vitrip-text)]">
                       {activeDining.name}
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#515154] tabular-nums">
+                    <p className="mt-0.5 text-xs text-[var(--vitrip-muted)] tabular-nums">
                       {activeDining.priceRange} · {activeDining.walkingMinutes}{" "}
                       min a pé
                     </p>
                     {activeDining.specialty ? (
-                      <p className="mt-1 text-xs text-[#1D1D1F]">
+                      <p className="mt-1 text-xs text-[var(--vitrip-text)]">
                         {activeDining.specialty}
                       </p>
                     ) : null}
@@ -580,7 +736,7 @@ export default function TripDayMapClient({
                     type="button"
                     onClick={handleCloseSheet}
                     aria-label="Fechar detalhes do pino"
-                    className="vitrip-press flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-[#515154] hover:bg-black/[0.1] hover:text-[#1D1D1F]"
+                    className="vitrip-press flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full bg-[var(--vitrip-surface-subtle)] text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -608,7 +764,7 @@ export default function TripDayMapClient({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-black/[0.1] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                   >
                     <Car className="h-3.5 w-3.5" aria-hidden="true" />
                     Uber
@@ -620,10 +776,10 @@ export default function TripDayMapClient({
         ) : null}
       </div>
 
-      <p className="border-t border-black/[0.06] bg-[#FFFFFF] px-4 py-2 text-xs text-[#515154]">
+      <p className="border-t border-[var(--vitrip-divider)] bg-[var(--vitrip-surface)] px-4 py-2 text-xs text-[var(--vitrip-muted)]">
         {interactive
-          ? "Mapa destravado para arrastar. Toque em Travar rolagem para voltar a rolar a página."
-          : "Toque em qualquer pino para abrir o card do local ou em Mover mapa para arrastar."}
+          ? "Arraste ou dê zoom livremente. Toque em Travar rolagem para voltar à página."
+          : "Toque nos pinos para detalhes ou use os filtros no topo para limpar o mapa."}
       </p>
     </div>
   );

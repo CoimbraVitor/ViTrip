@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, ChevronDown, Plus, Upload } from "lucide-react";
 import type { TripAlert, TripDocument } from "@/domain/ai";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { TravelerProfile } from "@/domain/traveler";
@@ -54,6 +54,7 @@ export function TripDetailClient({
   const mapHotel = getSelectedHotelMapPoint(trip.hotelOptions);
   useOfflineWalletSync(trip);
   const [tab, setTab] = useState<DetailTab>("wallet");
+  const [focusPdfSignal, setFocusPdfSignal] = useState(0);
   const [showAddFlight, setShowAddFlight] = useState(false);
   const [showAddHotel, setShowAddHotel] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -100,37 +101,64 @@ export function TripDetailClient({
     });
   }
 
-  return (
-    <main className="mx-auto max-w-5xl px-4 py-6 pb-16">
-      <Link
-        href="/trips"
-        className="vitrip-press inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0066CC] hover:text-[#004FA3]"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Minhas viagens
-      </Link>
+  function openQuickPdfUpload() {
+    setTab("ai");
+    setFocusPdfSignal((n) => n + 1);
+  }
 
-      {/* Airy Apple-style trip header */}
-      <section className="mt-2 rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5 sm:p-7">
-        <h1 className="text-2xl font-semibold tracking-tight text-[#1D1D1F] sm:text-3xl">
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href="/trips"
+          prefetch={true}
+          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--vitrip-accent-ink)]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Minhas viagens
+        </Link>
+
+        <button
+          type="button"
+          data-testid="quick-upload-pdf-btn"
+          onClick={openQuickPdfUpload}
+          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
+        >
+          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+          Enviar PDF
+        </button>
+      </div>
+
+      {/* Crisp compact trip header — essential title + dates only */}
+      <section className="vitrip-card mt-2 rounded-2xl p-5 sm:p-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
           {trip.title}
         </h1>
-        <p className="mt-1.5 text-sm font-medium text-[#0066CC] tabular-nums">
+        <p className="mt-1 text-sm font-medium text-[var(--vitrip-accent-ink)] tabular-nums">
           {trip.destination}
           {trip.country ? `, ${trip.country}` : ""} ·{" "}
           {formatTripDateRange(trip.startDate, trip.endDate)}
         </p>
         {trip.notes ? (
-          <p className="mt-2.5 max-w-2xl text-sm text-[#515154]">
-            {trip.notes}
-          </p>
+          <details className="vitrip-disclosure group mt-2">
+            <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-medium text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
+              <span>Notas da viagem</span>
+              <ChevronDown
+                className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <p className="mt-1 max-w-2xl text-sm text-[var(--vitrip-muted)]">
+              {trip.notes}
+            </p>
+          </details>
         ) : null}
       </section>
 
       {/* Clean horizontal underline tabs */}
       <nav
         aria-label="Seções da viagem"
-        className="vitrip-tabs-scroll mt-5 flex gap-1 border-b border-black/[0.08]"
+        className="vitrip-tabs-scroll mt-5 flex gap-1 border-b border-[var(--vitrip-border)]"
       >
         {(
           [
@@ -151,8 +179,8 @@ export function TripDetailClient({
               aria-pressed={active}
               className={`vitrip-press min-h-11 shrink-0 snap-start border-b-2 px-3.5 text-sm font-semibold ${
                 active
-                  ? "border-[#0066CC] text-[#0066CC]"
-                  : "border-transparent text-[#515154] hover:text-[#1D1D1F]"
+                  ? "border-[var(--vitrip-accent-ink)] text-[var(--vitrip-accent-ink)]"
+                  : "border-transparent text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
               }`}
             >
               {label}
@@ -164,7 +192,7 @@ export function TripDetailClient({
       {phase2Warning ? (
         <div
           role="status"
-          className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-950"
+          className="mt-4 rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-xs font-medium text-[var(--vitrip-text)]"
         >
           {phase2Warning}
         </div>
@@ -173,7 +201,7 @@ export function TripDetailClient({
       {actionError ? (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+          className="mt-4 rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-danger)]"
         >
           {actionError}
         </div>
@@ -189,9 +217,9 @@ export function TripDetailClient({
               deletingFlightId={deletingFlightId}
             />
 
-            <div className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5">
+            <div className="vitrip-card rounded-2xl p-5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[#1D1D1F]">
+                <h3 className="text-sm font-semibold text-[var(--vitrip-text)]">
                   Adicionar voo
                 </h3>
                 <button
@@ -211,7 +239,7 @@ export function TripDetailClient({
                       name="direction"
                       defaultValue="outbound"
                       aria-label="Trecho do voo"
-                      className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-sm text-[#1D1D1F]"
+                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
                     >
                       <option value="outbound">Ida</option>
                       <option value="return">Volta</option>
@@ -221,49 +249,49 @@ export function TripDetailClient({
                       name="airline"
                       required
                       placeholder="Companhia (ex.: TAP)"
-                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
                     />
                     <input
                       name="flightNumber"
                       required
                       placeholder="Voo (ex.: TP 082)"
-                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
                     />
                     <input
                       name="departureAirport"
                       required
                       placeholder="Origem (ex.: GRU)"
-                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
+                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
                     />
                     <input
                       name="arrivalAirport"
                       required
                       placeholder="Destino (ex.: LIS)"
-                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
+                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
                     />
                     <input
                       name="bookingReference"
                       placeholder="Localizador"
-                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
+                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
                     />
                     <input
                       name="departureAt"
                       placeholder="Saída (ex.: 11/09 16:40)"
-                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
                     />
                     <input
                       name="arrivalAt"
                       placeholder="Chegada (ex.: 12/09 06:25)"
-                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
                     />
                     <input
                       name="baggageAllowance"
                       placeholder="Bagagem (ex.: 23kg + 10kg)"
-                      className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
                     />
                   </div>
                   {flightFormState.error ? (
-                    <p className="text-sm font-medium text-[#C91D2A]">
+                    <p className="text-sm font-medium text-[var(--vitrip-danger)]">
                       {flightFormState.error}
                     </p>
                   ) : null}
@@ -282,10 +310,7 @@ export function TripDetailClient({
 
         {tab === "hotels" ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-[#515154]">
-                Compare as cotações A, B e C e marque a opção escolhida.
-              </p>
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setShowAddHotel((v) => !v)}
@@ -299,7 +324,7 @@ export function TripDetailClient({
             {showAddHotel ? (
               <form
                 action={hotelFormAction}
-                className="space-y-3 rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
+                className="vitrip-card space-y-3 rounded-2xl p-5"
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <input
@@ -307,37 +332,37 @@ export function TripDetailClient({
                     required
                     defaultValue={nextHotelOptionLabel(trip.hotelOptions)}
                     placeholder="Letra (A, B, C)"
-                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
+                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
                   />
                   <input
                     name="hotelName"
                     required
                     placeholder="Nome do hotel *"
-                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] sm:col-span-2"
+                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
                   />
                   <input
                     name="address"
                     placeholder="Endereço completo"
-                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] sm:col-span-2"
+                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
                   />
                   <input
                     name="mealPlan"
                     placeholder="Regime (ex.: Café da manhã)"
-                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
                   />
                   <input
                     name="latitude"
                     type="number"
                     step="any"
                     placeholder="Latitude (opcional)"
-                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
+                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
                   />
                   <input
                     name="longitude"
                     type="number"
                     step="any"
                     placeholder="Longitude (opcional)"
-                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
+                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
                   />
                   <input
                     name="priceTotal"
@@ -345,16 +370,16 @@ export function TripDetailClient({
                     step="0.01"
                     min="0"
                     placeholder="Preço total"
-                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
+                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
                   />
                   <input
                     name="currency"
                     defaultValue="BRL"
                     maxLength={3}
                     placeholder="Moeda (BRL/EUR/USD)"
-                    className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm uppercase text-[#1D1D1F]"
+                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
                   />
-                  <label className="flex min-h-11 items-center gap-2 rounded-xl border border-black/[0.12] px-3 text-sm font-medium text-[#1D1D1F]">
+                  <label className="vitrip-input flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium">
                     <input
                       type="checkbox"
                       name="isSelected"
@@ -368,10 +393,10 @@ export function TripDetailClient({
                   name="notes"
                   rows={2}
                   placeholder="Prós, contras, distância do metrô, escadas..."
-                  className="w-full rounded-xl border border-black/[0.12] p-3 text-sm text-[#1D1D1F]"
+                  className="vitrip-input w-full rounded-xl p-3 text-sm"
                 />
                 {hotelFormState.error ? (
-                  <p className="text-sm font-medium text-[#C91D2A]">
+                  <p className="text-sm font-medium text-[var(--vitrip-danger)]">
                     {hotelFormState.error}
                   </p>
                 ) : null}
@@ -415,6 +440,7 @@ export function TripDetailClient({
             tripId={trip.id}
             initialAlerts={alerts}
             initialDocuments={documents}
+            focusUploadSignal={focusPdfSignal}
           />
         ) : null}
 

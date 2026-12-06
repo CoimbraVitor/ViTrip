@@ -4,7 +4,7 @@ import { DEMO_TRIP_BUNDLE } from "@/mocks/demo-trip";
 
 export default function DemoPage() {
   return (
-    <div className="min-h-screen bg-[#F5F5F7]">
+    <div className="min-h-screen bg-[var(--vitrip-bg)]">
       <AppHeader mode="demo" />
       <DemoTripExplorer bundle={DEMO_TRIP_BUNDLE} />
     </div>

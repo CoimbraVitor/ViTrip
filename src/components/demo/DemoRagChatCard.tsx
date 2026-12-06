@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { Send } from "lucide-react";
 import type { RagAnswerResult } from "@/domain/ai";
+import {
+  AiErrorCallout,
+  type UiAiError,
+} from "@/components/ai/AiErrorCallout";
 
 const DEMO_QUESTIONS = [
   "Qual a franquia de bagagem nos voos da TAP?",
@@ -12,8 +16,9 @@ const DEMO_QUESTIONS = [
 
 export function DemoRagChatCard() {
   const [question, setQuestion] = useState("");
+  const [lastQuestion, setLastQuestion] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiAiError | null>(null);
   const [answer, setAnswer] = useState<{
     question: string;
     result: RagAnswerResult;
@@ -24,21 +29,29 @@ export function DemoRagChatCard() {
     if (!clean) return;
     setLoading(true);
     setError(null);
+    setLastQuestion(clean);
     try {
       const res = await fetch("/api/demo/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: clean }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error ?? "Não foi possível consultar os documentos.");
+        setError({
+          message: json.error ?? "Não foi possível consultar os documentos.",
+          actionHint: json.actionHint ?? "Tente novamente em instantes.",
+          needsSettings: Boolean(json.needsSettings),
+        });
         return;
       }
       setAnswer({ question: clean, result: json as RagAnswerResult });
       setQuestion("");
     } catch {
-      setError("Falha de rede ao consultar os documentos.");
+      setError({
+        message: "Falha de rede ao consultar os documentos.",
+        actionHint: "Verifique sua conexão e tente novamente.",
+      });
     } finally {
       setLoading(false);
     }
@@ -47,23 +60,19 @@ export function DemoRagChatCard() {
   return (
     <section
       aria-labelledby="demo-rag-heading"
-      className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
+      className="vitrip-card rounded-2xl p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2
           id="demo-rag-heading"
-          className="text-base font-semibold tracking-tight text-[#1D1D1F]"
+          className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]"
         >
-          Pergunte aos documentos da agência
+          Pergunte aos documentos
         </h2>
-        <span className="text-xs font-medium text-[#515154] tabular-nums">
+        <span className="text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
           3 PDFs de exemplo
         </span>
       </div>
-
-      <p className="mt-1 text-sm text-[#515154]">
-        Consulte detalhes do voucher da TAP, da apólice de seguro ou do roteiro sem abrir os arquivos.
-      </p>
 
       <div className="mt-3 flex flex-wrap gap-2">
         {DEMO_QUESTIONS.map((q) => (
@@ -72,7 +81,7 @@ export function DemoRagChatCard() {
             type="button"
             disabled={loading}
             onClick={() => ask(q)}
-            className="vitrip-press min-h-11 rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3.5 text-left text-xs font-semibold text-[#1D1D1F] hover:bg-[#ECECF0] disabled:opacity-50"
+            className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] px-3.5 text-left text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] disabled:opacity-50"
           >
             {q}
           </button>
@@ -90,7 +99,7 @@ export function DemoRagChatCard() {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Pergunte sobre bagagem, seguro ou check-in..."
-          className="min-h-11 flex-1 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73]"
+          className="vitrip-input min-h-11 flex-1 rounded-xl px-3.5 text-sm"
         />
         <button
           type="submit"
@@ -103,24 +112,28 @@ export function DemoRagChatCard() {
       </form>
 
       {error ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-[#C91D2A]">
-          {error}
-        </p>
+        <div className="mt-3">
+          <AiErrorCallout
+            error={error}
+            onRetry={lastQuestion ? () => ask(lastQuestion) : undefined}
+            retrying={loading}
+          />
+        </div>
       ) : null}
 
       {answer ? (
         <div
           data-testid="demo-rag-answer"
-          className="mt-4 border-t border-black/[0.06] pt-4"
+          className="mt-4 border-t border-[var(--vitrip-divider)] pt-4"
         >
-          <p className="text-xs font-semibold text-[#0066CC]">
+          <p className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
             {answer.question}
           </p>
-          <p className="mt-1.5 text-sm text-[#1D1D1F]">
+          <p className="mt-1.5 text-sm text-[var(--vitrip-text)]">
             {answer.result.answer}
           </p>
           {answer.result.citations.length > 0 ? (
-            <p className="mt-2 text-xs text-[#515154]">
+            <p className="mt-2 text-xs text-[var(--vitrip-muted)]">
               Fontes:{" "}
               {answer.result.citations.map((c) => c.fileName).join(", ")}
             </p>

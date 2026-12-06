@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { Compass, KeyRound, LogOut, Map, Users } from "lucide-react";
+import { KeyRound, LogOut, Map, Users } from "lucide-react";
+import { ViTripWordmark } from "@/components/brand/ViTripLogo";
+import { ThemeHeaderButton } from "@/components/theme/ThemeToggle";
 
 interface AppHeaderProps {
   mode: "demo" | "auth";
@@ -9,30 +11,28 @@ interface AppHeaderProps {
 
 export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
   return (
-    <header className="vitrip-glass sticky top-0 z-30 border-b border-black/[0.08]">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5">
+    <header className="vitrip-glass sticky top-0 z-30 border-b border-[var(--vitrip-border)]">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5">
         <Link
           href={mode === "demo" ? "/demo" : "/trips"}
-          className="vitrip-press flex min-h-11 items-center gap-2.5 rounded-xl pr-2 text-[#1D1D1F] hover:text-[#0066CC]"
+          prefetch={true}
+          className="vitrip-press flex min-h-11 items-center rounded-xl pr-2"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0066CC] text-white">
-            <Compass className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span className="text-base font-semibold tracking-tight">ViTrip</span>
-          {mode === "demo" ? (
-            <span className="text-xs font-medium text-[#515154]">
-              Demonstração
-            </span>
-          ) : null}
+          <ViTripWordmark
+            subtitle={mode === "demo" ? "Demonstração" : undefined}
+          />
         </Link>
 
         <nav
           aria-label="Navegação principal"
-          className="flex items-center gap-1 sm:gap-1.5"
+          className="flex items-center gap-1.5"
         >
+          <ThemeHeaderButton />
+
           {mode === "demo" ? (
             <Link
               href="/login"
+              prefetch={true}
               className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
             >
               Entrar
@@ -41,39 +41,52 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
             <>
               <Link
                 href="/next-trip"
-                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[#1D1D1F] hover:bg-black/[0.04] hover:text-[#0066CC]"
+                prefetch={true}
+                className="vitrip-press hidden min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)] md:inline-flex"
               >
-                <Map className="h-4 w-4 text-[#0066CC]" aria-hidden="true" />
-                <span className="hidden md:inline">Próxima viagem</span>
+                <Map
+                  className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Próxima viagem</span>
               </Link>
               <Link
                 href="/travelers"
-                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[#1D1D1F] hover:bg-black/[0.04] hover:text-[#0066CC]"
+                prefetch={true}
+                className="vitrip-press hidden min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)] md:inline-flex"
               >
-                <Users className="h-4 w-4 text-[#0066CC]" aria-hidden="true" />
-                <span className="hidden sm:inline">Viajantes</span>
+                <Users
+                  className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Viajantes</span>
               </Link>
               <Link
                 href="/settings"
-                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[#1D1D1F] hover:bg-black/[0.04] hover:text-[#0066CC]"
+                prefetch={true}
+                className="vitrip-press hidden min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)] md:inline-flex"
               >
-                <KeyRound className="h-4 w-4 text-[#0066CC]" aria-hidden="true" />
-                <span className="hidden sm:inline">Chave IA</span>
+                <KeyRound
+                  className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Ajustes</span>
               </Link>
               <Link
                 href="/demo"
-                className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl px-2.5 text-sm font-medium text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]"
+                prefetch={true}
+                className="vitrip-press hidden min-h-11 items-center justify-center rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-text)] sm:inline-flex"
               >
                 Demo
               </Link>
               {signOutAction ? (
                 <form
                   action={signOutAction}
-                  className="ml-1 border-l border-black/[0.08] pl-2"
+                  className="ml-0.5 border-l border-[var(--vitrip-divider)] pl-1.5"
                 >
                   <button
                     type="submit"
-                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[#515154] hover:bg-black/[0.04] hover:text-[#1D1D1F]"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-text)]"
                     aria-label={
                       userEmail ? `Sair da conta ${userEmail}` : "Sair da conta"
                     }

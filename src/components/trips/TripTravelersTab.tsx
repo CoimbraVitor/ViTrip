@@ -49,12 +49,10 @@ export function TripTravelersTab({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#515154]">
-          Vincule personas reutilizáveis para personalizar alertas de esforço físico, interesses e sugestões alimentares desta viagem.
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <Link
           href="/travelers"
+          prefetch={true}
           className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -65,7 +63,7 @@ export function TripTravelersTab({
       {error ? (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-[#991B1B]"
+          className="rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-danger)]"
         >
           {error}
         </div>
@@ -75,13 +73,13 @@ export function TripTravelersTab({
       <section aria-labelledby="linked-travelers-heading">
         <h2
           id="linked-travelers-heading"
-          className="text-base font-semibold tracking-tight text-[#1D1D1F] tabular-nums"
+          className="text-base font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums"
         >
           Viajantes nesta viagem ({linkedTravelers.length})
         </h2>
 
         {linkedTravelers.length === 0 ? (
-          <p className="mt-2 rounded-2xl border border-dashed border-black/[0.12] bg-[#FFFFFF] p-5 text-sm text-[#515154]">
+          <p className="vitrip-card mt-2 rounded-2xl border-dashed p-5 text-sm text-[var(--vitrip-muted)]">
             Nenhum viajante vinculado a esta viagem ainda.
           </p>
         ) : (
@@ -89,29 +87,29 @@ export function TripTravelersTab({
             {linkedTravelers.map((t) => (
               <article
                 key={t.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#0066CC]/25 bg-[#FFFFFF] p-5"
+                className="vitrip-card flex flex-col justify-between rounded-2xl p-5"
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-base font-semibold text-[#1D1D1F] tabular-nums">
+                    <h3 className="text-base font-semibold text-[var(--vitrip-text)] tabular-nums">
                       {t.name}, {t.age} anos
                     </h3>
-                    <span className="text-xs font-semibold text-[#0066CC]">
+                    <span className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                       {MOBILITY_LABELS[t.mobilityLevel]}
                     </span>
                   </div>
                   {t.professionInterests ? (
-                    <p className="mt-2 text-xs text-[#1D1D1F]">
+                    <p className="mt-2 text-xs text-[var(--vitrip-text)]">
                       <strong>Interesses:</strong> {t.professionInterests}
                     </p>
                   ) : null}
                   {t.mobilityNotes ? (
-                    <p className="mt-1 text-xs text-[#515154]">
+                    <p className="mt-1 text-xs text-[var(--vitrip-muted)]">
                       <strong>Mobilidade:</strong> {t.mobilityNotes}
                     </p>
                   ) : null}
                   {t.dietaryPreferences ? (
-                    <p className="mt-1 text-xs text-[#515154]">
+                    <p className="mt-1 text-xs text-[var(--vitrip-muted)]">
                       <strong>Alimentação:</strong> {t.dietaryPreferences}
                     </p>
                   ) : null}
@@ -122,7 +120,7 @@ export function TripTravelersTab({
                     type="button"
                     disabled={busyId === t.id}
                     onClick={() => handleUnlink(t.id)}
-                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 px-3.5 text-xs font-semibold text-[#C91D2A] hover:bg-red-50 disabled:opacity-50"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-danger-border)] px-3.5 text-xs font-semibold text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)] disabled:opacity-50"
                   >
                     <UserMinus className="h-4 w-4" aria-hidden="true" />
                     Desvincular
@@ -139,7 +137,7 @@ export function TripTravelersTab({
         <section aria-labelledby="available-travelers-heading">
           <h2
             id="available-travelers-heading"
-            className="text-base font-semibold tracking-tight text-[#1D1D1F] tabular-nums"
+            className="text-base font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums"
           >
             Adicionar persona existente ({available.length})
           </h2>
@@ -147,13 +145,13 @@ export function TripTravelersTab({
             {available.map((t) => (
               <div
                 key={t.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-4"
+                className="vitrip-card flex items-center justify-between gap-3 rounded-2xl p-4"
               >
                 <div>
-                  <p className="text-sm font-semibold text-[#1D1D1F] tabular-nums">
+                  <p className="text-sm font-semibold text-[var(--vitrip-text)] tabular-nums">
                     {t.name}, {t.age} anos
                   </p>
-                  <p className="text-xs text-[#515154]">
+                  <p className="text-xs text-[var(--vitrip-muted)]">
                     {MOBILITY_LABELS[t.mobilityLevel]}
                   </p>
                 </div>

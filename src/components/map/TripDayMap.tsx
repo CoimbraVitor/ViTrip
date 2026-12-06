@@ -7,7 +7,7 @@ const TripDayMapClient = dynamic(() => import("./TripDayMapClient"), {
   ssr: false,
   loading: () => (
     <div
-      className="flex h-[380px] w-full items-center justify-center rounded-2xl border border-black/[0.08] bg-[#FFFFFF] text-sm font-medium text-[#515154] sm:h-[420px]"
+      className="vitrip-card flex h-[400px] w-full items-center justify-center rounded-2xl text-sm font-medium text-[var(--vitrip-muted)] sm:h-[440px]"
       role="status"
     >
       Carregando mapa interativo...

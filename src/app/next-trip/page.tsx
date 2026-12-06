@@ -6,6 +6,7 @@ import { SupabaseNextTripRepository } from "@/infrastructure/supabase/next-trip-
 import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
 import { signOutAction } from "@/app/login/actions";
 import { AppHeader } from "@/components/layout/AppHeader";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { NextTripPanel } from "@/components/next-trip/NextTripPanel";
 
 export default async function NextTripPage() {
@@ -33,17 +34,17 @@ export default async function NextTripPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7]">
+    <div className="min-h-screen bg-[var(--vitrip-bg)]">
       <AppHeader
         mode="auth"
         userEmail={user.email}
         signOutAction={signOutAction}
       />
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-16">
+      <main className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16">
         {migrationWarning ? (
           <div
             role="status"
-            className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-950"
+            className="mb-5 rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-xs font-medium text-[var(--vitrip-text)]"
           >
             {migrationWarning}
           </div>
@@ -60,6 +61,7 @@ export default async function NextTripPage() {
           initialRecords={records}
         />
       </main>
+      <MobileBottomNav />
     </div>
   );
 }

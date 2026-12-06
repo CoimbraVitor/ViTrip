@@ -40,10 +40,10 @@ function AddDiningInlineForm({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="vitrip-press mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-black/[0.1] bg-[#FFFFFF] px-3.5 text-xs font-semibold text-[#0066CC] hover:bg-[#F5F5F7]"
+        className="vitrip-press mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3.5 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
       >
         <Utensils className="h-3.5 w-3.5" aria-hidden="true" />
-        Adicionar onde comer aqui perto
+        Adicionar restaurante perto
       </button>
     );
   }
@@ -51,20 +51,20 @@ function AddDiningInlineForm({
   return (
     <form
       action={formAction}
-      className="mt-3 space-y-3 rounded-xl border border-black/[0.08] bg-[#F5F5F7] p-4"
+      className="mt-3 space-y-3 rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] p-4"
     >
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <input
           name="name"
           required
           placeholder="Nome do restaurante *"
-          className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-xs text-[#1D1D1F] sm:col-span-2"
+          className="vitrip-input min-h-11 rounded-xl px-3 text-xs sm:col-span-2"
         />
         <select
           name="category"
           defaultValue="cost_benefit"
           aria-label="Categoria de alimentação"
-          className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-xs text-[#1D1D1F]"
+          className="vitrip-input min-h-11 rounded-xl px-3 text-xs"
         >
           <option value="fast_food">Fast Food</option>
           <option value="cost_benefit">Custo-Benefício</option>
@@ -73,13 +73,13 @@ function AddDiningInlineForm({
         <input
           name="specialty"
           placeholder="Especialidade (ex.: Bacalhau à Brás)"
-          className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-xs text-[#1D1D1F] sm:col-span-2"
+          className="vitrip-input min-h-11 rounded-xl px-3 text-xs sm:col-span-2"
         />
         <input
           name="priceRange"
           defaultValue="€€"
           placeholder="Faixa (€, €€, €€€)"
-          className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-xs text-[#1D1D1F]"
+          className="vitrip-input min-h-11 rounded-xl px-3 text-xs"
         />
         <input
           name="walkingMinutes"
@@ -87,7 +87,7 @@ function AddDiningInlineForm({
           min={0}
           defaultValue={5}
           placeholder="Minutos a pé"
-          className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-xs text-[#1D1D1F] tabular-nums"
+          className="vitrip-input min-h-11 rounded-xl px-3 text-xs tabular-nums"
         />
         <input
           name="latitude"
@@ -96,7 +96,7 @@ function AddDiningInlineForm({
           required
           defaultValue={attraction.latitude}
           placeholder="Latitude *"
-          className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-xs text-[#1D1D1F] tabular-nums"
+          className="vitrip-input min-h-11 rounded-xl px-3 text-xs tabular-nums"
         />
         <input
           name="longitude"
@@ -105,12 +105,12 @@ function AddDiningInlineForm({
           required
           defaultValue={attraction.longitude}
           placeholder="Longitude *"
-          className="min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-3 text-xs text-[#1D1D1F] tabular-nums"
+          className="vitrip-input min-h-11 rounded-xl px-3 text-xs tabular-nums"
         />
       </div>
 
       {state.error ? (
-        <p className="text-xs font-medium text-[#C91D2A]">{state.error}</p>
+        <p className="text-xs font-medium text-[var(--vitrip-danger)]">{state.error}</p>
       ) : null}
 
       <div className="flex flex-wrap gap-2">
@@ -124,7 +124,7 @@ function AddDiningInlineForm({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="vitrip-press min-h-11 rounded-xl border border-black/[0.12] bg-[#FFFFFF] px-4 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+          className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
         >
           Fechar
         </button>
@@ -180,42 +180,37 @@ export function TripItineraryTab({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-[#515154]">
-          Monte o roteiro dia a dia com rota no mapa interativo e sugestões de onde comer por perto.
-        </p>
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setShowAddAttraction(false);
+            setShowAddDay((v) => !v);
+          }}
+          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+        >
+          <Plus className="h-4 w-4 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
+          Novo Dia
+        </button>
+        {currentDay ? (
           <button
             type="button"
             onClick={() => {
-              setShowAddAttraction(false);
-              setShowAddDay((v) => !v);
+              setShowAddDay(false);
+              setShowAddAttraction((v) => !v);
             }}
-            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-black/[0.1] bg-[#FFFFFF] px-4 text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
           >
-            <Plus className="h-4 w-4 text-[#0066CC]" aria-hidden="true" />
-            Novo Dia
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nova Atração (Dia {currentDay.dayNumber})
           </button>
-          {currentDay ? (
-            <button
-              type="button"
-              onClick={() => {
-                setShowAddDay(false);
-                setShowAddAttraction((v) => !v);
-              }}
-              className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Nova Atração (Dia {currentDay.dayNumber})
-            </button>
-          ) : null}
-        </div>
+        ) : null}
       </div>
 
       {actionError ? (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-[#991B1B]"
+          className="rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-danger-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-danger)]"
         >
           {actionError}
         </div>
@@ -224,9 +219,9 @@ export function TripItineraryTab({
       {showAddDay ? (
         <form
           action={dayFormAction}
-          className="space-y-3 rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
+          className="vitrip-card space-y-3 rounded-2xl p-5"
         >
-          <h3 className="text-sm font-semibold text-[#1D1D1F]">
+          <h3 className="text-sm font-semibold text-[var(--vitrip-text)]">
             Adicionar dia ao roteiro
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -237,27 +232,27 @@ export function TripItineraryTab({
               required
               defaultValue={nextDayNumber(days)}
               placeholder="Dia Nº *"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
             />
             <input
               name="title"
               required
               placeholder="Título do dia *"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] sm:col-span-2"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
             />
             <input
               name="date"
               type="date"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
             />
             <input
               name="summary"
               placeholder="Resumo do dia"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] sm:col-span-2"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
             />
           </div>
           {dayState.error ? (
-            <p className="text-sm font-medium text-[#C91D2A]">{dayState.error}</p>
+            <p className="text-sm font-medium text-[var(--vitrip-danger)]">{dayState.error}</p>
           ) : null}
           <button
             type="submit"
@@ -272,9 +267,9 @@ export function TripItineraryTab({
       {showAddAttraction && currentDay ? (
         <form
           action={attrFormAction}
-          className="space-y-3 rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5"
+          className="vitrip-card space-y-3 rounded-2xl p-5"
         >
-          <h3 className="text-sm font-semibold text-[#1D1D1F]">
+          <h3 className="text-sm font-semibold text-[var(--vitrip-text)]">
             Nova atração no Dia {currentDay.dayNumber}
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -285,13 +280,13 @@ export function TripItineraryTab({
               required
               defaultValue={currentDay.attractions.length + 1}
               placeholder="Ordem *"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
             />
             <input
               name="name"
               required
               placeholder="Nome da atração *"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] sm:col-span-2"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
             />
             <input
               name="latitude"
@@ -300,7 +295,7 @@ export function TripItineraryTab({
               required
               defaultValue={hotel?.latitude ?? ""}
               placeholder="Latitude * (ex.: 38.7139)"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
             />
             <input
               name="longitude"
@@ -309,31 +304,31 @@ export function TripItineraryTab({
               required
               defaultValue={hotel?.longitude ?? ""}
               placeholder="Longitude * (ex.: -9.1334)"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] tabular-nums"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
             />
             <input
               name="bestTimeToVisit"
               placeholder="Melhor horário"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
             />
             <input
               name="description"
               placeholder="Descrição curta"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] sm:col-span-3"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-3"
             />
             <input
               name="curiosities"
               placeholder="Curiosidades"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F] sm:col-span-2"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
             />
             <input
               name="physicalEffortWarning"
               placeholder="Alerta de esforço físico (opcional)"
-              className="min-h-11 rounded-xl border border-black/[0.12] px-3 text-sm text-[#1D1D1F]"
+              className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
             />
           </div>
           {attrState.error ? (
-            <p className="text-sm font-medium text-[#C91D2A]">{attrState.error}</p>
+            <p className="text-sm font-medium text-[var(--vitrip-danger)]">{attrState.error}</p>
           ) : null}
           <button
             type="submit"

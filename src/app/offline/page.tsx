@@ -28,44 +28,45 @@ export default function OfflineWalletPage() {
   }, []);
 
   return (
-    <main className="mx-auto min-h-screen max-w-4xl bg-[#F5F5F7] px-4 py-6 pb-16">
+    <main className="mx-auto min-h-screen max-w-4xl bg-[var(--vitrip-bg)] px-4 py-6 pb-16">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/demo"
-          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0066CC] hover:text-[#004FA3]"
+          prefetch={true}
+          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--vitrip-accent-ink)]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Voltar ao ViTrip
         </Link>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1D1D1F] px-3 py-1 text-xs font-semibold text-white">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1D1D1F] px-3 py-1 text-xs font-semibold text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F]">
           <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
           Carteira Offline (PWA)
         </span>
       </div>
 
       {!loaded ? (
-        <p className="mt-6 text-sm text-[#515154]">
-          Carregando dados salvos no dispositivo...
+        <p className="mt-6 text-sm text-[var(--vitrip-muted)]">
+          Carregando dados salvos...
         </p>
       ) : cachedTrip ? (
         <div className="mt-4 space-y-4">
-          <section className="rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-5 sm:p-6">
-            <h1 className="text-2xl font-semibold tracking-tight text-[#1D1D1F]">
+          <section className="vitrip-card rounded-2xl p-5 sm:p-6">
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--vitrip-text)]">
               {cachedTrip.title}
             </h1>
-            <p className="mt-1 text-xs font-medium text-[#0066CC] tabular-nums">
-              {formatTripDateRange(cachedTrip.startDate, cachedTrip.endDate)} · Última carteira salva para uso sem internet
+            <p className="mt-1 text-xs font-medium text-[var(--vitrip-accent-ink)] tabular-nums">
+              {formatTripDateRange(cachedTrip.startDate, cachedTrip.endDate)} · Salva no dispositivo
             </p>
           </section>
           <TravelWalletSection trip={cachedTrip} />
         </div>
       ) : (
-        <section className="mt-6 rounded-2xl border border-black/[0.08] bg-[#FFFFFF] p-6 text-center">
-          <h1 className="text-lg font-semibold tracking-tight text-[#1D1D1F]">
-            Nenhuma carteira sincronizada neste dispositivo ainda
+        <section className="vitrip-card mt-6 rounded-2xl p-6 text-center">
+          <h1 className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
+            Nenhuma carteira sincronizada ainda
           </h1>
-          <p className="mt-2 text-sm text-[#515154]">
-            Abra uma viagem (ou o Modo Demonstração) enquanto estiver conectado para salvar automaticamente seus voos, hotel selecionado, seguro e contato da agência para consulta offline.
+          <p className="mt-2 text-sm text-[var(--vitrip-muted)]">
+            Abra uma viagem enquanto estiver conectado para salvar voos, hotel e seguro offline.
           </p>
         </section>
       )}
