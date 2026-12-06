@@ -40,7 +40,7 @@ Diretrizes visuais e de movimento inspiradas no **Apple Human Interface Guidelin
 
 ## 4. Mapa Interativo (Leaflet estilo Apple Maps)
 
-- **Tiles base:** CartoDB Voyager (`https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png`), retina-ready e gratuito, com atribuição discreta.
+- **Tiles base:** Esri World Topo Map (`https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`), gratuito sem necessidade de API key, estilo limpo claro com ruas, parques e edificações, e atribuição discreta.
 - **Zero pinos azuis padrão do Leaflet e zero popups HTML padrão:**
   - Marcadores `L.divIcon` minimalistas (pílula escura `#1D1D1F` para hotel, círculos numerados `#0066CC` para paradas do dia, marcadores limpos por categoria para restaurantes).
   - Rota de duas camadas (halo branco + linha `#0066CC` com `lineCap: "round"`).

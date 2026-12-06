@@ -65,17 +65,19 @@
   }
 }
 
-.vitrip-glass {
-  background-color: var(--vitrip-glass);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-}
-
-@media (prefers-reduced-transparency: reduce) {
+@layer components {
   .vitrip-glass {
-    background-color: #ffffff;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    background-color: var(--vitrip-glass);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .vitrip-glass {
+      background-color: #ffffff;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   }
 }
 

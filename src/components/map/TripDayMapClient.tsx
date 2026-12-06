@@ -197,12 +197,11 @@ export default function TripDayMapClient({
     });
 
     L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
       {
         attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        subdomains: "abcd",
-        maxZoom: 20,
+          '&copy; <a href="https://www.esri.com/">Esri</a> &middot; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+        maxZoom: 19,
       }
     ).addTo(map);
 
@@ -389,7 +388,7 @@ export default function TripDayMapClient({
       </div>
 
       {/* Map canvas with floating Apple Maps controls and frosted bottom-sheet */}
-      <div className="relative">
+      <div className="relative isolate">
         <div
           ref={containerRef}
           data-testid="vitrip-leaflet-map"
@@ -402,7 +401,7 @@ export default function TripDayMapClient({
 
         {/* Minimal floating translucent zoom & recenter controls */}
         <div
-          className="vitrip-glass absolute top-3 right-3 z-[400] flex flex-col overflow-hidden rounded-xl border border-black/[0.08] shadow-[0_2px_10px_rgba(29,29,31,0.12)]"
+          className="vitrip-glass absolute top-3 right-3 z-[1000] flex flex-col overflow-hidden rounded-xl border border-black/[0.08] shadow-[0_2px_10px_rgba(29,29,31,0.12)]"
           role="group"
           aria-label="Controles do mapa"
         >
@@ -436,7 +435,7 @@ export default function TripDayMapClient({
         {activeAttraction || activeDining || activeHotel ? (
           <div
             data-testid="map-floating-sheet"
-            className="vitrip-glass vitrip-sheet-enter absolute inset-x-3 bottom-3 z-[450] rounded-2xl border border-black/[0.08] p-3.5 shadow-[0_8px_24px_rgba(29,29,31,0.14)] sm:left-3 sm:right-auto sm:w-[360px]"
+            className="vitrip-glass vitrip-sheet-enter absolute inset-x-3 bottom-3 z-[1100] rounded-2xl border border-black/[0.08] bg-white/92 p-3.5 shadow-[0_8px_24px_rgba(29,29,31,0.14)] sm:left-3 sm:right-auto sm:w-[360px]"
           >
             {activeHotel ? (
               <div>

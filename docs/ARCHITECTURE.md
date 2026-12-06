@@ -119,7 +119,7 @@ erDiagram
 
 ### 4.2 Mapas Leaflet (Estilo Apple Maps) & Deep-Links
 - Componente de mapa carregado exclusivamente via `next/dynamic(..., { ssr: false })`.
-- Tiles gratuitos **CartoDB Voyager** (`basemaps.cartocdn.com/rastertiles/voyager`) com atribuição discreta e legível (`© OpenStreetMap · © CARTO`).
+- Tiles gratuitos **Esri World Topo Map** (`server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map`, zero API key) com atribuição discreta e legível (`Tiles © Esri`).
 - Pinos customizados `L.divIcon`, rota de duas camadas (halo branco + `#0066CC` com pontas arredondadas), controles flutuantes translúcidos (`+`, `−`, centralizar) e card bottom-sheet flutuante (`backdrop-blur-xl`) substituindo integralmente popups HTML padrão do Leaflet.
 - Mobile scroll protection: no viewport `390x844`, `touch-action: pan-y` mantém a rolagem vertical 100% livre até tocar em **"Mover mapa"**.
 - Deep-links por atração/restaurante:
