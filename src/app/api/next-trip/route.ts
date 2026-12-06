@@ -13,6 +13,8 @@ import { SupabaseNextTripRepository } from "@/infrastructure/supabase/next-trip-
 import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
 import { SupabaseUserSettingsRepository } from "@/infrastructure/supabase/user-settings-repository";
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -75,6 +77,9 @@ export async function POST(request: Request) {
       );
     }
     const friendly = classifyAiError(err);
+    console.warn(
+      `[ViTrip AI Error] route=/api/next-trip code=${friendly.code} status=${friendly.status}`
+    );
     return NextResponse.json(
       {
         error: friendly.message,

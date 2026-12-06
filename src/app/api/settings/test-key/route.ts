@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { classifyAiError } from "@/domain/ai-errors";
-import { decryptSecret } from "@/infrastructure/security/crypto";
+import {
+  cleanEnvValue,
+  isMockAiEnabled,
+  isOwnerAccountEmail,
+  resolveAiKeyDecision,
+  resolveGeminiModel,
+} from "@/infrastructure/ai/resolve-ai-config";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseUserSettingsRepository } from "@/infrastructure/supabase/user-settings-repository";
 
-function resolveOwnerEnvKey(email: string | null | undefined): string | null {
-  const envKey = process.env.GEMINI_API_KEY?.trim();
-  if (!envKey) return null;
-  const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
-  if (!ownerEmail) return envKey;
-  return (email?.trim().toLowerCase() ?? "") === ownerEmail ? envKey : null;
-}
+export const maxDuration = 30;
 
 export async function POST(request: Request) {
   try {
@@ -21,7 +21,10 @@ export async function POST(request: Request) {
 
     if (!user) {
       return NextResponse.json(
-        { ok: false, error: "Sessão expirada. Entre novamente para testar a chave." },
+        {
+          ok: false,
+          error: "Sessão expirada. Entre novamente para testar a chave.",
+        },
         { status: 401 }
       );
     }
@@ -30,28 +33,10 @@ export async function POST(request: Request) {
       apiKey?: string;
     };
     const inlineKey =
-      typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+      typeof body.apiKey === "string" ? cleanEnvValue(body.apiKey) : "";
+    const configuredModel = resolveGeminiModel();
 
-    let keyToTest = inlineKey;
-    let sourceLabel = "Chave digitada";
-
-    if (!keyToTest) {
-      const repo = new SupabaseUserSettingsRepository(supabase);
-      const { encryptedKey } = await repo.getEncryptedKey(user.id);
-      if (encryptedKey) {
-        const masterSecret = process.env.APP_ENCRYPTION_KEY?.trim() ?? "";
-        keyToTest = decryptSecret(encryptedKey, masterSecret);
-        sourceLabel = "Sua chave pessoal salva";
-      } else {
-        const envKey = resolveOwnerEnvKey(user.email);
-        if (envKey) {
-          keyToTest = envKey;
-          sourceLabel = "Chave do servidor";
-        }
-      }
-    }
-
-    if (process.env.MOCK_AI === "true") {
+    if (isMockAiEnabled()) {
       if (inlineKey && inlineKey.length < 16) {
         return NextResponse.json(
           {
@@ -65,19 +50,51 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({
         ok: true,
-        message: `${sourceLabel} validada em modo simulado (sem consumo de cota).`,
+        model: configuredModel,
+        message: `Chave validada em modo simulado (modelo ${configuredModel}, sem consumo de cota).`,
       });
     }
 
+    let keyToTest = inlineKey;
+    let sourceLabel = "Chave digitada";
+
     if (!keyToTest) {
+      const repo = new SupabaseUserSettingsRepository(supabase);
+      let encryptedKey: string | null = null;
+      try {
+        const record = await repo.getEncryptedKey(user.id);
+        encryptedKey = record.encryptedKey;
+      } catch {
+        encryptedKey = null;
+      }
+
+      const decision = resolveAiKeyDecision({
+        userEmail: user.email,
+        encryptedByokKey: encryptedKey,
+      });
+
+      if (decision.mode === "live") {
+        keyToTest = decision.apiKey;
+        sourceLabel =
+          decision.source === "byok"
+            ? "Sua chave pessoal salva"
+            : decision.byokFallbackUsed
+              ? "Chave do servidor (fallback automático da conta proprietária)"
+              : "Chave do servidor (OWNER_EMAIL)";
+      }
+    }
+
+    if (!keyToTest) {
+      const isOwner = isOwnerAccountEmail(user.email);
       return NextResponse.json(
         {
           ok: false,
-          code: "missing_key",
-          message:
-            "Nenhuma chave encontrada para testar. Cole sua chave do Google AI Studio ou salve uma primeiro.",
+          code: isOwner ? "server_env_missing" : "missing_key",
+          message: isOwner
+            ? "Sua conta (OWNER_EMAIL) foi reconhecida, mas GEMINI_API_KEY não está configurada no servidor."
+            : "Nenhuma chave encontrada para testar. Cole sua chave do Google AI Studio ou salve uma primeiro.",
         },
-        { status: 400 }
+        { status: isOwner ? 503 : 400 }
       );
     }
 
@@ -87,45 +104,68 @@ export async function POST(request: Request) {
           ok: false,
           code: "invalid_key",
           message:
-            "Formato de chave inválido. Copie a chave completa do Google AI Studio (geralmente começa com AIza...).",
+            "Formato de chave inválido. Copie a chave completa do Google AI Studio (geralmente começa com AIza…).",
         },
         { status: 400 }
       );
     }
 
-    // Lightweight 0-token validation call directly against Gemini models list endpoint
+    // Lightweight 0-token validation against the configured model metadata endpoint
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
 
     try {
-      const res = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
-        {
-          method: "GET",
-          headers: {
-            "x-goog-api-key": keyToTest,
-          },
-          signal: controller.signal,
-        }
-      );
+      const modelUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(configuredModel)}`;
+      const res = await fetch(modelUrl, {
+        method: "GET",
+        headers: { "x-goog-api-key": keyToTest },
+        signal: controller.signal,
+      });
 
       if (res.ok) {
         return NextResponse.json({
           ok: true,
-          message: `${sourceLabel} válida e conectada ao Google Gemini!`,
+          model: configuredModel,
+          message: `${sourceLabel} válida e modelo ${configuredModel} disponível no Google Gemini!`,
         });
       }
 
       const payload = (await res.json().catch(() => ({}))) as {
         error?: { message?: string; status?: string };
       };
-      const detail = payload.error?.message || payload.error?.status || `HTTP ${res.status}`;
-      const friendly = classifyAiError(new Error(`${res.status} ${detail}`));
+      const detail =
+        payload.error?.message || payload.error?.status || `HTTP ${res.status}`;
+
+      // Distinguish invalid/unavailable GEMINI_MODEL (404) from invalid key
+      if (res.status === 404) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "model_not_found",
+            model: configuredModel,
+            message: `${sourceLabel} autenticou, mas o modelo "${configuredModel}" não está disponível na API do Gemini.`,
+            actionHint:
+              "Defina GEMINI_MODEL=gemini-2.5-flash (ou remova GEMINI_MODEL) nas variáveis de ambiente do servidor.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const friendly = classifyAiError(
+        Object.assign(new Error(`${res.status} ${detail}`), {
+          status: res.status,
+        })
+      );
+
+      console.warn(
+        `[ViTrip AI Error] route=/api/settings/test-key code=${friendly.code} status=${res.status} model=${configuredModel}`
+      );
 
       return NextResponse.json(
         {
           ok: false,
           code: friendly.code,
+          model: configuredModel,
           message: friendly.message,
           actionHint: friendly.actionHint,
         },
@@ -136,6 +176,9 @@ export async function POST(request: Request) {
     }
   } catch (err) {
     const friendly = classifyAiError(err);
+    console.warn(
+      `[ViTrip AI Error] route=/api/settings/test-key code=${friendly.code} status=${friendly.status}`
+    );
     return NextResponse.json(
       {
         ok: false,

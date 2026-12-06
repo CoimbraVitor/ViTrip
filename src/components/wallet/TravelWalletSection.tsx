@@ -13,6 +13,7 @@ import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import {
   buildGoogleMapsUrl,
   formatCurrencyValue,
+  formatTripDateRange,
   getSelectedHotel,
   type TripWithDetails,
 } from "@/domain/trip";
@@ -65,9 +66,9 @@ export function TravelWalletSection({
             id="wallet-hotel-heading"
             className="text-xs font-semibold text-[var(--vitrip-muted)]"
           >
-            Hotel selecionado
+            Hotel principal
           </h2>
-          {selectedHotel ? (
+          {selectedHotel && trip.hotelOptions.length > 1 ? (
             <span className="rounded-full bg-[var(--vitrip-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
               Opção {selectedHotel.optionLabel}
             </span>
@@ -80,13 +81,28 @@ export function TravelWalletSection({
               <p className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
                 {selectedHotel.hotelName}
               </p>
-              <p className="mt-0.5 text-sm font-medium text-[var(--vitrip-muted)] tabular-nums">
-                {formatCurrencyValue(
-                  selectedHotel.priceTotal,
-                  selectedHotel.currency
-                )}
-                {selectedHotel.mealPlan ? ` · ${selectedHotel.mealPlan}` : ""}
-              </p>
+              {selectedHotel.checkIn && selectedHotel.checkOut ? (
+                <p className="mt-0.5 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
+                  {formatTripDateRange(
+                    selectedHotel.checkIn,
+                    selectedHotel.checkOut
+                  )}
+                </p>
+              ) : null}
+              {selectedHotel.priceTotal !== null || selectedHotel.mealPlan ? (
+                <p className="mt-0.5 text-sm font-medium text-[var(--vitrip-muted)] tabular-nums">
+                  {selectedHotel.priceTotal !== null
+                    ? formatCurrencyValue(
+                        selectedHotel.priceTotal,
+                        selectedHotel.currency
+                      )
+                    : ""}
+                  {selectedHotel.priceTotal !== null && selectedHotel.mealPlan
+                    ? " · "
+                    : ""}
+                  {selectedHotel.mealPlan}
+                </p>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -161,7 +177,9 @@ export function TravelWalletSection({
                 onClick={onSelectHotelsTab}
                 className="vitrip-press inline-flex min-h-11 items-center rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
               >
-                Comparar hotéis
+                {trip.hotelOptions.length > 0
+                  ? "Ver hotéis"
+                  : "Adicionar hotel"}
               </button>
             ) : null}
           </div>

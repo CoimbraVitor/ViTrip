@@ -6,6 +6,7 @@ import {
   type AiRepositoryPort,
   type AuditContextInput,
   type DocumentType,
+  type ExtractedTripPdfData,
   type ExtractionMode,
   type GenerateItineraryInput,
   type PdfExtractorPort,
@@ -17,6 +18,7 @@ import { classifyAiError } from "@/domain/ai-errors";
 import type { ItineraryDay, ItineraryRepository } from "@/domain/itinerary";
 import {
   auditAlertsResponseSchema,
+  extractedTripPdfSchema,
   generatedItineraryResponseSchema,
   ragQuestionSchema,
 } from "./phase3-schemas";
@@ -366,6 +368,69 @@ export async function generateAndPersistItinerary(
   return {
     days: updatedDays,
     createdDaysCount,
+    usedMockAi: deps.aiProvider.isMock,
+  };
+}
+
+export interface ExtractTripPdfResult {
+  extracted: ExtractedTripPdfData;
+  extractionMode: ExtractionMode;
+  charCount: number;
+  usedMockAi: boolean;
+}
+
+/**
+ * Extracts structured trip metadata (dates, destination, hotels, flights, insurance)
+ * from an uploaded PDF using local text extraction first (OCR fallback only if < 80 useful chars).
+ */
+export async function extractTripMetadataFromPdf(
+  deps: {
+    pdfExtractor: PdfExtractorPort;
+    aiProvider: AiProviderPort;
+  },
+  input: {
+    fileName: string;
+    pdfBuffer: Uint8Array;
+  }
+): Promise<ExtractTripPdfResult> {
+  let localText = "";
+  try {
+    localText = normalizePdfText(
+      await deps.pdfExtractor.extractLocalText(input.pdfBuffer)
+    );
+  } catch {
+    localText = "";
+  }
+
+  let extractionMode: ExtractionMode = "local_text";
+  let finalText = localText;
+
+  if (needsOcrFallback(localText)) {
+    extractionMode = "ocr_fallback";
+    finalText = normalizePdfText(
+      await deps.aiProvider.extractTextViaOcrFallback(
+        input.pdfBuffer,
+        input.fileName
+      )
+    );
+  }
+
+  if (!finalText) {
+    throw new Error(
+      "Não foi possível extrair texto legível deste PDF. Verifique se não está protegido por senha ou preencha os campos manualmente."
+    );
+  }
+
+  const rawExtracted = await deps.aiProvider.extractTripDetailsFromPdfText(
+    finalText,
+    input.fileName
+  );
+  const extracted = extractedTripPdfSchema.parse(rawExtracted);
+
+  return {
+    extracted,
+    extractionMode,
+    charCount: finalText.length,
     usedMockAi: deps.aiProvider.isMock,
   };
 }

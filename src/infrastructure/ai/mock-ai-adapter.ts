@@ -4,6 +4,7 @@ import {
   type AiProviderPort,
   type AuditAlertDraft,
   type AuditContextInput,
+  type ExtractedTripPdfData,
   type GenerateItineraryInput,
   type GeneratedItineraryDayDraft,
   type MatchedChunk,
@@ -20,6 +21,95 @@ export class MockAiAdapter implements AiProviderPort {
     fileName: string
   ): Promise<string> {
     return `Documento OCR simulado (${fileName}): franquia de bagagem 1 mala despachada de 23 kg + 1 bagagem de mao de 10 kg. Seguro viagem com cobertura medica de 60.000 EUR. Check-in a partir das 15h00.`;
+  }
+
+  async extractTripDetailsFromPdfText(
+    text: string,
+    fileName: string
+  ): Promise<ExtractedTripPdfData> {
+    const lower = `${fileName} ${text}`.toLowerCase();
+    const isMultiHotelQuote =
+      lower.includes("cotac") ||
+      lower.includes("opco") ||
+      lower.includes("opçõ") ||
+      lower.includes("quote");
+
+    return {
+      title: isMultiHotelQuote
+        ? "Roteiro Portugal (Cotação Agência)"
+        : "Lisboa & Sintra 2026",
+      destination: "Lisboa",
+      country: "Portugal",
+      startDate: "2026-09-12",
+      endDate: "2026-09-16",
+      insuranceProvider: "Assist Card Europa",
+      insurancePolicyNumber: "AC-60000-EUR",
+      insurancePhone: "+55 11 4003-0000",
+      agencyName: "Horizonte Turismo",
+      agencyContact: "Marina Costa",
+      agencyPhone: "+55 11 98888-0000",
+      notes: `Dados pré-preenchidos automaticamente a partir de "${fileName}" (modo simulado). Confira e ajuste antes de salvar.`,
+      detectedDocType: isMultiHotelQuote ? "quote_pdf" : "itinerary_pdf",
+      hotels: isMultiHotelQuote
+        ? [
+            {
+              hotelName: "Hotel Avenida Palace",
+              address: "Rua 1º de Dezembro, 123, Lisboa",
+              checkIn: "2026-09-12",
+              checkOut: "2026-09-16",
+              priceTotal: 1180,
+              currency: "EUR",
+              mealPlan: "Café da manhã incluído",
+              notes: "Localização central na Baixa, terreno plano e metrô na porta.",
+            },
+            {
+              hotelName: "Tivoli Avenida Liberdade",
+              address: "Av. da Liberdade, 185, Lisboa",
+              checkIn: "2026-09-12",
+              checkOut: "2026-09-16",
+              priceTotal: 1450,
+              currency: "EUR",
+              mealPlan: "Café da manhã incluído",
+              notes: "Opção alternativa com rooftop e quartos amplos.",
+            },
+          ]
+        : [
+            {
+              hotelName: "Hotel Avenida Palace",
+              address: "Rua 1º de Dezembro, 123, Lisboa",
+              checkIn: "2026-09-12",
+              checkOut: "2026-09-16",
+              priceTotal: 1180,
+              currency: "EUR",
+              mealPlan: "Café da manhã incluído",
+              notes: "Check-in a partir das 15h00. Cancelamento gratuito até 48h antes.",
+            },
+          ],
+      flights: [
+        {
+          direction: "outbound",
+          airline: "TAP Air Portugal",
+          flightNumber: "TP 082",
+          departureAirport: "GRU",
+          arrivalAirport: "LIS",
+          departureAt: "11/09 16:40",
+          arrivalAt: "12/09 06:25",
+          baggageAllowance: "1 mala 23 kg despachada + 10 kg mão",
+          bookingReference: "LIS26X",
+        },
+        {
+          direction: "return",
+          airline: "TAP Air Portugal",
+          flightNumber: "TP 089",
+          departureAirport: "LIS",
+          arrivalAirport: "GRU",
+          departureAt: "16/09 23:30",
+          arrivalAt: "17/09 05:45",
+          baggageAllowance: "1 mala 23 kg despachada + 10 kg mão",
+          bookingReference: "LIS26X",
+        },
+      ],
+    };
   }
 
   async embedText(text: string): Promise<number[]> {

@@ -3,8 +3,27 @@ import assert from "node:assert/strict";
 import type { AiProviderPort, AiRepositoryPort } from "@/domain/ai";
 import {
   askTripDocumentsRag,
+  extractTripMetadataFromPdf,
   ingestTripPdfDocument,
 } from "./phase3-use-cases";
+
+const emptyExtractedTrip = {
+  title: null,
+  destination: null,
+  country: null,
+  startDate: null,
+  endDate: null,
+  insuranceProvider: null,
+  insurancePolicyNumber: null,
+  insurancePhone: null,
+  agencyName: null,
+  agencyContact: null,
+  agencyPhone: null,
+  notes: null,
+  hotels: [],
+  flights: [],
+  detectedDocType: "other" as const,
+};
 
 function makeStubRepo(overrides?: Partial<AiRepositoryPort>): AiRepositoryPort {
   return {
@@ -45,6 +64,7 @@ test("ingestTripPdfDocument preserves PDF and local text when embedding fails (4
   const failingProvider: AiProviderPort = {
     isMock: false,
     extractTextViaOcrFallback: async () => "",
+    extractTripDetailsFromPdfText: async () => emptyExtractedTrip,
     embedText: async () => {
       throw new Error("429 RESOURCE_EXHAUSTED quota exceeded");
     },
@@ -99,6 +119,7 @@ test("askTripDocumentsRag degrades gracefully returning retrieved excerpts when 
   const partialProvider: AiProviderPort = {
     isMock: false,
     extractTextViaOcrFallback: async () => "",
+    extractTripDetailsFromPdfText: async () => emptyExtractedTrip,
     embedText: async () => new Array(768).fill(0.01),
     auditItinerary: async () => [],
     answerRagQuestion: async () => {
@@ -117,4 +138,63 @@ test("askTripDocumentsRag degrades gracefully returning retrieved excerpts when 
   assert.ok(res.degradedReason?.includes("cota"));
   assert.equal(res.citations.length, 1);
   assert.ok(res.citations[0].excerpt.includes("23kg"));
+});
+
+test("extractTripMetadataFromPdf uses local text first without OCR when >= 80 useful chars", async () => {
+  let ocrCalled = false;
+  const provider: AiProviderPort = {
+    isMock: true,
+    extractTextViaOcrFallback: async () => {
+      ocrCalled = true;
+      return "";
+    },
+    extractTripDetailsFromPdfText: async () => ({
+      ...emptyExtractedTrip,
+      title: "Lisboa 2026",
+      destination: "Lisboa",
+      country: "Portugal",
+      startDate: "12/09/2026",
+      endDate: "16/09/2026",
+      hotels: [
+        {
+          hotelName: "Hotel Avenida Palace",
+          address: "Rua 1º de Dezembro, 123",
+          checkIn: "2026-09-12",
+          checkOut: "2026-09-16",
+          priceTotal: 1180,
+          currency: "eur",
+          mealPlan: "Café da manhã",
+          notes: "",
+        },
+      ],
+      detectedDocType: "voucher",
+    }),
+    embedText: async () => [],
+    auditItinerary: async () => [],
+    answerRagQuestion: async () => "",
+    suggestNextTrips: async () => [],
+    generateItinerary: async () => [],
+  };
+
+  const res = await extractTripMetadataFromPdf(
+    {
+      pdfExtractor: {
+        extractLocalText: async () =>
+          "Voucher oficial Hotel Avenida Palace em Lisboa Portugal check-in 12/09/2026 check-out 16/09/2026 com café da manhã incluído.",
+      },
+      aiProvider: provider,
+    },
+    {
+      fileName: "voucher-lisboa.pdf",
+      pdfBuffer: new Uint8Array([37, 80, 68, 70]),
+    }
+  );
+
+  assert.equal(ocrCalled, false);
+  assert.equal(res.extractionMode, "local_text");
+  assert.equal(res.extracted.destination, "Lisboa");
+  assert.equal(res.extracted.startDate, "2026-09-12");
+  assert.equal(res.extracted.endDate, "2026-09-16");
+  assert.equal(res.extracted.hotels.length, 1);
+  assert.equal(res.extracted.hotels[0].currency, "EUR");
 });

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { getUserAiKeyStatus } from "@/infrastructure/ai/resolve-ai-config";
+import {
+  getUserAiKeyStatus,
+  isMockAiEnabled,
+  resolveGeminiModel,
+} from "@/infrastructure/ai/resolve-ai-config";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseUserSettingsRepository } from "@/infrastructure/supabase/user-settings-repository";
 
@@ -16,10 +20,12 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({
         authenticated: false,
-        mockAiActive: process.env.MOCK_AI === "true",
+        mockAiActive: isMockAiEnabled(),
         keySource: "demo",
         health: "demo",
         keyLast4: null,
+        model: resolveGeminiModel(),
+        serverEnvKeyMissing: false,
       });
     }
 
@@ -46,14 +52,18 @@ export async function GET() {
       keySource,
       health,
       keyLast4: status.keyLast4,
+      model: status.configuredModel ?? resolveGeminiModel(),
+      serverEnvKeyMissing: Boolean(status.serverEnvKeyMissing),
     });
   } catch {
     return NextResponse.json({
       authenticated: false,
-      mockAiActive: process.env.MOCK_AI === "true",
+      mockAiActive: isMockAiEnabled(),
       keySource: "unconfigured",
       health: "unconfigured",
       keyLast4: null,
+      model: resolveGeminiModel(),
+      serverEnvKeyMissing: false,
     });
   }
 }

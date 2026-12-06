@@ -14,6 +14,8 @@ import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-r
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
 import { SupabaseUserSettingsRepository } from "@/infrastructure/supabase/user-settings-repository";
 
+export const maxDuration = 60;
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -105,6 +107,9 @@ export async function POST(
     return NextResponse.json({ ...result, deduplicated });
   } catch (err) {
     const friendly = classifyAiError(err);
+    console.warn(
+      `[ViTrip AI Error] route=/api/trips/[id]/generate-itinerary code=${friendly.code} status=${friendly.status}`
+    );
     return NextResponse.json(
       {
         error: friendly.message,

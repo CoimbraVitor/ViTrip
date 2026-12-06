@@ -1,10 +1,11 @@
 "use client";
 
-import { CheckCircle2, ChevronDown, MapPin } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronDown, MapPin } from "lucide-react";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import {
   buildGoogleMapsUrl,
   formatCurrencyValue,
+  formatTripDateRange,
   type HotelOption,
 } from "@/domain/trip";
 
@@ -25,14 +26,113 @@ export function HotelOptionsBoard({
     return (
       <div className="vitrip-card rounded-2xl border-dashed p-6 text-center">
         <p className="text-sm text-[var(--vitrip-muted)]">
-          Nenhuma opção de hotel cadastrada ainda.
+          Nenhum hotel cadastrado ainda.
         </p>
       </div>
     );
   }
 
+  // Clean focused single-hotel view when there's only 1 hotel (the default happy path!)
+  if (options.length === 1) {
+    const hotel = options[0];
+    const isBusy = busyOptionId === hotel.id;
+
+    return (
+      <article
+        data-selected={hotel.isSelected ? "true" : "false"}
+        data-testid="primary-hotel-card"
+        className="vitrip-card rounded-2xl p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#0066CC] px-2.5 py-0.5 text-xs font-semibold text-white">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Hotel principal
+            </span>
+
+            <h3 className="mt-3 text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
+              {hotel.hotelName}
+            </h3>
+
+            {hotel.checkIn && hotel.checkOut ? (
+              <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                Check-in {formatTripDateRange(hotel.checkIn, hotel.checkOut)}
+              </p>
+            ) : null}
+
+            {hotel.priceTotal !== null || hotel.mealPlan ? (
+              <p className="mt-1.5 text-sm font-semibold text-[var(--vitrip-accent-ink)] tabular-nums">
+                {hotel.priceTotal !== null
+                  ? formatCurrencyValue(hotel.priceTotal, hotel.currency)
+                  : ""}
+                {hotel.priceTotal !== null && hotel.mealPlan ? " · " : ""}
+                {hotel.mealPlan}
+              </p>
+            ) : null}
+          </div>
+
+          {onDelete ? (
+            <ConfirmActionButton
+              label={`Remover ${hotel.hotelName}`}
+              confirmLabel="Remover"
+              ariaLabel={`Remover hotel ${hotel.hotelName}`}
+              iconOnly
+              disabled={isBusy}
+              onConfirm={() => onDelete(hotel.id)}
+            />
+          ) : null}
+        </div>
+
+        {hotel.address ? (
+          <div className="mt-3 border-t border-[var(--vitrip-divider)] pt-3">
+            <a
+              href={buildGoogleMapsUrl({
+                latitude: hotel.latitude,
+                longitude: hotel.longitude,
+                query: `${hotel.hotelName} ${hotel.address}`,
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-start gap-1.5 text-sm font-medium text-[var(--vitrip-accent-ink)] hover:underline"
+            >
+              <MapPin
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>{hotel.address}</span>
+            </a>
+          </div>
+        ) : null}
+
+        {hotel.notes ? (
+          <p className="mt-2.5 text-sm leading-relaxed text-[var(--vitrip-muted)]">
+            {hotel.notes}
+          </p>
+        ) : null}
+
+        {!hotel.isSelected ? (
+          <div className="mt-4">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => onSelect(hotel.id)}
+              className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            >
+              {isBusy ? "Definindo…" : "Definir como hotel principal"}
+            </button>
+          </div>
+        ) : null}
+      </article>
+    );
+  }
+
+  // Comparison mode (2+ hotels — triggered optionally or via multi-hotel agency PDF)
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <div
+      data-testid="hotel-comparison-grid"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+    >
       {options.map((option) => {
         const isBusy = busyOptionId === option.id;
         return (
@@ -56,7 +156,7 @@ export function HotelOptionsBoard({
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : null}
                   Opção {option.optionLabel}
-                  {option.isSelected ? " · Ativa" : ""}
+                  {option.isSelected ? " · Principal" : ""}
                 </span>
               </div>
 
@@ -64,9 +164,18 @@ export function HotelOptionsBoard({
                 {option.hotelName}
               </h3>
 
-              <p className="mt-1 text-lg font-semibold text-[var(--vitrip-accent-ink)] tabular-nums">
-                {formatCurrencyValue(option.priceTotal, option.currency)}
-              </p>
+              {option.checkIn && option.checkOut ? (
+                <p className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--vitrip-muted)] tabular-nums">
+                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                  {formatTripDateRange(option.checkIn, option.checkOut)}
+                </p>
+              ) : null}
+
+              {option.priceTotal !== null ? (
+                <p className="mt-1.5 text-lg font-semibold text-[var(--vitrip-accent-ink)] tabular-nums">
+                  {formatCurrencyValue(option.priceTotal, option.currency)}
+                </p>
+              ) : null}
 
               {option.mealPlan ? (
                 <p className="mt-0.5 text-xs font-medium text-[var(--vitrip-muted)]">
@@ -74,7 +183,6 @@ export function HotelOptionsBoard({
                 </p>
               ) : null}
 
-              {/* Progressive disclosure for address + long hotel notes */}
               {option.address || option.notes ? (
                 <details className="vitrip-disclosure group mt-3 border-t border-[var(--vitrip-divider)] pt-2.5">
                   <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-semibold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
@@ -119,7 +227,7 @@ export function HotelOptionsBoard({
               {option.isSelected ? (
                 <div className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--vitrip-accent-soft)] px-3 text-sm font-semibold text-[var(--vitrip-accent-ink)]">
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  Ativa na carteira
+                  Hotel principal
                 </div>
               ) : (
                 <button
@@ -130,7 +238,7 @@ export function HotelOptionsBoard({
                 >
                   {isBusy
                     ? "Selecionando…"
-                    : `Selecionar Opção ${option.optionLabel}`}
+                    : `Escolher Opção ${option.optionLabel}`}
                 </button>
               )}
 

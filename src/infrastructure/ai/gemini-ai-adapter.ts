@@ -4,20 +4,37 @@ import {
   type AiProviderPort,
   type AuditAlertDraft,
   type AuditContextInput,
+  type ExtractedTripPdfData,
   type GenerateItineraryInput,
   type GeneratedItineraryDayDraft,
   type MatchedChunk,
 } from "@/domain/ai";
 import {
   auditAlertsResponseSchema,
+  extractedTripPdfSchema,
   generatedItineraryResponseSchema,
 } from "@/application/phase3-schemas";
 import { nextTripAiResponseSchema } from "@/application/phase4-schemas";
 import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
 import { BUDGET_LABELS } from "@/domain/next-trip";
 
-function extractJsonObject(raw: string): unknown {
-  const trimmed = raw.trim();
+const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_TIMEOUT_MS = 45_000;
+
+function sanitizeModelName(raw: string | undefined): string {
+  const cleaned = (raw ?? "")
+    .trim()
+    .replace(/^['"]+|['"]+$/g, "")
+    .trim()
+    .replace(/^models\//i, "");
+  return cleaned || DEFAULT_MODEL;
+}
+
+function extractJsonObject(raw: string | undefined): unknown {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) {
+    throw new Error("A IA retornou uma resposta vazia.");
+  }
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1].trim() : trimmed;
   const start = candidate.indexOf("{");
@@ -31,12 +48,37 @@ function extractJsonObject(raw: string): unknown {
 export class GeminiAiAdapter implements AiProviderPort {
   readonly isMock = false;
   private readonly ai: GoogleGenAI;
+  readonly model: string;
 
   constructor(
     apiKey: string,
-    private readonly model: string = process.env.GEMINI_MODEL || "gemini-2.5-flash"
+    model: string = process.env.GEMINI_MODEL || DEFAULT_MODEL
   ) {
-    this.ai = new GoogleGenAI({ apiKey });
+    this.ai = new GoogleGenAI({ apiKey: apiKey.trim() });
+    this.model = sanitizeModelName(model);
+  }
+
+  private get fastJsonThinkingConfig():
+    | { thinkingConfig: { thinkingBudget: number } }
+    | Record<string, never> {
+    // Disabling thinking tokens on gemini-2.5-flash cuts structured JSON latency 3-5x
+    // and prevents serverless timeouts (pro models require thinking > 0).
+    return /^gemini-2\.5-flash/i.test(this.model)
+      ? { thinkingConfig: { thinkingBudget: 0 } }
+      : {};
+  }
+
+  private async withTimeout<T>(
+    run: (signal: AbortSignal) => Promise<T>,
+    timeoutMs = DEFAULT_TIMEOUT_MS
+  ): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await run(controller.signal);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async extractTextViaOcrFallback(
@@ -44,32 +86,158 @@ export class GeminiAiAdapter implements AiProviderPort {
     fileName: string
   ): Promise<string> {
     const base64 = Buffer.from(pdfBuffer).toString("base64");
-    const response = await this.ai.models.generateContent({
-      model: this.model,
-      contents: [
-        {
-          inlineData: {
-            mimeType: "application/pdf",
-            data: base64,
+    const response = await this.withTimeout((abortSignal) =>
+      this.ai.models.generateContent({
+        model: this.model,
+        contents: [
+          {
+            inlineData: {
+              mimeType: "application/pdf",
+              data: base64,
+            },
           },
+          `Extraia fielmente todo o texto legível do documento "${fileName}" preservando parágrafos, horários, franquia de bagagem, endereços, apólices e valores. Não invente dados.`,
+        ],
+        config: {
+          abortSignal,
+          ...this.fastJsonThinkingConfig,
         },
-        `Extraia fielmente todo o texto legível do documento "${fileName}" preservando parágrafos, horários, franquia de bagagem, endereços, apólices e valores. Não invente dados.`,
-      ],
-    });
+      })
+    );
     return response.text?.trim() ?? "";
   }
 
+  async extractTripDetailsFromPdfText(
+    text: string,
+    fileName: string
+  ): Promise<ExtractedTripPdfData> {
+    const trimmedExcerpt = text.slice(0, 18_000);
+    const prompt = [
+      "Você é o extrator estruturado de documentos de viagem do aplicativo ViTrip.",
+      `Analise o conteúdo do PDF "${fileName}" e extraia APENAS informações presentes no texto (nunca invente dados ausentes; use null ou lista vazia quando não constar).`,
+      "",
+      "Regras de extração:",
+      "- title: título curto e amigável em português para a viagem (ex.: 'Lisboa & Sintra 2026').",
+      "- destination: cidade ou região principal (ex.: 'Lisboa').",
+      "- country: nome do país em português (ex.: 'Portugal', 'Itália', 'Estados Unidos').",
+      "- startDate e endDate: formato ISO YYYY-MM-DD (use null se não houver data clara).",
+      "- hotels: inclua 1 hotel (voucher) ou vários hotéis (se for cotação de agência com opções). Extraia nome, endereço, checkIn/checkOut (YYYY-MM-DD), preço total numérico, moeda (ISO 3 letras como BRL/EUR/USD), regime (mealPlan) e observações curtas.",
+      "- flights: extraia trechos com direction ('outbound' para ida, 'return' para volta, 'connection' para conexão), companhia aérea, número do voo, aeroportos (código IATA se houver), horários de saída/chegada, franquia de bagagem e localizador.",
+      "- Seguro e agência: extraia seguradora, número da apólice, telefone, nome/contato/telefone da agência quando presentes.",
+      "- notes: resumo curto de observações úteis (políticas de cancelamento, horários de embarque, dicas do voucher).",
+      "- detectedDocType: classifique como itinerary_pdf, quote_pdf, voucher, insurance ou other.",
+      "",
+      "TEXTO DO PDF:",
+      trimmedExcerpt,
+    ].join("\n");
+
+    const response = await this.withTimeout((abortSignal) =>
+      this.ai.models.generateContent({
+        model: this.model,
+        contents: prompt,
+        config: {
+          abortSignal,
+          ...this.fastJsonThinkingConfig,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING, nullable: true },
+              destination: { type: Type.STRING, nullable: true },
+              country: { type: Type.STRING, nullable: true },
+              startDate: { type: Type.STRING, nullable: true },
+              endDate: { type: Type.STRING, nullable: true },
+              insuranceProvider: { type: Type.STRING, nullable: true },
+              insurancePolicyNumber: { type: Type.STRING, nullable: true },
+              insurancePhone: { type: Type.STRING, nullable: true },
+              agencyName: { type: Type.STRING, nullable: true },
+              agencyContact: { type: Type.STRING, nullable: true },
+              agencyPhone: { type: Type.STRING, nullable: true },
+              notes: { type: Type.STRING, nullable: true },
+              detectedDocType: {
+                type: Type.STRING,
+                enum: [
+                  "itinerary_pdf",
+                  "quote_pdf",
+                  "voucher",
+                  "insurance",
+                  "other",
+                ],
+              },
+              hotels: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    hotelName: { type: Type.STRING },
+                    address: { type: Type.STRING },
+                    checkIn: { type: Type.STRING, nullable: true },
+                    checkOut: { type: Type.STRING, nullable: true },
+                    priceTotal: { type: Type.NUMBER, nullable: true },
+                    currency: { type: Type.STRING },
+                    mealPlan: { type: Type.STRING },
+                    notes: { type: Type.STRING },
+                  },
+                  required: ["hotelName"],
+                },
+              },
+              flights: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    direction: {
+                      type: Type.STRING,
+                      enum: ["outbound", "return", "connection"],
+                    },
+                    airline: { type: Type.STRING },
+                    flightNumber: { type: Type.STRING },
+                    departureAirport: { type: Type.STRING },
+                    arrivalAirport: { type: Type.STRING },
+                    departureAt: { type: Type.STRING },
+                    arrivalAt: { type: Type.STRING },
+                    baggageAllowance: { type: Type.STRING },
+                    bookingReference: { type: Type.STRING },
+                  },
+                  required: [
+                    "direction",
+                    "airline",
+                    "flightNumber",
+                    "departureAirport",
+                    "arrivalAirport",
+                  ],
+                },
+              },
+            },
+            required: ["hotels", "flights", "detectedDocType"],
+          },
+          temperature: 0.1,
+        },
+      })
+    );
+
+    return extractedTripPdfSchema.parse(extractJsonObject(response.text));
+  }
+
   async embedText(text: string): Promise<number[]> {
-    const models = ["text-embedding-004", "gemini-embedding-001"];
+    // gemini-embedding-001 is the current active embedding model; keep text-embedding-004 as fallback
+    const models = ["gemini-embedding-001", "text-embedding-004"];
     let lastError: unknown = null;
 
     for (const embeddingModel of models) {
       try {
-        const res = await this.ai.models.embedContent({
-          model: embeddingModel,
-          contents: text,
-          config: { outputDimensionality: EMBEDDING_DIMENSIONS },
-        });
+        const res = await this.withTimeout(
+          (abortSignal) =>
+            this.ai.models.embedContent({
+              model: embeddingModel,
+              contents: text,
+              config: {
+                outputDimensionality: EMBEDDING_DIMENSIONS,
+                abortSignal,
+              },
+            }),
+          25_000
+        );
         const values = res.embeddings?.[0]?.values;
         if (values && values.length === EMBEDDING_DIMENSIONS) {
           return values;
@@ -79,9 +247,10 @@ export class GeminiAiAdapter implements AiProviderPort {
       }
     }
 
-    throw new Error(
-      `Falha ao gerar embedding no Gemini: ${lastError instanceof Error ? lastError.message : "erro desconhecido"}`
-    );
+    if (lastError instanceof Error) {
+      throw lastError;
+    }
+    throw new Error("Falha ao gerar embedding no Gemini.");
   }
 
   async auditItinerary(context: AuditContextInput): Promise<AuditAlertDraft[]> {
@@ -120,56 +289,59 @@ export class GeminiAiAdapter implements AiProviderPort {
       "Responda em português do Brasil claro e prático, sempre com recomendação acionável.",
     ].join("\n");
 
-    // Strict JSON Schema directly (zero Google Search Grounding dependency -> 100% Free Tier compatible)
-    const response = await this.ai.models.generateContent({
-      model: this.model,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            alerts: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  category: {
-                    type: Type.STRING,
-                    enum: [
-                      "seasonal",
-                      "event",
-                      "mobility",
-                      "persona",
-                      "logistics",
-                    ],
+    const response = await this.withTimeout((abortSignal) =>
+      this.ai.models.generateContent({
+        model: this.model,
+        contents: prompt,
+        config: {
+          abortSignal,
+          ...this.fastJsonThinkingConfig,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              alerts: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    category: {
+                      type: Type.STRING,
+                      enum: [
+                        "seasonal",
+                        "event",
+                        "mobility",
+                        "persona",
+                        "logistics",
+                      ],
+                    },
+                    severity: {
+                      type: Type.STRING,
+                      enum: ["info", "warning", "critical"],
+                    },
+                    title: { type: Type.STRING },
+                    description: { type: Type.STRING },
+                    recommendation: { type: Type.STRING },
                   },
-                  severity: {
-                    type: Type.STRING,
-                    enum: ["info", "warning", "critical"],
-                  },
-                  title: { type: Type.STRING },
-                  description: { type: Type.STRING },
-                  recommendation: { type: Type.STRING },
+                  required: [
+                    "category",
+                    "severity",
+                    "title",
+                    "description",
+                    "recommendation",
+                  ],
                 },
-                required: [
-                  "category",
-                  "severity",
-                  "title",
-                  "description",
-                  "recommendation",
-                ],
               },
             },
+            required: ["alerts"],
           },
-          required: ["alerts"],
+          temperature: 0.2,
         },
-        temperature: 0.2,
-      },
-    });
+      })
+    );
 
     const parsed = auditAlertsResponseSchema.parse(
-      extractJsonObject(response.text ?? "{}")
+      extractJsonObject(response.text)
     );
     const weatherSourceLabel =
       context.weatherForecast?.source === "open_meteo"
@@ -224,94 +396,102 @@ export class GeminiAiAdapter implements AiProviderPort {
       .filter(Boolean)
       .join("\n");
 
-    const response = await this.ai.models.generateContent({
-      model: this.model,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            days: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  dayNumber: { type: Type.INTEGER },
-                  date: { type: Type.STRING, nullable: true },
-                  title: { type: Type.STRING },
-                  summary: { type: Type.STRING },
-                  attractions: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        orderIndex: { type: Type.INTEGER },
-                        name: { type: Type.STRING },
-                        description: { type: Type.STRING },
-                        bestTimeToVisit: { type: Type.STRING },
-                        curiosities: { type: Type.STRING },
-                        physicalEffortWarning: {
-                          type: Type.STRING,
-                          nullable: true,
-                        },
-                        latitude: { type: Type.NUMBER },
-                        longitude: { type: Type.NUMBER },
-                        address: { type: Type.STRING },
-                        diningOptions: {
-                          type: Type.ARRAY,
-                          items: {
-                            type: Type.OBJECT,
-                            properties: {
-                              name: { type: Type.STRING },
-                              category: {
-                                type: Type.STRING,
-                                enum: ["fast_food", "cost_benefit", "must_try"],
+    const response = await this.withTimeout((abortSignal) =>
+      this.ai.models.generateContent({
+        model: this.model,
+        contents: prompt,
+        config: {
+          abortSignal,
+          ...this.fastJsonThinkingConfig,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              days: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    dayNumber: { type: Type.INTEGER },
+                    date: { type: Type.STRING, nullable: true },
+                    title: { type: Type.STRING },
+                    summary: { type: Type.STRING },
+                    attractions: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          orderIndex: { type: Type.INTEGER },
+                          name: { type: Type.STRING },
+                          description: { type: Type.STRING },
+                          bestTimeToVisit: { type: Type.STRING },
+                          curiosities: { type: Type.STRING },
+                          physicalEffortWarning: {
+                            type: Type.STRING,
+                            nullable: true,
+                          },
+                          latitude: { type: Type.NUMBER },
+                          longitude: { type: Type.NUMBER },
+                          address: { type: Type.STRING },
+                          diningOptions: {
+                            type: Type.ARRAY,
+                            items: {
+                              type: Type.OBJECT,
+                              properties: {
+                                name: { type: Type.STRING },
+                                category: {
+                                  type: Type.STRING,
+                                  enum: [
+                                    "fast_food",
+                                    "cost_benefit",
+                                    "must_try",
+                                  ],
+                                },
+                                specialty: { type: Type.STRING },
+                                priceRange: { type: Type.STRING },
+                                walkingMinutes: { type: Type.INTEGER },
+                                latitude: { type: Type.NUMBER },
+                                longitude: { type: Type.NUMBER },
+                                address: { type: Type.STRING },
                               },
-                              specialty: { type: Type.STRING },
-                              priceRange: { type: Type.STRING },
-                              walkingMinutes: { type: Type.INTEGER },
-                              latitude: { type: Type.NUMBER },
-                              longitude: { type: Type.NUMBER },
-                              address: { type: Type.STRING },
+                              required: [
+                                "name",
+                                "category",
+                                "specialty",
+                                "priceRange",
+                                "walkingMinutes",
+                                "latitude",
+                                "longitude",
+                              ],
                             },
-                            required: [
-                              "name",
-                              "category",
-                              "specialty",
-                              "priceRange",
-                              "walkingMinutes",
-                              "latitude",
-                              "longitude",
-                            ],
                           },
                         },
+                        required: [
+                          "orderIndex",
+                          "name",
+                          "description",
+                          "bestTimeToVisit",
+                          "curiosities",
+                          "latitude",
+                          "longitude",
+                          "diningOptions",
+                        ],
                       },
-                      required: [
-                        "orderIndex",
-                        "name",
-                        "description",
-                        "bestTimeToVisit",
-                        "curiosities",
-                        "latitude",
-                        "longitude",
-                        "diningOptions",
-                      ],
                     },
                   },
+                  required: ["dayNumber", "title", "summary", "attractions"],
                 },
-                required: ["dayNumber", "title", "summary", "attractions"],
               },
             },
+            required: ["days"],
           },
-          required: ["days"],
+          temperature: 0.35,
         },
-        temperature: 0.35,
-      },
-    });
+      })
+    );
 
     const parsed = generatedItineraryResponseSchema.parse(
-      extractJsonObject(response.text ?? "{}")
+      extractJsonObject(response.text)
     );
     return parsed.days;
   }
@@ -327,19 +507,25 @@ export class GeminiAiAdapter implements AiProviderPort {
       )
       .join("\n\n");
 
-    const response = await this.ai.models.generateContent({
-      model: this.model,
-      contents: [
-        "Você é o assistente RAG do ViTrip. Responda de forma objetiva em português usando APENAS os trechos recuperados abaixo.",
-        "Se a informação não constar explicitamente nos trechos, diga claramente que não consta nos documentos anexados. Nunca invente franquias, valores ou coberturas.",
-        "Cite o nome do arquivo ao responder.",
-        "",
-        contextBlock,
-        "",
-        `Pergunta do viajante: ${question}`,
-      ].join("\n"),
-      config: { temperature: 0.1 },
-    });
+    const response = await this.withTimeout((abortSignal) =>
+      this.ai.models.generateContent({
+        model: this.model,
+        contents: [
+          "Você é o assistente RAG do ViTrip. Responda de forma objetiva em português usando APENAS os trechos recuperados abaixo.",
+          "Se a informação não constar explicitamente nos trechos, diga claramente que não consta nos documentos anexados. Nunca invente franquias, valores ou coberturas.",
+          "Cite o nome do arquivo ao responder.",
+          "",
+          contextBlock,
+          "",
+          `Pergunta do viajante: ${question}`,
+        ].join("\n"),
+        config: {
+          abortSignal,
+          ...this.fastJsonThinkingConfig,
+          temperature: 0.1,
+        },
+      })
+    );
 
     return (
       response.text?.trim() ||
@@ -376,47 +562,51 @@ export class GeminiAiAdapter implements AiProviderPort {
       "Responda em português do Brasil com justificativa clara, melhores datas e aderência de mobilidade.",
     ].join("\n");
 
-    const response = await this.ai.models.generateContent({
-      model: this.model,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            suggestions: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  destination: { type: Type.STRING },
-                  country: { type: Type.STRING },
-                  bestDates: { type: Type.STRING },
-                  estimatedBudget: { type: Type.STRING },
-                  justification: { type: Type.STRING },
-                  personaHighlights: { type: Type.STRING },
-                  mobilityFit: { type: Type.STRING },
+    const response = await this.withTimeout((abortSignal) =>
+      this.ai.models.generateContent({
+        model: this.model,
+        contents: prompt,
+        config: {
+          abortSignal,
+          ...this.fastJsonThinkingConfig,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              suggestions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    destination: { type: Type.STRING },
+                    country: { type: Type.STRING },
+                    bestDates: { type: Type.STRING },
+                    estimatedBudget: { type: Type.STRING },
+                    justification: { type: Type.STRING },
+                    personaHighlights: { type: Type.STRING },
+                    mobilityFit: { type: Type.STRING },
+                  },
+                  required: [
+                    "destination",
+                    "country",
+                    "bestDates",
+                    "estimatedBudget",
+                    "justification",
+                    "personaHighlights",
+                    "mobilityFit",
+                  ],
                 },
-                required: [
-                  "destination",
-                  "country",
-                  "bestDates",
-                  "estimatedBudget",
-                  "justification",
-                  "personaHighlights",
-                  "mobilityFit",
-                ],
               },
             },
+            required: ["suggestions"],
           },
-          required: ["suggestions"],
+          temperature: 0.4,
         },
-        temperature: 0.4,
-      },
-    });
+      })
+    );
 
     const parsed = nextTripAiResponseSchema.parse(
-      JSON.parse(response.text ?? "{}")
+      extractJsonObject(response.text)
     );
     return parsed.suggestions;
   }

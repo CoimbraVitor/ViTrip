@@ -25,6 +25,7 @@ import {
   type UiAiError,
 } from "@/components/ai/AiErrorCallout";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
+import { PlaceAutocomplete } from "@/components/ui/PlaceAutocomplete";
 
 const initialResult: Phase2ActionResult = { ok: false, error: null };
 
@@ -152,10 +153,12 @@ function AddDiningInlineForm({
 
 export function TripItineraryTab({
   tripId,
+  destinationHint = "",
   hotel,
   days,
 }: {
   tripId: string;
+  destinationHint?: string;
   hotel: MapHotelPoint | null;
   days: ItineraryDay[];
 }) {
@@ -168,6 +171,18 @@ export function TripItineraryTab({
   );
   const [showAddDay, setShowAddDay] = useState(false);
   const [showAddAttraction, setShowAddAttraction] = useState(false);
+  const [attrName, setAttrName] = useState("");
+  const [attrAddress, setAttrAddress] = useState("");
+  const [attrLat, setAttrLat] = useState(
+    hotel?.latitude !== undefined && hotel?.latitude !== null
+      ? String(hotel.latitude)
+      : ""
+  );
+  const [attrLng, setAttrLng] = useState(
+    hotel?.longitude !== undefined && hotel?.longitude !== null
+      ? String(hotel.longitude)
+      : ""
+  );
   const [actionError, setActionError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<UiAiError | null>(null);
@@ -498,8 +513,32 @@ export function TripItineraryTab({
                 name="name"
                 required
                 autoComplete="off"
+                value={attrName}
+                onChange={(e) => setAttrName(e.target.value)}
                 placeholder="Ex.: Castelo de São Jorge…"
                 className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label htmlFor="attr-address" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Endereço / Local (autocomplete preenche o mapa automaticamente)
+              </label>
+              <PlaceAutocomplete
+                id="attr-address"
+                name="address"
+                mode="address"
+                value={attrAddress}
+                countryHint={destinationHint}
+                hasCoordinates={Boolean(attrLat && attrLng)}
+                onChange={setAttrAddress}
+                onSelect={(place) => {
+                  setAttrLat(String(place.latitude));
+                  setAttrLng(String(place.longitude));
+                  if (!attrName.trim() && place.primaryText) {
+                    setAttrName(place.primaryText);
+                  }
+                }}
+                placeholder="Busque o nome da atração ou rua…"
               />
             </div>
             <div>
@@ -512,7 +551,8 @@ export function TripItineraryTab({
                 type="number"
                 step="any"
                 required
-                defaultValue={hotel?.latitude ?? ""}
+                value={attrLat}
+                onChange={(e) => setAttrLat(e.target.value)}
                 placeholder="Ex.: 38.7139…"
                 className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
               />
@@ -527,7 +567,8 @@ export function TripItineraryTab({
                 type="number"
                 step="any"
                 required
-                defaultValue={hotel?.longitude ?? ""}
+                value={attrLng}
+                onChange={(e) => setAttrLng(e.target.value)}
                 placeholder="Ex.: -9.1334…"
                 className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
               />

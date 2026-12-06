@@ -12,6 +12,8 @@ import { SupabaseAiRepository } from "@/infrastructure/supabase/ai-repository";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
 import { SupabaseUserSettingsRepository } from "@/infrastructure/supabase/user-settings-repository";
 
+export const maxDuration = 60;
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -73,6 +75,9 @@ export async function POST(
       );
     }
     const friendly = classifyAiError(err);
+    console.warn(
+      `[ViTrip AI Error] route=/api/trips/[id]/chat code=${friendly.code} status=${friendly.status}`
+    );
     return NextResponse.json(
       {
         error: friendly.message,

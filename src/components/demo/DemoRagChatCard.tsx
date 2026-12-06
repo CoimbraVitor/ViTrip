@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Send } from "lucide-react";
-import type { RagAnswerResult } from "@/domain/ai";
+import { CheckCircle2, FileUp, Loader2, Send } from "lucide-react";
+import type { ExtractedTripPdfData, RagAnswerResult } from "@/domain/ai";
 import {
   AiErrorCallout,
   type UiAiError,
@@ -26,6 +26,38 @@ export function DemoRagChatCard() {
     question: string;
     result: RagAnswerResult;
   } | null>(null);
+  const [extractingDemoPdf, setExtractingDemoPdf] = useState(false);
+  const [demoExtracted, setDemoExtracted] =
+    useState<ExtractedTripPdfData | null>(null);
+
+  async function handleDemoExtractPdf(file?: File) {
+    if (extractingDemoPdf) return;
+    setExtractingDemoPdf(true);
+    setError(null);
+    try {
+      let res: Response;
+      if (file) {
+        const body = new FormData();
+        body.append("file", file);
+        res = await fetch("/api/demo/extract-pdf", { method: "POST", body });
+      } else {
+        res = await fetch("/api/demo/extract-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileName: "cotacao-agencia-lisboa.pdf" }),
+        });
+      }
+      const json = (await res.json().catch(() => ({}))) as {
+        extracted?: ExtractedTripPdfData;
+      };
+      if (res.ok && json.extracted) {
+        setDemoExtracted(json.extracted);
+        recordAiOutcome({ ok: true, usedMockAi: true });
+      }
+    } finally {
+      setExtractingDemoPdf(false);
+    }
+  }
 
   async function ask(text: string) {
     const clean = text.trim();
@@ -106,7 +138,7 @@ export function DemoRagChatCard() {
         <input
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Pergunte sobre bagagem, seguro ou check-in..."
+          placeholder="Pergunte sobre bagagem, seguro ou check-in…"
           className="vitrip-input min-h-11 flex-1 rounded-xl px-3.5 text-sm"
         />
         <button
@@ -116,9 +148,51 @@ export function DemoRagChatCard() {
           className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-50"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
-          {loading ? "Buscando..." : "Perguntar"}
+          {loading ? "Buscando…" : "Perguntar"}
         </button>
       </form>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] pt-4">
+        <p className="text-xs text-[var(--vitrip-muted)]">
+          Teste o pré-preenchimento automático via PDF (0 tokens):
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={extractingDemoPdf}
+            data-testid="demo-pdf-prefill-btn"
+            onClick={() => handleDemoExtractPdf()}
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3.5 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)] disabled:opacity-60"
+          >
+            {extractingDemoPdf ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {extractingDemoPdf ? "Extraindo…" : "Simular extração de PDF"}
+          </button>
+        </div>
+      </div>
+
+      {demoExtracted ? (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="demo-pdf-prefill-result"
+          className="mt-3 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] p-3.5 text-xs"
+        >
+          <p className="inline-flex items-center gap-1.5 font-semibold text-[var(--vitrip-success)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            PDF extraído: {demoExtracted.title}
+          </p>
+          <p className="mt-1 text-[var(--vitrip-text)] tabular-nums">
+            {demoExtracted.destination}, {demoExtracted.country} ·{" "}
+            {demoExtracted.startDate} a {demoExtracted.endDate} ·{" "}
+            {demoExtracted.hotels.length} hotel(is) ·{" "}
+            {demoExtracted.flights.length} voo(s)
+          </p>
+        </div>
+      ) : null}
 
       {error ? (
         <div className="mt-3">

@@ -14,6 +14,8 @@ import { SupabaseAiRepository } from "@/infrastructure/supabase/ai-repository";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
 import { SupabaseUserSettingsRepository } from "@/infrastructure/supabase/user-settings-repository";
 
+export const maxDuration = 60;
+
 const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB
 
 function sanitizeFileName(name: string): string {
@@ -141,6 +143,9 @@ export async function POST(
       );
     }
     const friendly = classifyAiError(err);
+    console.warn(
+      `[ViTrip AI Error] route=/api/trips/[id]/documents code=${friendly.code} status=${friendly.status}`
+    );
     return NextResponse.json(
       {
         error: friendly.message,

@@ -184,6 +184,50 @@ export interface UserAiKeyStatus {
   keyLast4: string | null;
   mockAiActive: boolean;
   ownerEnvKeyAvailable: boolean;
+  isOwnerAccount?: boolean;
+  serverEnvKeyMissing?: boolean;
+  configuredModel?: string;
+}
+
+export interface ExtractedTripHotelDraft {
+  hotelName: string;
+  address: string;
+  checkIn: string | null;
+  checkOut: string | null;
+  priceTotal: number | null;
+  currency: string;
+  mealPlan: string;
+  notes: string;
+}
+
+export interface ExtractedTripFlightDraft {
+  direction: "outbound" | "return" | "connection";
+  airline: string;
+  flightNumber: string;
+  departureAirport: string;
+  arrivalAirport: string;
+  departureAt: string;
+  arrivalAt: string;
+  baggageAllowance: string;
+  bookingReference: string;
+}
+
+export interface ExtractedTripPdfData {
+  title: string | null;
+  destination: string | null;
+  country: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  insuranceProvider: string | null;
+  insurancePolicyNumber: string | null;
+  insurancePhone: string | null;
+  agencyName: string | null;
+  agencyContact: string | null;
+  agencyPhone: string | null;
+  notes: string | null;
+  hotels: ExtractedTripHotelDraft[];
+  flights: ExtractedTripFlightDraft[];
+  detectedDocType: DocumentType;
 }
 
 export interface PdfExtractorPort {
@@ -193,6 +237,10 @@ export interface PdfExtractorPort {
 export interface AiProviderPort {
   readonly isMock: boolean;
   extractTextViaOcrFallback(pdfBuffer: Uint8Array, fileName: string): Promise<string>;
+  extractTripDetailsFromPdfText(
+    text: string,
+    fileName: string
+  ): Promise<ExtractedTripPdfData>;
   embedText(text: string): Promise<number[]>;
   auditItinerary(context: AuditContextInput): Promise<AuditAlertDraft[]>;
   answerRagQuestion(

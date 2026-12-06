@@ -7,20 +7,29 @@ import {
   FileText,
   Loader2,
   Map,
+  Plus,
   Route,
   ShieldCheck,
   Wallet,
+  X,
 } from "lucide-react";
 import type { DemoTripBundle } from "@/domain/demo";
 import { MOBILITY_LABELS } from "@/domain/traveler";
 import {
   formatTripDateRange,
   getSelectedHotelMapPoint,
+  nextHotelOptionLabel,
   selectHotelOptionInList,
+  type HotelOption,
 } from "@/domain/trip";
 import type { AlertCategory, AlertSeverity, AlertSource } from "@/domain/ai";
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import { HotelOptionsBoard } from "@/components/wallet/HotelOptionsBoard";
+import { CountryCombobox } from "@/components/ui/CountryCombobox";
+import {
+  PlaceAutocomplete,
+  type PlacePick,
+} from "@/components/ui/PlaceAutocomplete";
 import {
   DayItineraryMapView,
   type ItineraryDayView,
@@ -76,7 +85,25 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
       window.history.replaceState(null, "", url.toString());
     }
   }
-  const [hotelOptions, setHotelOptions] = useState(bundle.trip.hotelOptions);
+  // Start demo with the 1 primary selected hotel so users see the clean 1-hotel default
+  // and can click "+ Adicionar outra opção para comparar" or load options seamlessly
+  const [hotelOptions, setHotelOptions] = useState<HotelOption[]>(() => {
+    const primary = bundle.trip.hotelOptions.find((h) => h.isSelected);
+    return primary ? [primary] : bundle.trip.hotelOptions.slice(0, 1);
+  });
+  const [showDemoAddHotel, setShowDemoAddHotel] = useState(false);
+  const [demoHotelName, setDemoHotelName] = useState("");
+  const [demoHotelCountry, setDemoHotelCountry] = useState("Portugal");
+  const [demoHotelAddress, setDemoHotelAddress] = useState("");
+  const [demoHotelLat, setDemoHotelLat] = useState<number | null>(null);
+  const [demoHotelLng, setDemoHotelLng] = useState<number | null>(null);
+  const [demoHotelCheckIn, setDemoHotelCheckIn] = useState(
+    bundle.trip.startDate
+  );
+  const [demoHotelCheckOut, setDemoHotelCheckOut] = useState(
+    bundle.trip.endDate
+  );
+  const [demoHotelNotes, setDemoHotelNotes] = useState("");
   const [demoDays, setDemoDays] = useState<ItineraryDayView[]>(bundle.days);
   const [selectedDay, setSelectedDay] = useState<number>(
     bundle.days[0]?.dayNumber ?? 1
@@ -110,6 +137,44 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
   function handleSelectHotel(optionId: string) {
     setHotelOptions((prev) => selectHotelOptionInList(prev, optionId));
+  }
+
+  function handleDemoAddHotel(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!demoHotelName.trim()) return;
+    const isFirst = hotelOptions.length === 0;
+    const nextHotel: HotelOption = {
+      id: `demo-hotel-${Date.now()}`,
+      tripId: bundle.trip.id,
+      optionLabel: nextHotelOptionLabel(hotelOptions),
+      hotelName: demoHotelName.trim(),
+      address: demoHotelAddress.trim(),
+      latitude: demoHotelLat,
+      longitude: demoHotelLng,
+      checkIn: demoHotelCheckIn || null,
+      checkOut: demoHotelCheckOut || null,
+      priceTotal: null,
+      currency: "EUR",
+      mealPlan: "",
+      notes: demoHotelNotes.trim(),
+      isSelected: isFirst,
+    };
+    setHotelOptions((prev) => [...prev, nextHotel]);
+    setDemoHotelName("");
+    setDemoHotelAddress("");
+    setDemoHotelLat(null);
+    setDemoHotelLng(null);
+    setDemoHotelNotes("");
+    setShowDemoAddHotel(false);
+    setDemoNotice(
+      isFirst
+        ? `Hotel "${nextHotel.hotelName}" definido como principal.`
+        : `Hotel "${nextHotel.hotelName}" adicionado para comparação.`
+    );
+  }
+
+  function handleDemoDeleteHotel(optionId: string) {
+    setHotelOptions((prev) => prev.filter((h) => h.id !== optionId));
   }
 
   async function handleDemoGenerateDay() {
@@ -191,7 +256,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
           {(
             [
               { id: "wallet", label: "Carteira" },
-              { id: "hotels", label: "Hotéis (A/B/C)" },
+              { id: "hotels", label: "Hotéis" },
               { id: "itinerary", label: "Mapa & Comida" },
               { id: "personas", label: "Personas & IA" },
               { id: "nextTrip", label: "Próxima Viagem" },
@@ -237,10 +302,197 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
           ) : null}
 
           {activeTab === "hotels" ? (
-            <HotelOptionsBoard
-              options={hotelOptions}
-              onSelect={handleSelectHotel}
-            />
+            <div className="space-y-4">
+              <HotelOptionsBoard
+                options={hotelOptions}
+                onSelect={handleSelectHotel}
+                onDelete={handleDemoDeleteHotel}
+              />
+
+              {!showDemoAddHotel ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="demo-add-compare-hotel-btn"
+                    onClick={() => setShowDemoAddHotel(true)}
+                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    {hotelOptions.length === 0
+                      ? "Adicionar hotel"
+                      : "+ Adicionar outra opção para comparar"}
+                  </button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleDemoAddHotel}
+                  data-testid="demo-hotel-form"
+                  className="vitrip-card space-y-3.5 rounded-2xl p-5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
+                      {hotelOptions.length === 0
+                        ? "Hotel da viagem"
+                        : "Adicionar outra opção para comparar"}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setShowDemoAddHotel(false)}
+                      aria-label="Fechar formulário"
+                      className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--vitrip-border)] text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)]"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="demo-hotel-name"
+                        className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                      >
+                        Nome do hotel *
+                      </label>
+                      <input
+                        id="demo-hotel-name"
+                        required
+                        autoComplete="off"
+                        value={demoHotelName}
+                        onChange={(e) => setDemoHotelName(e.target.value)}
+                        placeholder="Ex.: Tivoli Avenida Liberdade…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="demo-hotel-country"
+                        className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                      >
+                        País
+                      </label>
+                      <CountryCombobox
+                        id="demo-hotel-country"
+                        name="demoCountry"
+                        value={demoHotelCountry}
+                        onChange={setDemoHotelCountry}
+                        testId="demo-country-combobox"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="demo-hotel-addr"
+                        className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                      >
+                        Endereço (autocomplete com coordenadas do mapa)
+                      </label>
+                      <PlaceAutocomplete
+                        id="demo-hotel-addr"
+                        name="demoAddress"
+                        mode="address"
+                        value={demoHotelAddress}
+                        countryHint={demoHotelCountry}
+                        hasCoordinates={
+                          demoHotelLat !== null && demoHotelLng !== null
+                        }
+                        onChange={(val) => {
+                          setDemoHotelAddress(val);
+                          if (!val.trim()) {
+                            setDemoHotelLat(null);
+                            setDemoHotelLng(null);
+                          }
+                        }}
+                        onSelect={(place: PlacePick) => {
+                          setDemoHotelLat(place.latitude);
+                          setDemoHotelLng(place.longitude);
+                        }}
+                        placeholder="Digite a rua ou hotel (ex.: Avenida)…"
+                        testId="demo-address-autocomplete"
+                      />
+                      {demoHotelLat !== null && demoHotelLng !== null ? (
+                        <p
+                          data-testid="demo-hotel-coords"
+                          className="mt-1 text-xs font-medium text-[var(--vitrip-success)] tabular-nums"
+                        >
+                          Coordenadas preenchidas: {demoHotelLat.toFixed(4)},{" "}
+                          {demoHotelLng.toFixed(4)}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="demo-hotel-checkin"
+                        className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                      >
+                        Check-in
+                      </label>
+                      <input
+                        id="demo-hotel-checkin"
+                        type="date"
+                        value={demoHotelCheckIn}
+                        onChange={(e) => setDemoHotelCheckIn(e.target.value)}
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm tabular-nums"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="demo-hotel-checkout"
+                        className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                      >
+                        Check-out
+                      </label>
+                      <input
+                        id="demo-hotel-checkout"
+                        type="date"
+                        min={demoHotelCheckIn || undefined}
+                        value={demoHotelCheckOut}
+                        onChange={(e) => setDemoHotelCheckOut(e.target.value)}
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="demo-hotel-notes"
+                      className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                    >
+                      Notas (opcional)
+                    </label>
+                    <textarea
+                      id="demo-hotel-notes"
+                      rows={2}
+                      value={demoHotelNotes}
+                      onChange={(e) => setDemoHotelNotes(e.target.value)}
+                      placeholder="Observações sobre localização, cancelamento…"
+                      className="vitrip-input w-full rounded-xl p-3 text-sm"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowDemoAddHotel(false)}
+                      className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border-strong)] px-4 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      data-testid="demo-save-hotel-btn"
+                      className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3]"
+                    >
+                      {hotelOptions.length === 0
+                        ? "Salvar hotel"
+                        : "Salvar opção"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           ) : null}
 
           {activeTab === "itinerary" ? (

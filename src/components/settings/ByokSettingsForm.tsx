@@ -152,7 +152,9 @@ export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
             <dd className="mt-1 font-semibold text-[var(--vitrip-text)]">
               {status.ownerEnvKeyAvailable
                 ? "Liberada para sua conta"
-                : "Restrita ao administrador"}
+                : status.serverEnvKeyMissing
+                  ? "Ausente no servidor (GEMINI_API_KEY)"
+                  : "Restrita ao administrador"}
             </dd>
           </div>
         </dl>

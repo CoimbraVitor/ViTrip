@@ -2,27 +2,26 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, Plus, Upload } from "lucide-react";
+import { ArrowLeft, ChevronDown, FileUp, Plus, Upload } from "lucide-react";
 import type { TripAlert, TripDocument } from "@/domain/ai";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { TravelerProfile } from "@/domain/traveler";
 import {
   formatTripDateRange,
   getSelectedHotelMapPoint,
-  nextHotelOptionLabel,
   type TripWithDetails,
 } from "@/domain/trip";
 import {
   addFlightAction,
-  addHotelOptionAction,
   deleteFlightAction,
   deleteHotelOptionAction,
   selectHotelOptionAction,
   type ActionResult,
 } from "@/app/trips/actions";
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
-import { HotelOptionsBoard } from "@/components/wallet/HotelOptionsBoard";
+import { TripHotelsSection } from "@/components/wallet/TripHotelsSection";
 import { TripItineraryTab } from "@/components/trips/TripItineraryTab";
+import { TripPdfPrefillPanel } from "@/components/trips/TripPdfPrefillPanel";
 import { TripTravelersTab } from "@/components/trips/TripTravelersTab";
 import { TripAiRagTab } from "@/components/trips/TripAiRagTab";
 import { TripSettingsTab } from "@/components/trips/TripSettingsTab";
@@ -95,16 +94,13 @@ export function TripDetailClient({
     }
   }
   const [showAddFlight, setShowAddFlight] = useState(false);
-  const [showAddHotel, setShowAddHotel] = useState(false);
+  const [showPdfPrefill, setShowPdfPrefill] = useState(false);
+  const [prefillNotice, setPrefillNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyOptionId, setBusyOptionId] = useState<string | null>(null);
   const [deletingFlightId, setDeletingFlightId] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
-  const [hotelFormState, hotelFormAction, hotelFormPending] = useActionState(
-    addHotelOptionAction.bind(null, trip.id),
-    initialResult
-  );
   const [flightFormState, flightFormAction, flightFormPending] = useActionState(
     addFlightAction.bind(null, trip.id),
     initialResult
@@ -160,16 +156,46 @@ export function TripDetailClient({
           Minhas viagens
         </Link>
 
-        <button
-          type="button"
-          data-testid="quick-upload-pdf-btn"
-          onClick={openQuickPdfUpload}
-          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
-        >
-          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-          Enviar PDF
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="open-pdf-prefill-btn"
+            onClick={() => setShowPdfPrefill((v) => !v)}
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+          >
+            <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+            Preencher com PDF
+          </button>
+
+          <button
+            type="button"
+            data-testid="quick-upload-pdf-btn"
+            onClick={openQuickPdfUpload}
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            Enviar PDF
+          </button>
+        </div>
       </div>
+
+      {showPdfPrefill ? (
+        <TripPdfPrefillPanel
+          trip={trip}
+          onClose={() => setShowPdfPrefill(false)}
+          onApplied={(msg) => setPrefillNotice(msg)}
+        />
+      ) : null}
+
+      {prefillNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-4 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-3 text-xs font-semibold text-[var(--vitrip-success)]"
+        >
+          {prefillNotice}
+        </div>
+      ) : null}
 
       {/* Crisp compact trip header — essential title + dates only */}
       <section className="vitrip-card mt-2 rounded-2xl p-5 sm:p-6">
@@ -434,180 +460,22 @@ export function TripDetailClient({
         ) : null}
 
         {tab === "hotels" ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowAddHotel((v) => !v)}
-                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                {showAddHotel ? "Fechar" : "Adicionar hotel"}
-              </button>
-            </div>
-
-            {showAddHotel ? (
-              <form
-                action={hotelFormAction}
-                className="vitrip-card space-y-3 rounded-2xl p-5"
-              >
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label htmlFor="hotel-opt" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                      Opção (A, B, C) *
-                    </label>
-                    <input
-                      id="hotel-opt"
-                      name="optionLabel"
-                      required
-                      autoComplete="off"
-                      defaultValue={nextHotelOptionLabel(trip.hotelOptions)}
-                      placeholder="Ex.: A…"
-                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label htmlFor="hotel-name" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                      Nome do hotel *
-                    </label>
-                    <input
-                      id="hotel-name"
-                      name="hotelName"
-                      required
-                      autoComplete="off"
-                      placeholder="Ex.: Hotel Avenida Palace…"
-                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label htmlFor="hotel-addr" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                      Endereço completo
-                    </label>
-                    <input
-                      id="hotel-addr"
-                      name="address"
-                      autoComplete="off"
-                      placeholder="Ex.: Rua 1º de Dezembro, 123…"
-                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="hotel-meal" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                      Regime
-                    </label>
-                    <input
-                      id="hotel-meal"
-                      name="mealPlan"
-                      autoComplete="off"
-                      placeholder="Ex.: Café da manhã…"
-                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="hotel-lat" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                      Latitude (opcional)
-                    </label>
-                    <input
-                      id="hotel-lat"
-                      name="latitude"
-                      type="number"
-                      step="any"
-                      placeholder="Ex.: 38.7155…"
-                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="hotel-lng" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                      Longitude (opcional)
-                    </label>
-                    <input
-                      id="hotel-lng"
-                      name="longitude"
-                      type="number"
-                      step="any"
-                      placeholder="Ex.: -9.1419…"
-                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="hotel-price" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                      Preço total
-                    </label>
-                    <input
-                      id="hotel-price"
-                      name="priceTotal"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="Ex.: 890.00…"
-                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="hotel-curr" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                      Moeda
-                    </label>
-                    <input
-                      id="hotel-curr"
-                      name="currency"
-                      defaultValue="BRL"
-                      maxLength={3}
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="BRL/EUR/USD…"
-                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
-                    />
-                  </div>
-                  <label className="vitrip-input flex min-h-11 cursor-pointer items-center gap-2 self-end rounded-xl px-3 text-sm font-medium">
-                    <input
-                      type="checkbox"
-                      name="isSelected"
-                      defaultChecked={trip.hotelOptions.length === 0}
-                      className="h-4 w-4 accent-[#0066CC]"
-                    />
-                    Marcar como selecionada
-                  </label>
-                </div>
-                <div>
-                  <label htmlFor="hotel-notes" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                    Observações do hotel
-                  </label>
-                  <textarea
-                    id="hotel-notes"
-                    name="notes"
-                    rows={2}
-                    placeholder="Prós, contras, distância do metrô, escadas…"
-                    className="vitrip-input w-full rounded-xl p-3 text-sm"
-                  />
-                </div>
-                {hotelFormState.error ? (
-                  <p role="alert" className="text-sm font-medium text-[var(--vitrip-danger)]">
-                    {hotelFormState.error}
-                  </p>
-                ) : null}
-                <button
-                  type="submit"
-                  disabled={hotelFormPending}
-                  aria-busy={hotelFormPending}
-                  className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
-                >
-                  {hotelFormPending ? "Salvando…" : "Salvar opção"}
-                </button>
-              </form>
-            ) : null}
-
-            <HotelOptionsBoard
-              options={trip.hotelOptions}
-              onSelect={handleSelectHotel}
-              onDelete={handleDeleteHotel}
-              busyOptionId={busyOptionId}
-            />
-          </div>
+          <TripHotelsSection
+            tripId={trip.id}
+            tripStartDate={trip.startDate}
+            tripEndDate={trip.endDate}
+            countryHint={trip.country || trip.destination}
+            options={trip.hotelOptions}
+            onSelect={handleSelectHotel}
+            onDelete={handleDeleteHotel}
+            busyOptionId={busyOptionId}
+          />
         ) : null}
 
         {tab === "map" ? (
           <TripItineraryTab
             tripId={trip.id}
+            destinationHint={trip.country || trip.destination}
             hotel={mapHotel}
             days={itineraryDays}
           />

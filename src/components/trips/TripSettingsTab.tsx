@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { resolvePortugueseCountryName } from "@/domain/countries";
 import type { TripWithDetails } from "@/domain/trip";
 import {
   deleteTripAction,
@@ -8,10 +9,14 @@ import {
   type ActionResult,
 } from "@/app/trips/actions";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
+import { CountryCombobox } from "@/components/ui/CountryCombobox";
+import { PlaceAutocomplete } from "@/components/ui/PlaceAutocomplete";
 
 const initialResult: ActionResult = { ok: false, error: null };
 
 export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
+  const [destination, setDestination] = useState(trip.destination);
+  const [country, setCountry] = useState(trip.country);
   const [startDate, setStartDate] = useState(trip.startDate);
   const [endDate, setEndDate] = useState(trip.endDate);
   const [walletFormState, walletFormAction, walletFormPending] = useActionState(
@@ -48,29 +53,34 @@ export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
           </div>
           <div>
             <label htmlFor="edit-dest" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-              Destino *
+              Cidade / Destino *
             </label>
-            <input
+            <PlaceAutocomplete
               id="edit-dest"
               name="destination"
+              mode="city"
               required
-              autoComplete="off"
-              defaultValue={trip.destination}
+              value={destination}
+              countryHint={country}
+              onChange={setDestination}
+              onSelect={(place) => {
+                if (place.country && !country.trim()) {
+                  setCountry(resolvePortugueseCountryName(place.country));
+                }
+              }}
               placeholder="Ex.: Lisboa & Sintra…"
-              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
             />
           </div>
           <div>
             <label htmlFor="edit-country" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
               País
             </label>
-            <input
+            <CountryCombobox
               id="edit-country"
               name="country"
-              autoComplete="off"
-              defaultValue={trip.country}
+              value={country}
+              onChange={setCountry}
               placeholder="Ex.: Portugal…"
-              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
             />
           </div>
           <div>
