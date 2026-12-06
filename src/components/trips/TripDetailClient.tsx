@@ -5,14 +5,19 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Building2,
+  Map,
   Plane,
   Plus,
   Settings2,
   Trash2,
+  Users,
   Wallet,
 } from "lucide-react";
+import type { ItineraryDay } from "@/domain/itinerary";
+import type { TravelerProfile } from "@/domain/traveler";
 import {
   formatTripDateRange,
+  getSelectedHotel,
   nextHotelOptionLabel,
   type TripWithDetails,
 } from "@/domain/trip";
@@ -28,12 +33,41 @@ import {
 } from "@/app/trips/actions";
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import { HotelOptionsBoard } from "@/components/wallet/HotelOptionsBoard";
+import { TripItineraryTab } from "@/components/trips/TripItineraryTab";
+import { TripTravelersTab } from "@/components/trips/TripTravelersTab";
 
-type DetailTab = "wallet" | "hotels" | "settings";
+type DetailTab = "wallet" | "hotels" | "map" | "travelers" | "settings";
 
 const initialResult: ActionResult = { ok: false, error: null };
 
-export function TripDetailClient({ trip }: { trip: TripWithDetails }) {
+interface TripDetailClientProps {
+  trip: TripWithDetails;
+  itineraryDays: ItineraryDay[];
+  linkedTravelers: TravelerProfile[];
+  allTravelers: TravelerProfile[];
+  phase2Warning?: string | null;
+}
+
+export function TripDetailClient({
+  trip,
+  itineraryDays,
+  linkedTravelers,
+  allTravelers,
+  phase2Warning,
+}: TripDetailClientProps) {
+  const selectedHotel = getSelectedHotel(trip.hotelOptions);
+  const mapHotel =
+    selectedHotel &&
+    selectedHotel.latitude !== null &&
+    selectedHotel.longitude !== null
+      ? {
+          name: selectedHotel.hotelName,
+          optionLabel: selectedHotel.optionLabel,
+          address: selectedHotel.address,
+          latitude: selectedHotel.latitude,
+          longitude: selectedHotel.longitude,
+        }
+      : null;
   const [tab, setTab] = useState<DetailTab>("wallet");
   const [showAddFlight, setShowAddFlight] = useState(false);
   const [showAddHotel, setShowAddHotel] = useState(false);
@@ -115,12 +149,14 @@ export function TripDetailClient({ trip }: { trip: TripWithDetails }) {
 
       <nav
         aria-label="Seções da viagem"
-        className="mt-5 grid grid-cols-3 gap-2"
+        className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5"
       >
         {(
           [
             { id: "wallet", label: "Carteira", icon: Wallet },
             { id: "hotels", label: "Hotéis (A/B/C)", icon: Building2 },
+            { id: "map", label: "Mapa & Roteiro", icon: Map },
+            { id: "travelers", label: "Viajantes", icon: Users },
             { id: "settings", label: "Editar Dados", icon: Settings2 },
           ] as const
         ).map(({ id, label, icon: Icon }) => {
@@ -143,6 +179,15 @@ export function TripDetailClient({ trip }: { trip: TripWithDetails }) {
           );
         })}
       </nav>
+
+      {phase2Warning ? (
+        <div
+          role="status"
+          className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-950"
+        >
+          {phase2Warning}
+        </div>
+      ) : null}
 
       {actionError ? (
         <div
@@ -303,6 +348,20 @@ export function TripDetailClient({ trip }: { trip: TripWithDetails }) {
                     className="min-h-11 rounded-xl border border-[#CBD5E1] px-3 text-sm"
                   />
                   <input
+                    name="latitude"
+                    type="number"
+                    step="any"
+                    placeholder="Latitude (opcional, p/ mapa)"
+                    className="min-h-11 rounded-xl border border-[#CBD5E1] px-3 text-sm"
+                  />
+                  <input
+                    name="longitude"
+                    type="number"
+                    step="any"
+                    placeholder="Longitude (opcional, p/ mapa)"
+                    className="min-h-11 rounded-xl border border-[#CBD5E1] px-3 text-sm"
+                  />
+                  <input
                     name="priceTotal"
                     type="number"
                     step="0.01"
@@ -355,6 +414,22 @@ export function TripDetailClient({ trip }: { trip: TripWithDetails }) {
               busyOptionId={busyOptionId}
             />
           </div>
+        ) : null}
+
+        {tab === "map" ? (
+          <TripItineraryTab
+            tripId={trip.id}
+            hotel={mapHotel}
+            days={itineraryDays}
+          />
+        ) : null}
+
+        {tab === "travelers" ? (
+          <TripTravelersTab
+            tripId={trip.id}
+            linkedTravelers={linkedTravelers}
+            allTravelers={allTravelers}
+          />
         ) : null}
 
         {tab === "settings" ? (

@@ -125,6 +125,8 @@ export async function addHotelOptionAction(
 ): Promise<ActionResult> {
   const { userId, repo } = await requireAuthenticatedRepo();
   const rawPrice = String(formData.get("priceTotal") ?? "").trim();
+  const rawLat = String(formData.get("latitude") ?? "").trim();
+  const rawLng = String(formData.get("longitude") ?? "").trim();
 
   try {
     await addTripHotelOption(repo, userId, {
@@ -132,6 +134,8 @@ export async function addHotelOptionAction(
       optionLabel: formData.get("optionLabel"),
       hotelName: formData.get("hotelName"),
       address: formData.get("address") ?? "",
+      latitude: rawLat === "" ? null : Number(rawLat),
+      longitude: rawLng === "" ? null : Number(rawLng),
       checkIn: formData.get("checkIn") ?? "",
       checkOut: formData.get("checkOut") ?? "",
       priceTotal: rawPrice === "" ? null : Number(rawPrice),
