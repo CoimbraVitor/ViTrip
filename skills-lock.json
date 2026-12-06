@@ -42,6 +42,13 @@
       "source": "backnotprop/pstack",
       "sourceType": "github"
     },
+    "brainstorming": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "a7424777b7f81e3eb9b4556d29fe233553736d8255780d3e1feea190fef61fef",
+      "skillPath": "skills/brainstorming/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
     "bro": {
       "commit": "0ee0b4e6e8f38209605c4c01c94259304b45fd5d",
       "computedHash": "21e4c97e1caa40e0893625fb330715fd8e50b2983bbda4705e06fed6d111a8ef",
@@ -483,11 +490,39 @@
       "source": "backnotprop/pstack",
       "sourceType": "github"
     },
+    "using-superpowers": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "6a9104fac7e16c3cec2bc118943aefd331cac35b4cfabd427cea4dc16337c6a5",
+      "skillPath": "skills/using-superpowers/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "verification-before-completion": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "09b0e3a4689c1c38a3b8fc6ef57a1d4165aa33c0013d546dbde9dd348941a319",
+      "skillPath": "skills/verification-before-completion/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
     "why": {
       "commit": "0ee0b4e6e8f38209605c4c01c94259304b45fd5d",
       "computedHash": "74808a284f2e6116721fb43aeb99ab61179291c517f07fb3282107c5be0591c5",
       "skillPath": "skills/why/SKILL.md",
       "source": "backnotprop/pstack",
+      "sourceType": "github"
+    },
+    "writing-plans": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "ef082ddb5354d736059397133b3682e8a0c85c57906affe47c9da354cbb7c91e",
+      "skillPath": "skills/writing-plans/SKILL.md",
+      "source": "obra/superpowers",
       "sourceType": "github"
     }
   },

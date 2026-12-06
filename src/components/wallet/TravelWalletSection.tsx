@@ -8,8 +8,8 @@ import {
   ExternalLink,
   Luggage,
   Phone,
-  Trash2,
 } from "lucide-react";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import {
   buildGoogleMapsUrl,
   formatCurrencyValue,
@@ -52,6 +52,9 @@ export function TravelWalletSection({
 
   return (
     <div className="space-y-4">
+      <span className="sr-only" aria-live="polite">
+        {copiedKey ? "Copiado para a área de transferência." : ""}
+      </span>
       {/* Selected Hotel — essential info upfront, address/actions accessible cleanly */}
       <section
         aria-labelledby="wallet-hotel-heading"
@@ -202,7 +205,7 @@ export function TravelWalletSection({
                         onClick={() =>
                           copyValue(`ref-${flight.id}`, flight.bookingReference)
                         }
-                        className="vitrip-press inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-2.5 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+                        className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                         title="Copiar localizador"
                       >
                         {copiedKey === `ref-${flight.id}` ? (
@@ -222,15 +225,14 @@ export function TravelWalletSection({
                       </button>
                     ) : null}
                     {onDeleteFlight ? (
-                      <button
-                        type="button"
+                      <ConfirmActionButton
+                        label="Remover voo"
+                        confirmLabel="Remover"
+                        ariaLabel={`Remover voo ${flight.flightNumber}`}
+                        iconOnly
                         disabled={deletingFlightId === flight.id}
-                        onClick={() => onDeleteFlight(flight.id)}
-                        className="vitrip-press inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-[var(--vitrip-danger-border)] text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)] disabled:opacity-50"
-                        aria-label={`Remover voo ${flight.flightNumber}`}
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                        onConfirm={() => onDeleteFlight(flight.id)}
+                      />
                     ) : null}
                   </div>
                 </div>

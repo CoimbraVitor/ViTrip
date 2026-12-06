@@ -25,7 +25,10 @@ export default async function SettingsPage() {
         userEmail={user.email}
         signOutAction={signOutAction}
       />
-      <main className="mx-auto max-w-4xl px-4 py-6 pb-24 md:pb-16">
+      <main
+        id="main-content"
+        className="mx-auto max-w-4xl px-4 py-6 pb-24 md:pb-16"
+      >
         <ByokSettingsForm status={status} />
       </main>
       <MobileBottomNav />

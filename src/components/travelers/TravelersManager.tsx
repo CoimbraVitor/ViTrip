@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { MOBILITY_LABELS, type TravelerProfile } from "@/domain/traveler";
 import {
   createTravelerAction,
@@ -153,7 +154,7 @@ function TravelerFormCard({
             disabled={pending}
             className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
-            {pending ? "Salvando..." : editing ? "Salvar alterações" : "Criar persona"}
+            {pending ? "Salvando…" : editing ? "Salvar alterações" : "Criar persona"}
           </button>
         </div>
       </form>
@@ -287,15 +288,14 @@ export function TravelersManager({
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   Editar
                 </button>
-                <button
-                  type="button"
+                <ConfirmActionButton
+                  label="Remover"
+                  confirmLabel="Confirmar remoção"
+                  ariaLabel={`Remover persona ${t.name}`}
+                  size="sm"
                   disabled={deletingId === t.id}
-                  onClick={() => handleDelete(t.id)}
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-danger-border)] px-3.5 text-xs font-semibold text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)] disabled:opacity-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Remover
-                </button>
+                  onConfirm={() => handleDelete(t.id)}
+                />
               </div>
             </article>
           ))}

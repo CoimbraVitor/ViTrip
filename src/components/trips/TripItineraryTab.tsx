@@ -62,8 +62,10 @@ function AddDiningInlineForm({
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <input
           name="name"
+          aria-label="Nome do restaurante"
           required
-          placeholder="Nome do restaurante *"
+          autoComplete="off"
+          placeholder="Nome do restaurante *…"
           className="vitrip-input min-h-11 rounded-xl px-3 text-xs sm:col-span-2"
         />
         <select
@@ -78,17 +80,21 @@ function AddDiningInlineForm({
         </select>
         <input
           name="specialty"
-          placeholder="Especialidade (ex.: Bacalhau à Brás)"
+          aria-label="Especialidade"
+          autoComplete="off"
+          placeholder="Especialidade (ex.: Bacalhau à Brás)…"
           className="vitrip-input min-h-11 rounded-xl px-3 text-xs sm:col-span-2"
         />
         <input
           name="priceRange"
+          aria-label="Faixa de preço"
           defaultValue="€€"
-          placeholder="Faixa (€, €€, €€€)"
+          placeholder="Faixa (€, €€, €€€)…"
           className="vitrip-input min-h-11 rounded-xl px-3 text-xs"
         />
         <input
           name="walkingMinutes"
+          aria-label="Minutos a pé"
           type="number"
           min={0}
           defaultValue={5}
@@ -97,6 +103,7 @@ function AddDiningInlineForm({
         />
         <input
           name="latitude"
+          aria-label="Latitude do restaurante"
           type="number"
           step="any"
           required
@@ -106,6 +113,7 @@ function AddDiningInlineForm({
         />
         <input
           name="longitude"
+          aria-label="Longitude do restaurante"
           type="number"
           step="any"
           required
@@ -116,7 +124,7 @@ function AddDiningInlineForm({
       </div>
 
       {state.error ? (
-        <p className="text-xs font-medium text-[var(--vitrip-danger)]">
+        <p role="alert" className="text-xs font-medium text-[var(--vitrip-danger)]">
           {state.error}
         </p>
       ) : null}
@@ -125,9 +133,10 @@ function AddDiningInlineForm({
         <button
           type="submit"
           disabled={pending}
+          aria-busy={pending}
           className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
         >
-          {pending ? "Salvando..." : "Salvar restaurante"}
+          {pending ? "Salvando…" : "Salvar restaurante"}
         </button>
         <button
           type="button"
@@ -298,7 +307,7 @@ export function TripItineraryTab({
               ) : (
                 <Route className="h-4 w-4" aria-hidden="true" />
               )}
-              {generating ? "Gerando roteiro..." : "Gerar roteiro com IA"}
+              {generating ? "Gerando roteiro…" : "Gerar roteiro com IA"}
             </button>
           </div>
         </section>
@@ -320,7 +329,7 @@ export function TripItineraryTab({
             ) : (
               <Route className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            {generating ? "Complementando..." : "Gerar roteiro com IA"}
+            {generating ? "Complementando…" : "Gerar roteiro com IA"}
           </button>
         ) : null}
 
@@ -357,6 +366,7 @@ export function TripItineraryTab({
       {generateNote ? (
         <div
           role="status"
+          aria-live="polite"
           className="rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-success)]"
         >
           {generateNote}
@@ -389,43 +399,69 @@ export function TripItineraryTab({
             Adicionar dia ao roteiro
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <input
-              name="dayNumber"
-              type="number"
-              min={1}
-              required
-              defaultValue={nextDayNumber(effectiveDays)}
-              placeholder="Dia Nº *"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-            />
-            <input
-              name="title"
-              required
-              placeholder="Título do dia *"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
-            />
-            <input
-              name="date"
-              type="date"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-            />
-            <input
-              name="summary"
-              placeholder="Resumo do dia"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
-            />
+            <div>
+              <label htmlFor="day-num" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Dia Nº *
+              </label>
+              <input
+                id="day-num"
+                name="dayNumber"
+                type="number"
+                min={1}
+                required
+                defaultValue={nextDayNumber(effectiveDays)}
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="day-title" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Título do dia *
+              </label>
+              <input
+                id="day-title"
+                name="title"
+                required
+                autoComplete="off"
+                placeholder="Ex.: Baixa, Chiado e Miradouros…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="day-date" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Data (opcional)
+              </label>
+              <input
+                id="day-date"
+                name="date"
+                type="date"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="day-summary" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Resumo do dia
+              </label>
+              <input
+                id="day-summary"
+                name="summary"
+                autoComplete="off"
+                placeholder="Ex.: Roteiro leve pela manhã e pôr do sol…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
           </div>
           {dayState.error ? (
-            <p className="text-sm font-medium text-[var(--vitrip-danger)]">
+            <p role="alert" className="text-sm font-medium text-[var(--vitrip-danger)]">
               {dayState.error}
             </p>
           ) : null}
           <button
             type="submit"
             disabled={dayPending}
+            aria-busy={dayPending}
             className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
-            {dayPending ? "Salvando..." : "Salvar dia"}
+            {dayPending ? "Salvando…" : "Salvar dia"}
           </button>
         </form>
       ) : null}
@@ -439,71 +475,124 @@ export function TripItineraryTab({
             Nova atração no Dia {currentDay.dayNumber}
           </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <input
-              name="orderIndex"
-              type="number"
-              min={1}
-              required
-              defaultValue={currentDay.attractions.length + 1}
-              placeholder="Ordem *"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-            />
-            <input
-              name="name"
-              required
-              placeholder="Nome da atração *"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
-            />
-            <input
-              name="latitude"
-              type="number"
-              step="any"
-              required
-              defaultValue={hotel?.latitude ?? ""}
-              placeholder="Latitude * (ex.: 38.7139)"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-            />
-            <input
-              name="longitude"
-              type="number"
-              step="any"
-              required
-              defaultValue={hotel?.longitude ?? ""}
-              placeholder="Longitude * (ex.: -9.1334)"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-            />
-            <input
-              name="bestTimeToVisit"
-              placeholder="Melhor horário"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-            />
-            <input
-              name="description"
-              placeholder="Descrição curta"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-3"
-            />
-            <input
-              name="curiosities"
-              placeholder="Curiosidades"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
-            />
-            <input
-              name="physicalEffortWarning"
-              placeholder="Alerta de esforço físico (opcional)"
-              className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-            />
+            <div>
+              <label htmlFor="attr-order" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Ordem *
+              </label>
+              <input
+                id="attr-order"
+                name="orderIndex"
+                type="number"
+                min={1}
+                required
+                defaultValue={currentDay.attractions.length + 1}
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="attr-name" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Nome da atração *
+              </label>
+              <input
+                id="attr-name"
+                name="name"
+                required
+                autoComplete="off"
+                placeholder="Ex.: Castelo de São Jorge…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="attr-lat" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Latitude *
+              </label>
+              <input
+                id="attr-lat"
+                name="latitude"
+                type="number"
+                step="any"
+                required
+                defaultValue={hotel?.latitude ?? ""}
+                placeholder="Ex.: 38.7139…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+              />
+            </div>
+            <div>
+              <label htmlFor="attr-lng" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Longitude *
+              </label>
+              <input
+                id="attr-lng"
+                name="longitude"
+                type="number"
+                step="any"
+                required
+                defaultValue={hotel?.longitude ?? ""}
+                placeholder="Ex.: -9.1334…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+              />
+            </div>
+            <div>
+              <label htmlFor="attr-best-time" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Melhor horário
+              </label>
+              <input
+                id="attr-best-time"
+                name="bestTimeToVisit"
+                autoComplete="off"
+                placeholder="Ex.: 09:00 – 11:00…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label htmlFor="attr-desc" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Descrição curta
+              </label>
+              <input
+                id="attr-desc"
+                name="description"
+                autoComplete="off"
+                placeholder="O que ver nesta parada…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="attr-curiosities" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Curiosidades
+              </label>
+              <input
+                id="attr-curiosities"
+                name="curiosities"
+                autoComplete="off"
+                placeholder="Fato histórico ou dica local…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="attr-effort" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Alerta de esforço físico
+              </label>
+              <input
+                id="attr-effort"
+                name="physicalEffortWarning"
+                autoComplete="off"
+                placeholder="Ex.: Subida íngreme…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
           </div>
           {attrState.error ? (
-            <p className="text-sm font-medium text-[var(--vitrip-danger)]">
+            <p role="alert" className="text-sm font-medium text-[var(--vitrip-danger)]">
               {attrState.error}
             </p>
           ) : null}
           <button
             type="submit"
             disabled={attrPending}
+            aria-busy={attrPending}
             className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
-            {attrPending ? "Salvando..." : "Adicionar atração"}
+            {attrPending ? "Salvando…" : "Adicionar atração"}
           </button>
         </form>
       ) : null}

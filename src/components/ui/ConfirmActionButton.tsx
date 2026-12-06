@@ -1,0 +1,113 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
+
+interface ConfirmActionButtonProps {
+  label: string;
+  confirmLabel?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
+  iconOnly?: boolean;
+  size?: "sm" | "md";
+  onConfirm?: () => void;
+  formAction?: () => Promise<void> | void;
+  testId?: string;
+}
+
+/**
+ * Accessible two-step inline confirmation for destructive actions (Vercel Web Guidelines).
+ * Prevents accidental single-tap deletion without blocking browser alert dialogs.
+ */
+export function ConfirmActionButton({
+  label,
+  confirmLabel = "Confirmar",
+  ariaLabel,
+  disabled = false,
+  iconOnly = false,
+  size = "md",
+  onConfirm,
+  formAction,
+  testId,
+}: ConfirmActionButtonProps) {
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), 6000);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setArmed(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [armed]);
+
+  if (!armed) {
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        data-testid={testId}
+        onClick={() => setArmed(true)}
+        aria-label={ariaLabel ?? label}
+        className={`vitrip-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-surface)] font-semibold text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)] disabled:opacity-50 ${
+          iconOnly
+            ? "min-w-11 px-0"
+            : size === "sm"
+              ? "px-3.5 text-xs"
+              : "px-4 text-sm"
+        }`}
+      >
+        <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {iconOnly ? null : <span>{label}</span>}
+      </button>
+    );
+  }
+
+  return (
+    <div
+      role="group"
+      aria-live="polite"
+      aria-label={`Confirmar: ${ariaLabel ?? label}`}
+      className="inline-flex flex-wrap items-center gap-1.5"
+    >
+      {formAction ? (
+        <form action={formAction}>
+          <button
+            type="submit"
+            disabled={disabled}
+            data-testid={testId ? `${testId}-confirm` : undefined}
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#C91D2A] px-3.5 text-xs font-semibold text-white hover:bg-[#A61621] disabled:opacity-60"
+          >
+            <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{confirmLabel}</span>
+          </button>
+        </form>
+      ) : (
+        <button
+          type="button"
+          disabled={disabled}
+          data-testid={testId ? `${testId}-confirm` : undefined}
+          onClick={() => {
+            setArmed(false);
+            onConfirm?.();
+          }}
+          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#C91D2A] px-3.5 text-xs font-semibold text-white hover:bg-[#A61621] disabled:opacity-60"
+        >
+          <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{confirmLabel}</span>
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => setArmed(false)}
+        className="vitrip-press inline-flex min-h-11 items-center rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+      >
+        Cancelar
+      </button>
+    </div>
+  );
+}

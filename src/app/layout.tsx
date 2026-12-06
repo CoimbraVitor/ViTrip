@@ -41,6 +41,12 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-[var(--vitrip-bg)] text-[var(--vitrip-text)]">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-xl focus:bg-[#0066CC] focus:px-4 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+        >
+          Pular para o conteúdo principal
+        </a>
         <ThemeProvider>
           <AiStatusProvider>
             <PwaRegistrar />

@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Lock, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail, Map, ShieldCheck, Wallet } from "lucide-react";
 import {
   signInAction,
   signUpAction,
@@ -15,6 +15,7 @@ const initialState: AuthActionState = { error: null, message: null };
 
 export function LoginForm() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [showPassword, setShowPassword] = useState(false);
   const [signInState, signInFormAction, signInPending] = useActionState(
     signInAction,
     initialState
@@ -40,6 +41,25 @@ export function LoginForm() {
         </div>
         <ThemeHeaderButton />
       </div>
+
+      {/* 3-second value strip — scannable, zero wall of text */}
+      <ul
+        aria-label="O que o ViTrip organiza"
+        className="grid grid-cols-3 gap-2 text-center text-xs font-medium text-[var(--vitrip-muted)]"
+      >
+        <li className="vitrip-card flex flex-col items-center gap-1 rounded-xl px-2 py-2.5">
+          <Wallet className="h-4 w-4 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
+          <span className="text-[var(--vitrip-text)]">Carteira offline</span>
+        </li>
+        <li className="vitrip-card flex flex-col items-center gap-1 rounded-xl px-2 py-2.5">
+          <Map className="h-4 w-4 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
+          <span className="text-[var(--vitrip-text)]">Mapa + GPS</span>
+        </li>
+        <li className="vitrip-card flex flex-col items-center gap-1 rounded-xl px-2 py-2.5">
+          <ShieldCheck className="h-4 w-4 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
+          <span className="text-[var(--vitrip-text)]">Roteiro e alertas</span>
+        </li>
+      </ul>
 
       {/* Primary Auth Sheet */}
       <div className="vitrip-card rounded-2xl p-6">
@@ -93,9 +113,11 @@ export function LoginForm() {
                 id="email"
                 name="email"
                 type="email"
+                inputMode="email"
+                spellCheck={false}
                 required
                 autoComplete="email"
-                placeholder="voce@exemplo.com"
+                placeholder="voce@exemplo.com…"
                 className="vitrip-input min-h-11 w-full rounded-xl py-2.5 pr-3.5 pl-10 text-base"
               />
             </div>
@@ -116,15 +138,29 @@ export function LoginForm() {
               <input
                 id="password"
                 name="password"
-                type="password"
+                type={showPassword ? "text" : "password"}
+                spellCheck={false}
                 required
                 minLength={6}
                 autoComplete={
                   mode === "signin" ? "current-password" : "new-password"
                 }
-                placeholder="Mínimo 6 caracteres"
-                className="vitrip-input min-h-11 w-full rounded-xl py-2.5 pr-3.5 pl-10 text-base"
+                placeholder="Mínimo 6 caracteres…"
+                className="vitrip-input min-h-11 w-full rounded-xl py-2.5 pr-12 pl-10 text-base"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                aria-pressed={showPassword}
+                className="vitrip-press absolute top-1/2 right-1 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
             </div>
           </div>
 
@@ -140,6 +176,7 @@ export function LoginForm() {
           {activeState.message ? (
             <div
               role="status"
+              aria-live="polite"
               className="rounded-xl border border-[var(--vitrip-curiosity-border)] bg-[var(--vitrip-accent-soft)] px-3.5 py-2.5 text-sm font-medium text-[var(--vitrip-accent-ink)]"
             >
               {activeState.message}
@@ -149,10 +186,13 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={isPending}
+            aria-busy={isPending}
             className="vitrip-press flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0066CC] px-4 text-base font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
             {isPending
-              ? "Entrando..."
+              ? mode === "signin"
+                ? "Entrando…"
+                : "Criando conta…"
               : mode === "signin"
                 ? "Entrar"
                 : "Criar conta"}

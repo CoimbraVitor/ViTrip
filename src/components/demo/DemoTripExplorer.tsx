@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BedDouble,
   ChevronDown,
@@ -33,6 +33,18 @@ import { useOfflineWalletSync } from "@/components/pwa/use-offline-wallet-sync";
 
 type DemoTab = "wallet" | "hotels" | "itinerary" | "personas" | "nextTrip";
 
+const VALID_DEMO_TABS: readonly DemoTab[] = [
+  "wallet",
+  "hotels",
+  "itinerary",
+  "personas",
+  "nextTrip",
+];
+
+function isDemoTab(v: string | null): v is DemoTab {
+  return v !== null && (VALID_DEMO_TABS as readonly string[]).includes(v);
+}
+
 interface DemoAlertItem {
   id: string;
   category: AlertCategory;
@@ -46,7 +58,24 @@ interface DemoAlertItem {
 
 export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   const { recordAiOutcome } = useAiStatus();
-  const [activeTab, setActiveTab] = useState<DemoTab>("wallet");
+  const [activeTab, setActiveTabState] = useState<DemoTab>("wallet");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("tab");
+    if (isDemoTab(param)) {
+      setActiveTabState(param);
+    }
+  }, []);
+
+  function setActiveTab(next: DemoTab) {
+    setActiveTabState(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.toString());
+    }
+  }
   const [hotelOptions, setHotelOptions] = useState(bundle.trip.hotelOptions);
   const [demoDays, setDemoDays] = useState<ItineraryDayView[]>(bundle.days);
   const [selectedDay, setSelectedDay] = useState<number>(
@@ -139,7 +168,10 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
   return (
     <>
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16">
+      <main
+        id="main-content"
+        className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16"
+      >
         {/* Crisp compact Trip Header */}
         <section className="vitrip-card rounded-2xl p-5 sm:p-6">
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
@@ -150,9 +182,10 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
           </p>
         </section>
 
-        {/* Clean horizontal underline tabs */}
+        {/* Clean horizontal underline tabs — synced with URL ?tab=... */}
         <nav
           aria-label="Seções da viagem de demonstração"
+          role="tablist"
           className="vitrip-tabs-scroll mt-5 flex gap-1 border-b border-[var(--vitrip-border)]"
         >
           {(
@@ -169,8 +202,9 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
               <button
                 key={id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setActiveTab(id)}
-                aria-pressed={active}
                 className={`vitrip-press min-h-11 shrink-0 snap-start border-b-2 px-3.5 text-sm font-semibold ${
                   active
                     ? "border-[var(--vitrip-accent-ink)] text-[var(--vitrip-accent-ink)]"
@@ -186,6 +220,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         {demoNotice ? (
           <div
             role="status"
+            aria-live="polite"
             className="mt-4 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-2.5 text-xs font-semibold text-[var(--vitrip-success)]"
           >
             {demoNotice}
@@ -224,7 +259,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                   ) : (
                     <Route className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  {generatingDay ? "Gerando dia..." : "Gerar roteiro com IA"}
+                  {generatingDay ? "Gerando dia…" : "Gerar roteiro com IA"}
                 </button>
               </div>
               <DayItineraryMapView
@@ -316,7 +351,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                     ) : (
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    {revalidating ? "Revalidando..." : "Revalidar roteiro"}
+                    {revalidating ? "Revalidando…" : "Revalidar roteiro"}
                   </button>
                 </div>
 

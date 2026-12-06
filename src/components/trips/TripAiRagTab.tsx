@@ -7,9 +7,9 @@ import {
   Loader2,
   Send,
   ShieldCheck,
-  Trash2,
   Upload,
 } from "lucide-react";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import {
   DOCUMENT_TYPE_LABELS,
   type DocumentType,
@@ -269,6 +269,7 @@ export function TripAiRagTab({
       {statusNote ? (
         <div
           role="status"
+          aria-live="polite"
           className="rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-success)]"
         >
           {statusNote}
@@ -278,6 +279,7 @@ export function TripAiRagTab({
       {warningNote ? (
         <div
           role="status"
+          aria-live="polite"
           className="rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-text)]"
         >
           {warningNote}
@@ -311,7 +313,7 @@ export function TripAiRagTab({
             ) : (
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             )}
-            {auditing ? "Revalidando..." : "Revalidar roteiro"}
+            {auditing ? "Revalidando…" : "Revalidar roteiro"}
           </button>
         </div>
 
@@ -383,6 +385,7 @@ export function TripAiRagTab({
             name="file"
             type="file"
             accept="application/pdf,.pdf"
+            aria-label="Selecionar arquivo PDF"
             required
             className="vitrip-input min-h-11 rounded-xl px-3 py-2 text-xs"
           />
@@ -394,7 +397,7 @@ export function TripAiRagTab({
             className="vitrip-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            {uploading ? "Enviando..." : "Enviar PDF"}
+            {uploading ? "Enviando…" : "Enviar PDF"}
           </button>
         </form>
 
@@ -435,19 +438,22 @@ export function TripAiRagTab({
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteDocument(doc.id)}
-                    className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--vitrip-danger-border)] text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)]"
-                    aria-label={`Remover ${doc.fileName}`}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  <ConfirmActionButton
+                    label={`Remover ${doc.fileName}`}
+                    confirmLabel="Remover"
+                    ariaLabel={`Remover ${doc.fileName}`}
+                    iconOnly
+                    onConfirm={() => handleDeleteDocument(doc.id)}
+                  />
                 </li>
               );
             })}
           </ul>
-        ) : null}
+        ) : (
+          <p className="mt-4 rounded-xl border border-dashed border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] p-3.5 text-xs text-[var(--vitrip-muted)]">
+            Nenhum PDF anexado ainda. Envie passagens, voucher de hotel, apólice de seguro ou roteiro da agência para consultar com a IA abaixo.
+          </p>
+        )}
       </section>
 
       {/* 3. RAG Chat with Graceful Degradation + Double-click Lock */}
@@ -477,10 +483,15 @@ export function TripAiRagTab({
           }}
           className="mt-3 flex flex-col gap-2 sm:flex-row"
         >
+          <label htmlFor="rag-question-input" className="sr-only">
+            Pergunta sobre os documentos da viagem
+          </label>
           <input
+            id="rag-question-input"
+            name="question"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Pergunte sobre bagagem, seguro ou check-in..."
+            placeholder="Pergunte sobre bagagem, seguro ou check-in…"
             className="vitrip-input min-h-11 flex-1 rounded-xl px-3.5 text-sm"
           />
           <button
@@ -490,7 +501,7 @@ export function TripAiRagTab({
             className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-50"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
-            {asking ? "Buscando..." : "Perguntar"}
+            {asking ? "Buscando…" : "Perguntar"}
           </button>
         </form>
 

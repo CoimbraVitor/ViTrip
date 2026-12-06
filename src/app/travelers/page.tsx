@@ -35,7 +35,10 @@ export default async function TravelersPage() {
         userEmail={user.email}
         signOutAction={signOutAction}
       />
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16">
+      <main
+        id="main-content"
+        className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16"
+      >
         {loadError ? (
           <div
             role="alert"

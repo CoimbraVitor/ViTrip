@@ -40,7 +40,10 @@ export default async function NextTripPage() {
         userEmail={user.email}
         signOutAction={signOutAction}
       />
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16">
+      <main
+        id="main-content"
+        className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16"
+      >
         {migrationWarning ? (
           <div
             role="status"

@@ -47,7 +47,10 @@ export default async function TripsPage() {
         signOutAction={signOutAction}
       />
 
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16">
+      <main
+        id="main-content"
+        className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16"
+      >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
             Minhas viagens
@@ -68,18 +71,27 @@ export default async function TripsPage() {
         {!loadError && trips.length === 0 ? (
           <section className="vitrip-card mt-8 rounded-2xl border-dashed p-8 text-center">
             <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
-              Nenhuma viagem cadastrada
+              Nenhuma viagem cadastrada ainda
             </h2>
             <p className="mx-auto mt-1.5 max-w-md text-sm text-[var(--vitrip-muted)]">
-              Crie sua primeira viagem acima ou abra o exemplo pronto.
+              Clique em Nova Viagem acima para informar destino, datas e PDFs, ou explore o roteiro completo de demonstração.
             </p>
-            <Link
-              href="/demo"
-              prefetch={true}
-              className="vitrip-press mt-4 inline-flex min-h-11 items-center rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-sm font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
-            >
-              Abrir demonstração
-            </Link>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <Link
+                href="/demo"
+                prefetch={true}
+                className="vitrip-press inline-flex min-h-11 items-center rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-sm font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+              >
+                Abrir demonstração
+              </Link>
+              <Link
+                href="/travelers"
+                prefetch={true}
+                className="vitrip-press inline-flex min-h-11 items-center rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+              >
+                Cadastrar viajantes
+              </Link>
+            </div>
           </section>
         ) : null}
 

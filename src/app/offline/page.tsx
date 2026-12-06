@@ -28,7 +28,10 @@ export default function OfflineWalletPage() {
   }, []);
 
   return (
-    <main className="mx-auto min-h-screen max-w-4xl bg-[var(--vitrip-bg)] px-4 py-6 pb-16">
+    <main
+      id="main-content"
+      className="mx-auto min-h-screen max-w-4xl bg-[var(--vitrip-bg)] px-4 py-6 pb-16"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/demo"
@@ -46,7 +49,7 @@ export default function OfflineWalletPage() {
 
       {!loaded ? (
         <p className="mt-6 text-sm text-[var(--vitrip-muted)]">
-          Carregando dados salvos...
+          Carregando dados salvos…
         </p>
       ) : cachedTrip ? (
         <div className="mt-4 space-y-4">

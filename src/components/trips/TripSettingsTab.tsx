@@ -1,21 +1,25 @@
 "use client";
 
-import { useActionState } from "react";
-import { Trash2 } from "lucide-react";
+import { useActionState, useState } from "react";
 import type { TripWithDetails } from "@/domain/trip";
 import {
   deleteTripAction,
   updateTripWalletAction,
   type ActionResult,
 } from "@/app/trips/actions";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 
 const initialResult: ActionResult = { ok: false, error: null };
 
 export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
+  const [startDate, setStartDate] = useState(trip.startDate);
+  const [endDate, setEndDate] = useState(trip.endDate);
   const [walletFormState, walletFormAction, walletFormPending] = useActionState(
     updateTripWalletAction.bind(null, trip.id),
     initialResult
   );
+
+  const dateInvalid = Boolean(startDate && endDate && endDate < startDate);
 
   return (
     <div className="space-y-6">
@@ -28,115 +32,223 @@ export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
         </h2>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <input
-            name="title"
-            required
-            defaultValue={trip.title}
-            placeholder="Título *"
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-          />
-          <input
-            name="destination"
-            required
-            defaultValue={trip.destination}
-            placeholder="Destino *"
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-          />
-          <input
-            name="country"
-            defaultValue={trip.country}
-            placeholder="País"
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-          />
-          <select
-            name="status"
-            defaultValue={trip.status}
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-          >
-            <option value="planning">Planejando</option>
-            <option value="confirmed">Confirmada</option>
-            <option value="completed">Concluída</option>
-          </select>
-          <input
-            name="startDate"
-            type="date"
-            required
-            defaultValue={trip.startDate}
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-          />
-          <input
-            name="endDate"
-            type="date"
-            required
-            defaultValue={trip.endDate}
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-          />
+          <div>
+            <label htmlFor="edit-title" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Título da viagem *
+            </label>
+            <input
+              id="edit-title"
+              name="title"
+              required
+              autoComplete="off"
+              defaultValue={trip.title}
+              placeholder="Ex.: Férias Europa 2026…"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-dest" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Destino *
+            </label>
+            <input
+              id="edit-dest"
+              name="destination"
+              required
+              autoComplete="off"
+              defaultValue={trip.destination}
+              placeholder="Ex.: Lisboa & Sintra…"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-country" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              País
+            </label>
+            <input
+              id="edit-country"
+              name="country"
+              autoComplete="off"
+              defaultValue={trip.country}
+              placeholder="Ex.: Portugal…"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-status" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Status
+            </label>
+            <select
+              id="edit-status"
+              name="status"
+              defaultValue={trip.status}
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+            >
+              <option value="planning">Planejando</option>
+              <option value="confirmed">Confirmada</option>
+              <option value="completed">Concluída</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="edit-start" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Data de início *
+            </label>
+            <input
+              id="edit-start"
+              name="startDate"
+              type="date"
+              required
+              value={startDate}
+              onChange={(e) => {
+                const nextStart = e.target.value;
+                setStartDate(nextStart);
+                if (endDate && nextStart && endDate < nextStart) {
+                  setEndDate(nextStart);
+                }
+              }}
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-end" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Data de término *
+            </label>
+            <input
+              id="edit-end"
+              name="endDate"
+              type="date"
+              required
+              min={startDate || undefined}
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              aria-invalid={dateInvalid}
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+            />
+            {dateInvalid ? (
+              <p role="alert" className="mt-1 text-xs font-medium text-[var(--vitrip-danger)]">
+                A data de término deve ser igual ou posterior à data de início.
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 border-t border-[var(--vitrip-divider)] pt-4 sm:grid-cols-3">
-          <input
-            name="insuranceProvider"
-            defaultValue={trip.insuranceProvider}
-            placeholder="Seguradora"
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-          />
-          <input
-            name="insurancePolicyNumber"
-            defaultValue={trip.insurancePolicyNumber}
-            placeholder="Nº da apólice"
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-          />
-          <input
-            name="insurancePhone"
-            defaultValue={trip.insurancePhone}
-            placeholder="Telefone emergência seguro"
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-          />
-          <input
-            name="agencyName"
-            defaultValue={trip.agencyName}
-            placeholder="Agência de viagens"
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-          />
-          <input
-            name="agencyContact"
-            defaultValue={trip.agencyContact}
-            placeholder="Nome do(a) consultor(a)"
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-          />
-          <input
-            name="agencyPhone"
-            defaultValue={trip.agencyPhone}
-            placeholder="Telefone/WhatsApp agência"
-            className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
+          <div>
+            <label htmlFor="edit-ins-provider" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Seguradora
+            </label>
+            <input
+              id="edit-ins-provider"
+              name="insuranceProvider"
+              autoComplete="off"
+              defaultValue={trip.insuranceProvider}
+              placeholder="Ex.: Assist Card…"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-ins-policy" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Nº da apólice
+            </label>
+            <input
+              id="edit-ins-policy"
+              name="insurancePolicyNumber"
+              autoComplete="off"
+              spellCheck={false}
+              defaultValue={trip.insurancePolicyNumber}
+              placeholder="Ex.: AC-998812…"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-ins-phone" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Telefone emergência seguro
+            </label>
+            <input
+              id="edit-ins-phone"
+              name="insurancePhone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              defaultValue={trip.insurancePhone}
+              placeholder="Ex.: +55 11 4003-0000…"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-agency-name" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Agência de viagens
+            </label>
+            <input
+              id="edit-agency-name"
+              name="agencyName"
+              autoComplete="off"
+              defaultValue={trip.agencyName}
+              placeholder="Ex.: Viagens & Cia…"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-agency-contact" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Nome do(a) consultor(a)
+            </label>
+            <input
+              id="edit-agency-contact"
+              name="agencyContact"
+              autoComplete="off"
+              defaultValue={trip.agencyContact}
+              placeholder="Ex.: Marina…"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-agency-phone" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+              Telefone/WhatsApp agência
+            </label>
+            <input
+              id="edit-agency-phone"
+              name="agencyPhone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              defaultValue={trip.agencyPhone}
+              placeholder="Ex.: +55 11 99999-0000…"
+              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="edit-notes" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+            Notas da viagem
+          </label>
+          <textarea
+            id="edit-notes"
+            name="notes"
+            rows={3}
+            defaultValue={trip.notes}
+            placeholder="Lembretes rápidos, restrições ou observações…"
+            className="vitrip-input w-full rounded-xl p-3 text-sm"
           />
         </div>
 
-        <textarea
-          name="notes"
-          rows={3}
-          defaultValue={trip.notes}
-          placeholder="Notas da viagem"
-          className="vitrip-input w-full rounded-xl p-3 text-sm"
-        />
-
         {walletFormState.error ? (
-          <p className="text-sm font-medium text-[var(--vitrip-danger)]">
+          <p role="alert" className="text-sm font-medium text-[var(--vitrip-danger)]">
             {walletFormState.error}
           </p>
         ) : null}
         {walletFormState.ok ? (
-          <p className="text-sm font-semibold text-[var(--vitrip-accent-ink)]">
+          <p role="status" aria-live="polite" className="text-sm font-semibold text-[var(--vitrip-success)]">
             Dados salvos com sucesso.
           </p>
         ) : null}
 
         <button
           type="submit"
-          disabled={walletFormPending}
+          disabled={walletFormPending || dateInvalid}
+          aria-busy={walletFormPending}
           className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
         >
-          {walletFormPending ? "Salvando..." : "Salvar alterações"}
+          {walletFormPending ? "Salvando…" : "Salvar alterações"}
         </button>
       </form>
 
@@ -147,15 +259,14 @@ export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
         <p className="mt-1 text-xs text-[var(--vitrip-muted)]">
           Excluir esta viagem remove permanentemente hotéis, voos, roteiro e documentos associados.
         </p>
-        <form action={deleteTripAction.bind(null, trip.id)} className="mt-3">
-          <button
-            type="submit"
-            className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-danger-bg)] px-4 text-sm font-semibold text-[var(--vitrip-danger)]"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            Excluir viagem
-          </button>
-        </form>
+        <div className="mt-3">
+          <ConfirmActionButton
+            label="Excluir viagem"
+            confirmLabel="Confirmar exclusão permanente"
+            formAction={deleteTripAction.bind(null, trip.id)}
+            testId="delete-trip-btn"
+          />
+        </div>
       </div>
     </div>
   );

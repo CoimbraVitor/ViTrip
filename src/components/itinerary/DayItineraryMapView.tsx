@@ -8,9 +8,9 @@ import {
   ChevronDown,
   Clock,
   MapPin,
-  Trash2,
   Utensils,
 } from "lucide-react";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import {
   DINING_CATEGORY_LABELS,
   filterDiningByCategory,
@@ -215,7 +215,7 @@ export function DayItineraryMapView({
                   type="button"
                   onClick={() => setSelectedAttractionId(attr.id)}
                   aria-label={`Destacar parada ${attr.orderIndex} no mapa`}
-                  className={`vitrip-press mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white tabular-nums ${
+                  className={`vitrip-press flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white tabular-nums ${
                     isSelected
                       ? "bg-[#1D1D1F] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]"
                       : "bg-[#0066CC]"
@@ -237,14 +237,13 @@ export function DayItineraryMapView({
               </div>
 
               {onDeleteAttraction ? (
-                <button
-                  type="button"
-                  onClick={() => onDeleteAttraction(attr.id)}
-                  className="vitrip-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--vitrip-danger-border)] text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)]"
-                  aria-label={`Remover atração ${attr.name}`}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+                <ConfirmActionButton
+                  label={`Remover atração ${attr.name}`}
+                  confirmLabel="Remover"
+                  ariaLabel={`Remover atração ${attr.name}`}
+                  iconOnly
+                  onConfirm={() => onDeleteAttraction(attr.id)}
+                />
               ) : null}
             </div>
 
@@ -378,7 +377,7 @@ export function DayItineraryMapView({
                               })}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="vitrip-press inline-flex min-h-10 items-center gap-1 rounded-xl border border-[var(--vitrip-border-strong)] px-3 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+                              className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-xl border border-[var(--vitrip-border-strong)] px-3 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
                             >
                               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                               Maps
@@ -391,20 +390,19 @@ export function DayItineraryMapView({
                               })}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="vitrip-press inline-flex min-h-10 items-center gap-1 rounded-xl border border-[var(--vitrip-border-strong)] px-3 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+                              className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-xl border border-[var(--vitrip-border-strong)] px-3 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                             >
                               <Car className="h-3.5 w-3.5" aria-hidden="true" />
                               Uber
                             </a>
                             {onDeleteDining ? (
-                              <button
-                                type="button"
-                                onClick={() => onDeleteDining(food.id)}
-                                className="vitrip-press inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-[var(--vitrip-danger-border)] text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)]"
-                                aria-label={`Remover ${food.name}`}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
+                              <ConfirmActionButton
+                                label={`Remover ${food.name}`}
+                                confirmLabel="Remover"
+                                ariaLabel={`Remover ${food.name}`}
+                                iconOnly
+                                onConfirm={() => onDeleteDining(food.id)}
+                              />
                             ) : null}
                           </div>
                         </li>

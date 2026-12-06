@@ -87,7 +87,7 @@ export function MobileNavDrawer({
               {/* Fluid slide-over drawer */}
               <aside
                 data-testid="mobile-nav-drawer"
-                className="vitrip-glass-strong vitrip-drawer-enter fixed inset-y-0 right-0 flex w-[84vw] max-w-xs flex-col border-l border-[var(--vitrip-border)] shadow-[0_12px_36px_rgba(0,0,0,0.28)]"
+                className="vitrip-glass-strong vitrip-drawer-enter fixed inset-y-0 right-0 flex w-[84vw] max-w-xs flex-col overscroll-contain border-l border-[var(--vitrip-border)] shadow-[0_12px_36px_rgba(0,0,0,0.28)]"
               >
                 <div className="flex items-center justify-between border-b border-[var(--vitrip-divider)] px-4 py-3.5">
                   <ViTripWordmark

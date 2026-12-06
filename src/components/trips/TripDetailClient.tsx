@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, Plus, Upload } from "lucide-react";
 import type { TripAlert, TripDocument } from "@/domain/ai";
@@ -30,6 +30,19 @@ import { useOfflineWalletSync } from "@/components/pwa/use-offline-wallet-sync";
 
 type DetailTab = "wallet" | "hotels" | "map" | "travelers" | "ai" | "settings";
 
+const VALID_DETAIL_TABS: readonly DetailTab[] = [
+  "wallet",
+  "hotels",
+  "map",
+  "travelers",
+  "ai",
+  "settings",
+];
+
+function isDetailTab(value: string | null): value is DetailTab {
+  return value !== null && (VALID_DETAIL_TABS as readonly string[]).includes(value);
+}
+
 const initialResult: ActionResult = { ok: false, error: null };
 
 interface TripDetailClientProps {
@@ -53,8 +66,34 @@ export function TripDetailClient({
 }: TripDetailClientProps) {
   const mapHotel = getSelectedHotelMapPoint(trip.hotelOptions);
   useOfflineWalletSync(trip);
-  const [tab, setTab] = useState<DetailTab>("wallet");
+  const [tab, setTabState] = useState<DetailTab>("wallet");
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const [focusPdfSignal, setFocusPdfSignal] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const paramTab = params.get("tab");
+    if (isDetailTab(paramTab)) {
+      setTabState(paramTab);
+    }
+    const failedCount = Number(params.get("uploadWarning") ?? "0");
+    if (Number.isFinite(failedCount) && failedCount > 0) {
+      setUploadNotice(
+        `${failedCount} PDF(s) não puderam ser enviados na criação. Você pode anexá-los novamente abaixo.`
+      );
+    }
+  }, []);
+
+  function setTab(next: DetailTab) {
+    setTabState(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      url.searchParams.delete("uploadWarning");
+      window.history.replaceState(null, "", url.toString());
+    }
+  }
   const [showAddFlight, setShowAddFlight] = useState(false);
   const [showAddHotel, setShowAddHotel] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -107,7 +146,10 @@ export function TripDetailClient({
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16">
+    <main
+      id="main-content"
+      className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/trips"
@@ -155,39 +197,56 @@ export function TripDetailClient({
         ) : null}
       </section>
 
-      {/* Clean horizontal underline tabs */}
+      {/* Clean horizontal underline tabs — synced with URL ?tab=... */}
       <nav
         aria-label="Seções da viagem"
+        role="tablist"
         className="vitrip-tabs-scroll mt-5 flex gap-1 border-b border-[var(--vitrip-border)]"
       >
         {(
           [
-            { id: "wallet", label: "Carteira" },
-            { id: "hotels", label: "Hotéis" },
-            { id: "map", label: "Mapa & Roteiro" },
-            { id: "travelers", label: "Viajantes" },
-            { id: "ai", label: "IA & Docs" },
-            { id: "settings", label: "Editar" },
+            { id: "wallet", label: "Carteira", count: null },
+            { id: "hotels", label: "Hotéis", count: trip.hotelOptions.length },
+            { id: "map", label: "Mapa & Roteiro", count: itineraryDays.length },
+            { id: "travelers", label: "Viajantes", count: linkedTravelers.length },
+            { id: "ai", label: "IA & Docs", count: documents.length + alerts.length },
+            { id: "settings", label: "Editar", count: null },
           ] as const
-        ).map(({ id, label }) => {
+        ).map(({ id, label, count }) => {
           const active = tab === id;
           return (
             <button
               key={id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setTab(id)}
-              aria-pressed={active}
-              className={`vitrip-press min-h-11 shrink-0 snap-start border-b-2 px-3.5 text-sm font-semibold ${
+              className={`vitrip-press inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 border-b-2 px-3.5 text-sm font-semibold ${
                 active
                   ? "border-[var(--vitrip-accent-ink)] text-[var(--vitrip-accent-ink)]"
                   : "border-transparent text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
               }`}
             >
-              {label}
+              <span>{label}</span>
+              {count !== null && count > 0 ? (
+                <span className="rounded-full bg-[var(--vitrip-surface-subtle)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)] tabular-nums">
+                  {count}
+                </span>
+              ) : null}
             </button>
           );
         })}
       </nav>
+
+      {uploadNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-4 rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-xs font-medium text-[var(--vitrip-text)]"
+        >
+          {uploadNotice}
+        </div>
+      ) : null}
 
       {phase2Warning ? (
         <div
@@ -235,72 +294,138 @@ export function TripDetailClient({
               {showAddFlight ? (
                 <form action={flightFormAction} className="mt-4 space-y-3">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <select
-                      name="direction"
-                      defaultValue="outbound"
-                      aria-label="Trecho do voo"
-                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-                    >
-                      <option value="outbound">Ida</option>
-                      <option value="return">Volta</option>
-                      <option value="connection">Conexão</option>
-                    </select>
-                    <input
-                      name="airline"
-                      required
-                      placeholder="Companhia (ex.: TAP)"
-                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-                    />
-                    <input
-                      name="flightNumber"
-                      required
-                      placeholder="Voo (ex.: TP 082)"
-                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-                    />
-                    <input
-                      name="departureAirport"
-                      required
-                      placeholder="Origem (ex.: GRU)"
-                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
-                    />
-                    <input
-                      name="arrivalAirport"
-                      required
-                      placeholder="Destino (ex.: LIS)"
-                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
-                    />
-                    <input
-                      name="bookingReference"
-                      placeholder="Localizador"
-                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
-                    />
-                    <input
-                      name="departureAt"
-                      placeholder="Saída (ex.: 11/09 16:40)"
-                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-                    />
-                    <input
-                      name="arrivalAt"
-                      placeholder="Chegada (ex.: 12/09 06:25)"
-                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-                    />
-                    <input
-                      name="baggageAllowance"
-                      placeholder="Bagagem (ex.: 23kg + 10kg)"
-                      className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-                    />
+                    <div>
+                      <label htmlFor="flight-dir" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Trecho
+                      </label>
+                      <select
+                        id="flight-dir"
+                        name="direction"
+                        defaultValue="outbound"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                      >
+                        <option value="outbound">Ida</option>
+                        <option value="return">Volta</option>
+                        <option value="connection">Conexão</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="flight-airline" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Companhia *
+                      </label>
+                      <input
+                        id="flight-airline"
+                        name="airline"
+                        required
+                        autoComplete="off"
+                        placeholder="Ex.: TAP…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="flight-num" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Número do voo *
+                      </label>
+                      <input
+                        id="flight-num"
+                        name="flightNumber"
+                        required
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="Ex.: TP 082…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="flight-dep-airport" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Aeroporto origem *
+                      </label>
+                      <input
+                        id="flight-dep-airport"
+                        name="departureAirport"
+                        required
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="Ex.: GRU…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="flight-arr-airport" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Aeroporto destino *
+                      </label>
+                      <input
+                        id="flight-arr-airport"
+                        name="arrivalAirport"
+                        required
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="Ex.: LIS…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="flight-ref" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Localizador
+                      </label>
+                      <input
+                        id="flight-ref"
+                        name="bookingReference"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="Ex.: ABC123…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="flight-dep-at" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Horário de saída
+                      </label>
+                      <input
+                        id="flight-dep-at"
+                        name="departureAt"
+                        autoComplete="off"
+                        placeholder="Ex.: 11/09 16:40…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="flight-arr-at" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Horário de chegada
+                      </label>
+                      <input
+                        id="flight-arr-at"
+                        name="arrivalAt"
+                        autoComplete="off"
+                        placeholder="Ex.: 12/09 06:25…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="flight-baggage" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Franquia de bagagem
+                      </label>
+                      <input
+                        id="flight-baggage"
+                        name="baggageAllowance"
+                        autoComplete="off"
+                        placeholder="Ex.: 23kg + 10kg…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                      />
+                    </div>
                   </div>
                   {flightFormState.error ? (
-                    <p className="text-sm font-medium text-[var(--vitrip-danger)]">
+                    <p role="alert" className="text-sm font-medium text-[var(--vitrip-danger)]">
                       {flightFormState.error}
                     </p>
                   ) : null}
                   <button
                     type="submit"
                     disabled={flightFormPending}
+                    aria-busy={flightFormPending}
                     className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
                   >
-                    {flightFormPending ? "Salvando..." : "Salvar voo"}
+                    {flightFormPending ? "Salvando…" : "Salvar voo"}
                   </button>
                 </form>
               ) : null}
@@ -327,59 +452,113 @@ export function TripDetailClient({
                 className="vitrip-card space-y-3 rounded-2xl p-5"
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <input
-                    name="optionLabel"
-                    required
-                    defaultValue={nextHotelOptionLabel(trip.hotelOptions)}
-                    placeholder="Letra (A, B, C)"
-                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
-                  />
-                  <input
-                    name="hotelName"
-                    required
-                    placeholder="Nome do hotel *"
-                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
-                  />
-                  <input
-                    name="address"
-                    placeholder="Endereço completo"
-                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm sm:col-span-2"
-                  />
-                  <input
-                    name="mealPlan"
-                    placeholder="Regime (ex.: Café da manhã)"
-                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm"
-                  />
-                  <input
-                    name="latitude"
-                    type="number"
-                    step="any"
-                    placeholder="Latitude (opcional)"
-                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-                  />
-                  <input
-                    name="longitude"
-                    type="number"
-                    step="any"
-                    placeholder="Longitude (opcional)"
-                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-                  />
-                  <input
-                    name="priceTotal"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Preço total"
-                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
-                  />
-                  <input
-                    name="currency"
-                    defaultValue="BRL"
-                    maxLength={3}
-                    placeholder="Moeda (BRL/EUR/USD)"
-                    className="vitrip-input min-h-11 rounded-xl px-3 text-sm uppercase"
-                  />
-                  <label className="vitrip-input flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium">
+                  <div>
+                    <label htmlFor="hotel-opt" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                      Opção (A, B, C) *
+                    </label>
+                    <input
+                      id="hotel-opt"
+                      name="optionLabel"
+                      required
+                      autoComplete="off"
+                      defaultValue={nextHotelOptionLabel(trip.hotelOptions)}
+                      placeholder="Ex.: A…"
+                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="hotel-name" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                      Nome do hotel *
+                    </label>
+                    <input
+                      id="hotel-name"
+                      name="hotelName"
+                      required
+                      autoComplete="off"
+                      placeholder="Ex.: Hotel Avenida Palace…"
+                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="hotel-addr" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                      Endereço completo
+                    </label>
+                    <input
+                      id="hotel-addr"
+                      name="address"
+                      autoComplete="off"
+                      placeholder="Ex.: Rua 1º de Dezembro, 123…"
+                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="hotel-meal" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                      Regime
+                    </label>
+                    <input
+                      id="hotel-meal"
+                      name="mealPlan"
+                      autoComplete="off"
+                      placeholder="Ex.: Café da manhã…"
+                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="hotel-lat" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                      Latitude (opcional)
+                    </label>
+                    <input
+                      id="hotel-lat"
+                      name="latitude"
+                      type="number"
+                      step="any"
+                      placeholder="Ex.: 38.7155…"
+                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="hotel-lng" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                      Longitude (opcional)
+                    </label>
+                    <input
+                      id="hotel-lng"
+                      name="longitude"
+                      type="number"
+                      step="any"
+                      placeholder="Ex.: -9.1419…"
+                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="hotel-price" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                      Preço total
+                    </label>
+                    <input
+                      id="hotel-price"
+                      name="priceTotal"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="Ex.: 890.00…"
+                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="hotel-curr" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                      Moeda
+                    </label>
+                    <input
+                      id="hotel-curr"
+                      name="currency"
+                      defaultValue="BRL"
+                      maxLength={3}
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="BRL/EUR/USD…"
+                      className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
+                    />
+                  </div>
+                  <label className="vitrip-input flex min-h-11 cursor-pointer items-center gap-2 self-end rounded-xl px-3 text-sm font-medium">
                     <input
                       type="checkbox"
                       name="isSelected"
@@ -389,23 +568,30 @@ export function TripDetailClient({
                     Marcar como selecionada
                   </label>
                 </div>
-                <textarea
-                  name="notes"
-                  rows={2}
-                  placeholder="Prós, contras, distância do metrô, escadas..."
-                  className="vitrip-input w-full rounded-xl p-3 text-sm"
-                />
+                <div>
+                  <label htmlFor="hotel-notes" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                    Observações do hotel
+                  </label>
+                  <textarea
+                    id="hotel-notes"
+                    name="notes"
+                    rows={2}
+                    placeholder="Prós, contras, distância do metrô, escadas…"
+                    className="vitrip-input w-full rounded-xl p-3 text-sm"
+                  />
+                </div>
                 {hotelFormState.error ? (
-                  <p className="text-sm font-medium text-[var(--vitrip-danger)]">
+                  <p role="alert" className="text-sm font-medium text-[var(--vitrip-danger)]">
                     {hotelFormState.error}
                   </p>
                 ) : null}
                 <button
                   type="submit"
                   disabled={hotelFormPending}
+                  aria-busy={hotelFormPending}
                   className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
                 >
-                  {hotelFormPending ? "Salvando..." : "Salvar opção"}
+                  {hotelFormPending ? "Salvando…" : "Salvar opção"}
                 </button>
               </form>
             ) : null}

@@ -79,9 +79,24 @@ export function TripTravelersTab({
         </h2>
 
         {linkedTravelers.length === 0 ? (
-          <p className="vitrip-card mt-2 rounded-2xl border-dashed p-5 text-sm text-[var(--vitrip-muted)]">
-            Nenhum viajante vinculado a esta viagem ainda.
-          </p>
+          <div className="vitrip-card mt-2 rounded-2xl border-dashed p-6 text-center">
+            <p className="text-sm font-semibold text-[var(--vitrip-text)]">
+              Nenhum viajante vinculado a esta viagem
+            </p>
+            <p className="mx-auto mt-1 max-w-md text-xs text-[var(--vitrip-muted)]">
+              Vincular personas ajuda a IA a adaptar o ritmo físico, alertas de escadarias e restaurantes ao perfil de quem vai viajar.
+            </p>
+            {available.length === 0 ? (
+              <Link
+                href="/travelers"
+                prefetch={true}
+                className="vitrip-press mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Criar primeira persona
+              </Link>
+            ) : null}
+          </div>
         ) : (
           <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
             {linkedTravelers.map((t) => (

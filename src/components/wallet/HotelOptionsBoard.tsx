@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircle2, ChevronDown, MapPin, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, MapPin } from "lucide-react";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import {
   buildGoogleMapsUrl,
   formatCurrencyValue,
@@ -128,21 +129,20 @@ export function HotelOptionsBoard({
                   className="vitrip-press flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#0066CC] px-3 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
                 >
                   {isBusy
-                    ? "Selecionando..."
+                    ? "Selecionando…"
                     : `Selecionar Opção ${option.optionLabel}`}
                 </button>
               )}
 
               {onDelete ? (
-                <button
-                  type="button"
+                <ConfirmActionButton
+                  label={`Remover opção ${option.optionLabel}`}
+                  confirmLabel="Remover"
+                  ariaLabel={`Remover opção ${option.optionLabel}`}
+                  iconOnly
                   disabled={isBusy}
-                  onClick={() => onDelete(option.id)}
-                  className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)] disabled:opacity-50"
-                  aria-label={`Remover opção ${option.optionLabel}`}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
+                  onConfirm={() => onDelete(option.id)}
+                />
               ) : null}
             </div>
           </article>

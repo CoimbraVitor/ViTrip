@@ -68,6 +68,8 @@
   html {
     background-color: var(--vitrip-bg);
     color: var(--vitrip-text);
+    scroll-padding-top: 76px;
+    scroll-padding-bottom: 84px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -96,6 +98,27 @@
       "Inter", ui-sans-serif, system-ui, sans-serif;
     text-wrap: balance;
     letter-spacing: -0.02em;
+    scroll-margin-top: 84px;
+  }
+
+  section[id] {
+    scroll-margin-top: 84px;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  select,
+  select option {
+    background-color: var(--vitrip-surface);
+    color: var(--vitrip-text);
   }
 
   p,

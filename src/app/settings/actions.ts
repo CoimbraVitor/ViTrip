@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { byokKeySchema } from "@/application/phase3-schemas";
 import { encryptSecret, maskApiKeyLast4 } from "@/infrastructure/security/crypto";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
@@ -68,4 +68,66 @@ export async function clearByokKeyAction(): Promise<void> {
   const repo = new SupabaseUserSettingsRepository(supabase);
   await repo.clearEncryptedKey(user.id);
   revalidatePath("/settings");
+}
+
+const updatePasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(6, "A nova senha precisa ter pelo menos 6 caracteres.")
+      .max(128, "A senha pode ter no máximo 128 caracteres."),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "As senhas digitadas não coincidem.",
+    path: ["confirmPassword"],
+  });
+
+export async function updatePasswordAction(
+  _prevState: SettingsActionState,
+  formData: FormData
+): Promise<SettingsActionState> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  try {
+    const parsed = updatePasswordSchema.parse({
+      password: String(formData.get("password") ?? ""),
+      confirmPassword: String(formData.get("confirmPassword") ?? ""),
+    });
+
+    const { error } = await supabase.auth.updateUser({
+      password: parsed.password,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        error: error.message || "Não foi possível atualizar sua senha agora.",
+        message: null,
+      };
+    }
+
+    return {
+      ok: true,
+      error: null,
+      message: "Senha atualizada com sucesso.",
+    };
+  } catch (err) {
+    if (err instanceof ZodError) {
+      return {
+        ok: false,
+        error: err.issues[0]?.message ?? "Verifique os campos de senha.",
+        message: null,
+      };
+    }
+    return {
+      ok: false,
+      error: "Erro inesperado ao atualizar a senha. Tente novamente.",
+      message: null,
+    };
+  }
 }
