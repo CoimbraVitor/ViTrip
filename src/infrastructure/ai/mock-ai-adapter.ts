@@ -40,7 +40,7 @@ export class MockAiAdapter implements AiProviderPort {
         description: `Foram detectados viajantes com perfil de baixo esforço físico no roteiro de ${context.destination}. Trechos com escadarias ou ladeiras exigem alternativa planejada.`,
         recommendation:
           "Priorize elevadores públicos, transporte por aplicativo (Uber) nos trechos de subida e reserve pausas de 20 minutos em cafés planos.",
-        sources: [{ title: "IA Auditora (MOCK_AI — Perfil de Mobilidade)", url: "" }],
+        sources: [{ title: "Perfil de mobilidade (modo simulado)", url: "" }],
       });
     }
 
@@ -67,7 +67,7 @@ export class MockAiAdapter implements AiProviderPort {
         description: `Cruzando os interesses (${thematicTraveler.professionInterests}) com ${context.destination}, há museus e cafés históricos altamente aderentes ao perfil.`,
         recommendation:
           "Reserve um bloco tranquilo de 2h no meio da tarde para uma visita cultural ligada a esse interesse.",
-        sources: [{ title: "IA Auditora (MOCK_AI — Personas)", url: "" }],
+        sources: [{ title: "Perfis dos viajantes (modo simulado)", url: "" }],
       });
     }
 
@@ -80,7 +80,7 @@ export class MockAiAdapter implements AiProviderPort {
         "Compre ingressos oficiais com horário marcado antes do embarque e valide feriados locais na semana da viagem.",
       sources: [
         {
-          title: "Google Search Grounding (Simulado — MOCK_AI=true)",
+          title: "Google Search Grounding (modo simulado)",
           url: "https://www.google.com/search",
         },
       ],
@@ -171,7 +171,7 @@ export class MockAiAdapter implements AiProviderPort {
           personaHighlights:
             "Universidade mais antiga da Europa (1088), teatros anatômicos históricos e trattorias autênticas sem armadilhas turísticas.",
           mobilityFit:
-            "Centro histórico plano e quase inteiramente coberto por pórticos sombreados — ideal para caminhar sem esforço.",
+            "Centro histórico plano e quase inteiramente coberto por pórticos sombreados, ideal para caminhar sem esforço.",
         },
       ];
     }

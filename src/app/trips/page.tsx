@@ -49,11 +49,11 @@ export default async function TripsPage() {
       <main className="mx-auto max-w-5xl px-4 py-6 pb-16">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
-              Minhas Viagens
+            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+              Minhas viagens
             </h1>
             <p className="mt-1 text-sm text-[#475569]">
-              Organize cotações A/B/C, voos, seguro e carteira de cada viagem anual.
+              Cotações de hotel, voos, mapa e documentos de cada viagem.
             </p>
           </div>
           <NewTripForm />
@@ -62,33 +62,27 @@ export default async function TripsPage() {
         {loadError ? (
           <div
             role="alert"
-            className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950"
+            className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
           >
-            <p className="font-bold">Atenção ao banco de dados</p>
+            <p className="font-semibold">Erro ao consultar viagens</p>
             <p className="mt-1">{loadError}</p>
-            <p className="mt-2 text-xs">
-              Verifique se a migration da Fase 1 (
-              <code>supabase/migrations/202612060001_phase1_foundation.sql</code>)
-              já foi aplicada no projeto Supabase.
-            </p>
           </div>
         ) : null}
 
         {!loadError && trips.length === 0 ? (
-          <section className="mt-8 rounded-2xl border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-8 text-center">
-            <h2 className="text-lg font-bold text-[#0F172A]">
-              Nenhuma viagem cadastrada ainda
+          <section className="mt-8 rounded-xl border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-8 text-center">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              Nenhuma viagem cadastrada
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-[#475569]">
-              Clique em <strong>Nova Viagem</strong> acima para cadastrar sua primeira viagem ou explore a{" "}
-              <Link
-                href="/demo"
-                className="font-bold text-[#0F4C5C] underline underline-offset-2"
-              >
-                demonstração de Lisboa
-              </Link>
-              .
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-[#475569]">
+              Clique em Nova Viagem para começar ou veja o exemplo pronto de Lisboa e Sintra.
             </p>
+            <Link
+              href="/demo"
+              className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-4 text-sm font-semibold text-[#0F4C5C] transition-colors hover:bg-[#F8F9FA]"
+            >
+              Abrir demonstração
+            </Link>
           </section>
         ) : null}
 
@@ -100,29 +94,29 @@ export default async function TripsPage() {
                 <Link
                   key={trip.id}
                   href={`/trips/${trip.id}`}
-                  className="group flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs transition hover:border-[#0F4C5C] hover:shadow-md"
+                  className="group flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 transition-colors hover:border-[#0F4C5C]"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#0F4C5C]/10 px-3 py-1 text-xs font-bold text-[#0F4C5C]">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#0F4C5C]">
                         {STATUS_LABEL[trip.status] ?? trip.status}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#475569]">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#475569]">
                         <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
                         {formatTripDateRange(trip.startDate, trip.endDate)}
                       </span>
                     </div>
 
-                    <h2 className="mt-3 text-lg font-bold text-[#0F172A] group-hover:text-[#0F4C5C]">
+                    <h2 className="mt-2 text-lg font-bold text-[#0F172A] transition-colors group-hover:text-[#0F4C5C]">
                       {trip.title}
                     </h2>
                     <p className="text-sm text-[#475569]">
                       {trip.destination}
-                      {trip.country ? ` • ${trip.country}` : ""}
+                      {trip.country ? `, ${trip.country}` : ""}
                     </p>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 text-xs font-semibold text-[#475569]">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 text-xs font-medium text-[#475569]">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="inline-flex items-center gap-1">
                         <Building2 className="h-3.5 w-3.5 text-[#0F4C5C]" aria-hidden="true" />

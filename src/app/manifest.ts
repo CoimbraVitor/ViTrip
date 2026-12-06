@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ViTrip — Gestão Inteligente de Viagens",
+    name: "ViTrip · Gestão de Viagens",
     short_name: "ViTrip",
     description:
       "Carteira de viagem offline, cotações A/B/C, mapas gratuitos OpenStreetMap, personas e IA auditora.",

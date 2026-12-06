@@ -3,9 +3,9 @@ import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ViTrip — Gestão Inteligente de Viagens",
+  title: "ViTrip · Gestão de Viagens",
   description:
-    "Planejamento inteligente de viagens Mobile-First com carteira offline, cotações comparáveis, personas e roteiros sob medida.",
+    "Caderno de viagem Mobile-First com carteira offline, cotações de hotéis, mapa gratuito e roteiros sob medida.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

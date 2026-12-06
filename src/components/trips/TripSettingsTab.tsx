@@ -126,7 +126,7 @@ export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
           </p>
         ) : null}
         {walletFormState.ok ? (
-          <p className="text-sm font-semibold text-emerald-800">
+          <p className="text-sm font-semibold text-[#0F4C5C]">
             Dados salvos com sucesso.
           </p>
         ) : null}

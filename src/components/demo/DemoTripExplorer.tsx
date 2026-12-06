@@ -1,15 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  AlertTriangle,
-  Building2,
-  Info,
-  Map,
-  Sparkles,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import type { DemoTripBundle } from "@/domain/demo";
 import { MOBILITY_LABELS } from "@/domain/traveler";
 import {
@@ -45,40 +37,33 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 pb-16">
-      {/* Hero Trip Banner */}
-      <section className="rounded-2xl bg-[#0F4C5C] p-5 text-white shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Demonstração interativa • Dados fictícios • 0 tokens
-          </span>
-          <span className="text-xs font-semibold text-white/90">
-            {formatTripDateRange(liveTrip.startDate, liveTrip.endDate)}
-          </span>
-        </div>
-
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
+      {/* Focused Hero Banner — no floating eyebrow kicker above H1 */}
+      <section className="rounded-xl bg-[#0F4C5C] p-5 text-white sm:p-6">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
           {liveTrip.title}
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-white/90">
+        <p className="mt-1 text-sm font-medium text-white/85">
+          {formatTripDateRange(liveTrip.startDate, liveTrip.endDate)} · Viagem fictícia de exemplo
+        </p>
+        <p className="mt-2.5 max-w-2xl text-sm text-white/90">
           {liveTrip.notes}
         </p>
       </section>
 
-      {/* Primary Mobile-First Tab Bar */}
+      {/* Clean horizontal underline tab bar (mobile scroll-safe, zero chunky grids) */}
       <nav
         aria-label="Seções da viagem de demonstração"
-        className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5"
+        className="vitrip-tabs-scroll mt-5 flex gap-1 border-b border-[#E2E8F0]"
       >
         {(
           [
-            { id: "wallet", label: "Carteira", icon: Wallet },
-            { id: "hotels", label: "Hotéis (A/B/C)", icon: Building2 },
-            { id: "itinerary", label: "Mapa & Comida", icon: Map },
-            { id: "personas", label: "Personas & IA", icon: Users },
-            { id: "nextTrip", label: "Próxima Viagem", icon: Sparkles },
+            { id: "wallet", label: "Carteira" },
+            { id: "hotels", label: "Hotéis (A/B/C)" },
+            { id: "itinerary", label: "Mapa & Comida" },
+            { id: "personas", label: "Personas & IA" },
+            { id: "nextTrip", label: "Próxima Viagem" },
           ] as const
-        ).map(({ id, label, icon: Icon }) => {
+        ).map(({ id, label }) => {
           const active = activeTab === id;
           return (
             <button
@@ -86,14 +71,13 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
               type="button"
               onClick={() => setActiveTab(id)}
               aria-pressed={active}
-              className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${
+              className={`min-h-11 shrink-0 snap-start border-b-2 px-3.5 text-sm font-semibold transition-colors ${
                 active
-                  ? "bg-[#0F4C5C] text-white shadow-xs"
-                  : "border border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:bg-[#F8F9FA]"
+                  ? "border-[#0F4C5C] text-[#0F4C5C]"
+                  : "border-transparent text-[#475569] hover:text-[#0F172A]"
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{label}</span>
+              {label}
             </button>
           );
         })}
@@ -110,9 +94,9 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
         {activeTab === "hotels" ? (
           <div className="space-y-4">
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3 text-sm text-[#475569]">
-              Teste trocar entre <strong>Opção A, B e C</strong> abaixo — o hotel ativo na <strong>Carteira</strong> e o pino do hotel no <strong>Mapa</strong> atualizam instantaneamente sem consumir tokens.
-            </div>
+            <p className="text-sm text-[#475569]">
+              Troque entre Opção A, B e C abaixo para atualizar o hotel na Carteira e o pino no Mapa.
+            </p>
             <HotelOptionsBoard
               options={hotelOptions}
               onSelect={handleSelectHotel}
@@ -131,39 +115,39 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                 id="demo-personas-heading"
                 className="text-base font-bold text-[#0F172A]"
               >
-                Viajantes (Personas Fictícias)
+                Viajantes
               </h2>
               <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                 {bundle.travelers.map((t) => (
                   <article
                     key={t.id}
-                    className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs"
+                    className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-lg font-bold text-[#0F172A]">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="text-base font-bold text-[#0F172A]">
                         {t.name}, {t.age} anos
                       </h3>
-                      <span className="rounded-full bg-[#0F4C5C]/10 px-3 py-1 text-xs font-bold text-[#0F4C5C]">
+                      <span className="text-xs font-semibold text-[#0F4C5C]">
                         {MOBILITY_LABELS[t.mobilityLevel]}
                       </span>
                     </div>
                     <dl className="mt-3 space-y-2 text-sm">
                       <div>
-                        <dt className="text-xs font-bold text-[#475569]">
-                          Profissão &amp; Interesses
+                        <dt className="text-xs font-medium text-[#475569]">
+                          Interesses
                         </dt>
                         <dd className="text-[#0F172A]">
                           {t.professionInterests}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-bold text-[#475569]">
+                        <dt className="text-xs font-medium text-[#475569]">
                           Mobilidade
                         </dt>
                         <dd className="text-[#0F172A]">{t.mobilityNotes}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-bold text-[#475569]">
+                        <dt className="text-xs font-medium text-[#475569]">
                           Alimentação
                         </dt>
                         <dd className="text-[#0F172A]">
@@ -181,7 +165,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                 id="demo-alerts-heading"
                 className="text-base font-bold text-[#0F172A]"
               >
-                Alertas da IA Auditora (Simulados — 0 tokens)
+                Alertas do roteiro
               </h2>
               <div className="mt-3 space-y-3">
                 {bundle.alerts.map((alert) => {
@@ -189,36 +173,36 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                   return (
                     <article
                       key={alert.id}
-                      className={`rounded-2xl border p-5 ${
+                      className={`rounded-xl border p-4 ${
                         isWarn
-                          ? "border-[#E36414]/40 bg-[#FFF4EC]"
-                          : "border-[#0F4C5C]/25 bg-[#FFFFFF]"
+                          ? "border-[#E36414]/35 bg-[#FFF4EC]"
+                          : "border-[#E2E8F0] bg-[#FFFFFF]"
                       }`}
                     >
-                      <div className="flex items-start gap-3">
+                      <div className="flex items-start gap-2.5">
                         {isWarn ? (
                           <AlertTriangle
-                            className="mt-0.5 h-5 w-5 shrink-0 text-[#B84B0A]"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[#B84B0A]"
                             aria-hidden="true"
                           />
                         ) : (
                           <Info
-                            className="mt-0.5 h-5 w-5 shrink-0 text-[#0F4C5C]"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[#0F4C5C]"
                             aria-hidden="true"
                           />
                         )}
-                        <div className="space-y-1.5">
-                          <h3 className="text-base font-bold text-[#0F172A]">
+                        <div className="space-y-1">
+                          <h3 className="text-sm font-bold text-[#0F172A]">
                             {alert.title}
                           </h3>
                           <p className="text-sm text-[#0F172A]">
                             {alert.description}
                           </p>
-                          <p className="text-sm font-semibold text-[#0F4C5C]">
-                            Recomendação: {alert.recommendation}
+                          <p className="text-xs font-semibold text-[#0F4C5C]">
+                            Sugestão: {alert.recommendation}
                           </p>
-                          <p className="text-xs font-medium text-[#475569]">
-                            Fonte: {alert.sourceLabel}
+                          <p className="text-xs text-[#475569]">
+                            {alert.sourceLabel}
                           </p>
                         </div>
                       </div>

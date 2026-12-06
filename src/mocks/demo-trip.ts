@@ -8,7 +8,7 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
   trip: {
     id: "demo-lisboa-4d",
     userId: "demo-user",
-    title: "Lisboa & Sintra — 4 Dias",
+    title: "Lisboa e Sintra, 4 dias",
     destination: "Lisboa & Sintra",
     country: "Portugal",
     startDate: "2026-09-12",
@@ -134,7 +134,7 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
         "O trajeto a pé da Baixa até o Castelo de São Jorge possui inclinação forte e calçamento irregular de paralelepípedos, desconfortável para Helena (58 anos).",
       recommendation:
         "Suba gratuitamente pelos Elevadores da Baixa (Rua dos Fanqueiros) + Elevador do Castelo, ou peça um Uber até o Largo do Chão do Loureiro e desça caminhando com calma.",
-      sourceLabel: "IA Auditora (Simulado — Perfil de Mobilidade)",
+      sourceLabel: "Perfil de mobilidade (exemplo)",
     },
     {
       id: "demo-alert-persona",
@@ -142,10 +142,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
       severity: "info",
       title: "Parada temática sugerida para Helena (Psicologia & Literatura)",
       description:
-        "A poucos metros do Hotel Chiado Terraço fica o Café A Brasileira, ponto de encontro de Fernando Pessoa — excelente gancho sobre subjetividade e heterônimos.",
+        "A poucos metros do Hotel Chiado Terraço fica o Café A Brasileira, ponto de encontro de Fernando Pessoa e ótimo gancho sobre subjetividade e heterônimos.",
       recommendation:
         "Incluir café da manhã tardio no Chiado e visita à Casa Fernando Pessoa no Dia 4 (acesso 100% plano por táxi/elétrico).",
-      sourceLabel: "IA Auditora (Simulado — Cruzamento de Personas)",
+      sourceLabel: "Interesses dos viajantes (exemplo)",
     },
     {
       id: "demo-alert-sintra",
@@ -156,7 +156,7 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
         "Em setembro há alta procura em Sintra e bilhetes presenciais costumam esgotar antes das 11h. A subida a pé da vila até o palácio leva ~50 min em ladeira forte.",
       recommendation:
         "Reserve o slot das 09h30 online e utilize o ônibus circular 434 na saída da estação de trem de Sintra.",
-      sourceLabel: "IA Auditora (Simulado — Grounding Sazonal)",
+      sourceLabel: "Verificação sazonal (exemplo)",
     },
   ],
   days: [
@@ -171,7 +171,7 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
           orderIndex: 1,
           name: "Praça do Comércio & Arco da Rua Augusta",
           description: "Antigo porto real voltado para o rio Tejo, totalmente plano e fotogênico.",
-          bestTimeToVisit: "09h30 – 11h00 (luz lateral ideal para fotos)",
+          bestTimeToVisit: "09h30 às 11h00 (luz lateral ideal para fotos)",
           curiosities:
             "Reconstruída pelo Marquês de Pombal após o grande terremoto de 1755 com um dos primeiros projetos antissísmicos da Europa.",
           physicalEffortWarning: null,
@@ -219,7 +219,7 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
           orderIndex: 2,
           name: "Chiado & Café A Brasileira",
           description: "Bairro literário ao lado do hotel selecionado, com livraria Bertrand (1732).",
-          bestTimeToVisit: "15h30 – 17h30",
+          bestTimeToVisit: "15h30 às 17h30",
           curiosities:
             "A Livraria Bertrand, a 90 metros dali, detém o recorde Guinness de livraria em funcionamento mais antiga do mundo.",
           physicalEffortWarning: null,
@@ -275,7 +275,7 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
           orderIndex: 1,
           name: "Castelo de São Jorge & Miradouro de Santa Luzia",
           description: "Fortaleza moura do século XI com vista 360° sobre Lisboa e o Tejo.",
-          bestTimeToVisit: "09h00 – 11h00 (antes das excursões)",
+          bestTimeToVisit: "09h00 às 11h00 (antes das excursões)",
           curiosities:
             "As ruínas do núcleo arqueológico mostram vestígios fenícios, romanos e islâmicos no mesmo terreno.",
           physicalEffortWarning:
@@ -389,7 +389,7 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
           orderIndex: 1,
           name: "Mosteiro dos Jerónimos & Torre de Belém",
           description: "Patrimônio da UNESCO totalmente plano com jardins amplos à beira-rio.",
-          bestTimeToVisit: "09h30 – 12h00",
+          bestTimeToVisit: "09h30 às 12h00",
           curiosities:
             "Financiado com o imposto sobre as especiarias trazidas da Índia no século XVI.",
           physicalEffortWarning: null,

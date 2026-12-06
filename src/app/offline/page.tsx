@@ -32,12 +32,12 @@ export default function OfflineWalletPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/demo"
-          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[#0F4C5C] hover:underline"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0F4C5C] transition-colors hover:text-[#0A3642]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Voltar ao ViTrip
         </Link>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0F4C5C] px-3 py-1 text-xs font-bold text-white">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F4C5C] px-2.5 py-1 text-xs font-semibold text-white">
           <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
           Carteira Offline (PWA)
         </span>
@@ -49,13 +49,10 @@ export default function OfflineWalletPage() {
         </p>
       ) : cachedTrip ? (
         <div className="mt-4 space-y-4">
-          <section className="rounded-2xl bg-[#0F4C5C] p-5 text-white">
-            <p className="text-xs font-semibold text-white/90">
-              {formatTripDateRange(cachedTrip.startDate, cachedTrip.endDate)}
-            </p>
-            <h1 className="mt-1 text-2xl font-extrabold">{cachedTrip.title}</h1>
-            <p className="mt-1 text-xs text-white/90">
-              Última Carteira de Viagem sincronizada localmente para consulta sem internet.
+          <section className="rounded-xl bg-[#0F4C5C] p-5 text-white">
+            <h1 className="text-2xl font-bold">{cachedTrip.title}</h1>
+            <p className="mt-1 text-xs font-medium text-white/90">
+              {formatTripDateRange(cachedTrip.startDate, cachedTrip.endDate)} · Última carteira salva para uso sem internet
             </p>
           </section>
           <TravelWalletSection trip={cachedTrip} />

@@ -25,7 +25,7 @@ function TravelerFormCard({
   const [state, formAction, pending] = useActionState(actionFn, initialState);
 
   return (
-    <section className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-sm">
+    <section className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-bold text-[#0F172A]">
           {editing ? `Editar persona: ${editing.name}` : "Novo perfil de viajante"}
@@ -240,14 +240,14 @@ export function TravelersManager({
           {travelers.map((t) => (
             <article
               key={t.id}
-              className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs"
+              className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-lg font-bold text-[#0F172A]">
                     {t.name}, {t.age} anos
                   </h2>
-                  <span className="rounded-full bg-[#0F4C5C]/10 px-3 py-1 text-xs font-bold text-[#0F4C5C]">
+                  <span className="text-xs font-semibold text-[#0F4C5C]">
                     {MOBILITY_LABELS[t.mobilityLevel]}
                   </span>
                 </div>

@@ -36,8 +36,11 @@ export function PwaRegistrar() {
     >
       <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>Modo offline detectado.</span>
-      <Link href="/offline" className="underline underline-offset-2">
-        Abrir Carteira Offline salva
+      <Link
+        href="/offline"
+        className="rounded bg-white/15 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/25"
+      >
+        Abrir Carteira Offline
       </Link>
     </div>
   );

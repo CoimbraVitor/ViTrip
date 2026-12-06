@@ -18,7 +18,7 @@ export function NewTripForm() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#C2510E] px-4 text-sm font-bold text-white shadow-xs transition hover:bg-[#A3420A]"
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#C2510E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#A3420A]"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
         Nova Viagem
@@ -29,7 +29,7 @@ export function NewTripForm() {
   return (
     <section
       aria-labelledby="new-trip-heading"
-      className="w-full rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-sm"
+      className="w-full rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id="new-trip-heading" className="text-lg font-bold text-[#0F172A]">

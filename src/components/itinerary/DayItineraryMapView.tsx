@@ -1,14 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  AlertTriangle,
-  CalendarDays,
-  Car,
-  MapPin,
-  Trash2,
-  Utensils,
-} from "lucide-react";
+import { AlertTriangle, Car, MapPin, Trash2 } from "lucide-react";
 import {
   DINING_CATEGORY_LABELS,
   filterDiningByCategory,
@@ -94,8 +87,8 @@ export function DayItineraryMapView({
 
   if (!currentDay) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-6 text-center text-sm text-[#475569]">
-        Nenhum dia de roteiro cadastrado ainda. Crie o Dia 1 para visualizar a rota no mapa e sugestões de alimentação.
+      <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-6 text-center text-sm text-[#475569]">
+        Nenhum dia cadastrado ainda. Crie o Dia 1 para ver a rota no mapa e onde comer por perto.
       </div>
     );
   }
@@ -109,39 +102,38 @@ export function DayItineraryMapView({
 
   return (
     <div className="space-y-5">
-      {/* Day Selector */}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Dias do roteiro">
-        {days.map((day) => (
-          <button
-            key={day.dayNumber}
-            type="button"
-            role="tab"
-            aria-selected={currentDay.dayNumber === day.dayNumber}
-            onClick={() => selectDay(day.dayNumber)}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-bold transition ${
-              currentDay.dayNumber === day.dayNumber
-                ? "bg-[#0F4C5C] text-white"
-                : "border border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:bg-[#F8F9FA]"
-            }`}
-          >
-            <CalendarDays className="h-4 w-4" aria-hidden="true" />
-            Dia {day.dayNumber}
-          </button>
-        ))}
-      </div>
-
-      {/* Anti-McDonald's Food Filter */}
-      <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-4">
-        <div className="flex items-center gap-2">
-          <Utensils className="h-4 w-4 text-[#0F4C5C]" aria-hidden="true" />
-          <p className="text-xs font-bold tracking-wide text-[#475569] uppercase">
-            Combate ao &ldquo;Efeito McDonald&apos;s&rdquo; — Filtrar onde comer (mapa + cards)
-          </p>
+      {/* Compact controls bar: Day selector + Dining category filter */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className="flex flex-wrap gap-1.5"
+          role="tablist"
+          aria-label="Dias do roteiro"
+        >
+          {days.map((day) => (
+            <button
+              key={day.dayNumber}
+              type="button"
+              role="tab"
+              aria-selected={currentDay.dayNumber === day.dayNumber}
+              onClick={() => selectDay(day.dayNumber)}
+              className={`min-h-11 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+                currentDay.dayNumber === day.dayNumber
+                  ? "bg-[#0F4C5C] text-white"
+                  : "border border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:bg-[#F8F9FA]"
+              }`}
+            >
+              Dia {day.dayNumber}
+            </button>
+          ))}
         </div>
-        <div className="mt-2.5 flex flex-wrap gap-2">
+
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          aria-label="Filtrar onde comer por categoria"
+        >
           {(
             [
-              { id: "all", label: "Todas" },
+              { id: "all", label: "Todos" },
               { id: "fast_food", label: "Fast Food" },
               { id: "cost_benefit", label: "Custo-Benefício" },
               { id: "must_try", label: "Indispensável" },
@@ -152,10 +144,10 @@ export function DayItineraryMapView({
               type="button"
               onClick={() => setFoodFilter(item.id)}
               aria-pressed={foodFilter === item.id}
-              className={`min-h-11 rounded-xl px-3.5 text-xs font-bold transition ${
+              className={`min-h-11 rounded-lg px-3 text-xs font-semibold transition-colors ${
                 foodFilter === item.id
                   ? "bg-[#C2510E] text-white"
-                  : "border border-[#CBD5E1] bg-[#F8F9FA] text-[#0F172A] hover:bg-[#FFFFFF]"
+                  : "border border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:bg-[#F8F9FA]"
               }`}
             >
               {item.label}
@@ -173,8 +165,8 @@ export function DayItineraryMapView({
         onSelectAttraction={setSelectedAttractionId}
       />
 
-      {/* Day Summary */}
-      <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+      {/* Day Header directly on canvas */}
+      <div className="pt-1">
         <h2 className="text-lg font-bold text-[#0F172A]">
           Dia {currentDay.dayNumber}: {currentDay.title}
         </h2>
@@ -183,10 +175,10 @@ export function DayItineraryMapView({
         ) : null}
       </div>
 
-      {/* Attractions */}
+      {/* Attractions — flat 1px cards, zero nested cards inside */}
       {currentDay.attractions.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-6 text-center text-sm text-[#475569]">
-          Nenhuma atração cadastrada neste dia ainda.
+        <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#FFFFFF] p-6 text-center text-sm text-[#475569]">
+          Nenhuma atração cadastrada neste dia.
         </div>
       ) : null}
 
@@ -201,36 +193,39 @@ export function DayItineraryMapView({
           <article
             key={attr.id}
             data-selected={isSelected ? "true" : "false"}
-            className={`rounded-2xl bg-[#FFFFFF] p-5 transition ${
+            className={`rounded-xl bg-[#FFFFFF] p-5 transition-colors ${
               isSelected
-                ? "border-2 border-[#0F4C5C] shadow-md ring-2 ring-[#E36414]/25"
-                : "border border-[#E2E8F0] shadow-xs"
+                ? "border-2 border-[#0F4C5C]"
+                : "border border-[#E2E8F0]"
             }`}
           >
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="flex items-start gap-3">
                 <button
                   type="button"
                   onClick={() => setSelectedAttractionId(attr.id)}
-                  className="inline-flex min-h-9 items-center gap-2 rounded-full bg-[#0F4C5C] px-3 text-xs font-bold text-white"
+                  aria-label={`Destacar parada ${attr.orderIndex} no mapa`}
+                  className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0F4C5C] text-xs font-bold text-white"
                 >
-                  <span>Parada #{attr.orderIndex}</span>
+                  {attr.orderIndex}
                 </button>
-                <h3 className="mt-2 text-lg font-bold text-[#0F172A]">
-                  {attr.name}
-                </h3>
-                {attr.description ? (
-                  <p className="mt-1 text-sm text-[#475569]">
-                    {attr.description}
-                  </p>
-                ) : null}
+                <div>
+                  <h3 className="text-base font-bold text-[#0F172A]">
+                    {attr.name}
+                  </h3>
+                  {attr.description ? (
+                    <p className="mt-1 text-sm text-[#475569]">
+                      {attr.description}
+                    </p>
+                  ) : null}
+                </div>
               </div>
 
               {onDeleteAttraction ? (
                 <button
                   type="button"
                   onClick={() => onDeleteAttraction(attr.id)}
-                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-red-200 text-red-700 hover:bg-red-50"
+                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-red-200 text-red-700 transition-colors hover:bg-red-50"
                   aria-label={`Remover atração ${attr.name}`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -239,35 +234,37 @@ export function DayItineraryMapView({
             </div>
 
             {attr.bestTimeToVisit || attr.curiosities ? (
-              <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+              <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-3.5 text-sm sm:grid-cols-2">
                 {attr.bestTimeToVisit ? (
-                  <div className="rounded-xl bg-[#F8F9FA] p-3">
-                    <span className="font-bold text-[#0F4C5C]">
-                      Melhor horário:
-                    </span>{" "}
-                    <span className="text-[#0F172A]">
+                  <div>
+                    <dt className="text-xs font-semibold text-[#0F4C5C]">
+                      Melhor horário
+                    </dt>
+                    <dd className="mt-0.5 text-xs text-[#0F172A]">
                       {attr.bestTimeToVisit}
-                    </span>
+                    </dd>
                   </div>
                 ) : null}
                 {attr.curiosities ? (
-                  <div className="rounded-xl bg-[#F8F9FA] p-3">
-                    <span className="font-bold text-[#0F4C5C]">
-                      Curiosidade:
-                    </span>{" "}
-                    <span className="text-[#0F172A]">{attr.curiosities}</span>
+                  <div>
+                    <dt className="text-xs font-semibold text-[#0F4C5C]">
+                      Curiosidade
+                    </dt>
+                    <dd className="mt-0.5 text-xs text-[#0F172A]">
+                      {attr.curiosities}
+                    </dd>
                   </div>
                 ) : null}
-              </div>
+              </dl>
             ) : null}
 
             {attr.physicalEffortWarning ? (
-              <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[#E36414]/40 bg-[#FFF4EC] p-3.5 text-sm text-[#0F172A]">
+              <div className="mt-3.5 flex items-start gap-2.5 rounded-lg bg-[#FFF4EC] p-3 text-sm text-[#0F172A]">
                 <AlertTriangle
                   className="mt-0.5 h-4 w-4 shrink-0 text-[#B84B0A]"
                   aria-hidden="true"
                 />
-                <p>
+                <p className="text-xs leading-relaxed">
                   <strong className="text-[#B84B0A]">
                     Alerta de esforço físico:
                   </strong>{" "}
@@ -285,7 +282,7 @@ export function DayItineraryMapView({
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0F4C5C] px-4 text-xs font-bold text-white transition hover:bg-[#0A3642]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0F4C5C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#0A3642]"
               >
                 <MapPin className="h-4 w-4" aria-hidden="true" />
                 Google Maps
@@ -298,62 +295,50 @@ export function DayItineraryMapView({
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#0F172A] bg-[#FFFFFF] px-4 text-xs font-bold text-[#0F172A] transition hover:bg-[#F8F9FA]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F8F9FA]"
               >
                 <Car className="h-4 w-4" aria-hidden="true" />
                 Chamar Uber
               </a>
             </div>
 
-            {/* Nearby Food */}
+            {/* Nearby Dining — clean hairline-divided rows (zero nested cards!) */}
             <div className="mt-5 border-t border-[#E2E8F0] pt-4">
-              <h4 className="text-sm font-bold text-[#0F172A]">
+              <h4 className="text-xs font-semibold text-[#475569]">
                 Onde comer por perto ({filteredDining.length})
               </h4>
 
               {filteredDining.length === 0 ? (
                 <p className="mt-2 text-xs text-[#475569]">
-                  Nenhuma sugestão nesta categoria para esta atração.
+                  Nenhuma opção nesta categoria perto desta parada.
                 </p>
               ) : (
-                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+                <ul className="mt-2 divide-y divide-[#E2E8F0]">
                   {filteredDining.map((food) => (
-                    <div
+                    <li
                       key={food.id}
-                      className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8F9FA] p-3.5"
+                      className="flex flex-col gap-2 py-3 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="rounded-md bg-[#0F4C5C]/10 px-2 py-0.5 text-xs font-bold text-[#0F4C5C]">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <span className="text-sm font-semibold text-[#0F172A]">
+                            {food.name}
+                          </span>
+                          <span className="text-xs font-semibold text-[#0F4C5C]">
                             {DINING_CATEGORY_LABELS[food.category]}
                           </span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-[#475569]">
-                              {food.priceRange} • {food.walkingMinutes} min
-                            </span>
-                            {onDeleteDining ? (
-                              <button
-                                type="button"
-                                onClick={() => onDeleteDining(food.id)}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-700 hover:bg-red-50"
-                                aria-label={`Remover ${food.name}`}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
-                            ) : null}
-                          </div>
+                          <span className="text-xs text-[#475569]">
+                            {food.priceRange} · {food.walkingMinutes} min a pé
+                          </span>
                         </div>
-                        <p className="mt-2 text-sm font-bold text-[#0F172A]">
-                          {food.name}
-                        </p>
                         {food.specialty ? (
-                          <p className="mt-1 text-xs text-[#475569]">
+                          <p className="mt-0.5 text-xs text-[#475569]">
                             {food.specialty}
                           </p>
                         ) : null}
                       </div>
 
-                      <div className="mt-3 flex flex-wrap gap-2 pt-1">
+                      <div className="flex shrink-0 items-center gap-2">
                         <a
                           href={buildGoogleMapsUrl({
                             latitude: food.latitude,
@@ -362,7 +347,7 @@ export function DayItineraryMapView({
                           })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#FFFFFF] px-2.5 text-xs font-bold text-[#0F4C5C] border border-[#CBD5E1]"
+                          className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#CBD5E1] px-2.5 text-xs font-semibold text-[#0F4C5C] transition-colors hover:bg-[#F8F9FA]"
                         >
                           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                           Maps
@@ -375,15 +360,25 @@ export function DayItineraryMapView({
                           })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#FFFFFF] px-2.5 text-xs font-bold text-[#0F172A] border border-[#CBD5E1]"
+                          className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#CBD5E1] px-2.5 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F8F9FA]"
                         >
                           <Car className="h-3.5 w-3.5" aria-hidden="true" />
                           Uber
                         </a>
+                        {onDeleteDining ? (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteDining(food.id)}
+                            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-red-200 text-red-700 transition-colors hover:bg-red-50"
+                            aria-label={`Remover ${food.name}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        ) : null}
                       </div>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
 
               {renderAttractionExtra ? renderAttractionExtra(attr) : null}

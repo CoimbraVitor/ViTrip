@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquare, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import type { RagAnswerResult } from "@/domain/ai";
 
 const DEMO_QUESTIONS = [
@@ -32,13 +32,13 @@ export function DemoRagChatCard() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error ?? "Erro na consulta simulada.");
+        setError(json.error ?? "Não foi possível consultar os documentos.");
         return;
       }
       setAnswer({ question: clean, result: json as RagAnswerResult });
       setQuestion("");
     } catch {
-      setError("Falha ao consultar documentos de demonstração.");
+      setError("Falha de rede ao consultar os documentos.");
     } finally {
       setLoading(false);
     }
@@ -47,22 +47,19 @@ export function DemoRagChatCard() {
   return (
     <section
       aria-labelledby="demo-rag-heading"
-      className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-xs"
+      className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="h-5 w-5 text-[#0F4C5C]" aria-hidden="true" />
-          <h2 id="demo-rag-heading" className="text-base font-bold text-[#0F172A]">
-            Chat RAG com Documentos da Agência (Simulado — 0 tokens)
-          </h2>
-        </div>
-        <span className="rounded-full bg-[#0F4C5C]/10 px-2.5 py-1 text-xs font-bold text-[#0F4C5C]">
-          3 PDFs fictícios indexados
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="demo-rag-heading" className="text-base font-bold text-[#0F172A]">
+          Pergunte aos documentos da agência
+        </h2>
+        <span className="text-xs font-medium text-[#475569]">
+          3 PDFs de exemplo
         </span>
       </div>
 
-      <p className="mt-1.5 text-xs text-[#475569]">
-        Teste fazer perguntas sobre o voucher da TAP, a apólice do seguro ou o roteiro da agência usando busca por similaridade vetorial local.
+      <p className="mt-1 text-sm text-[#475569]">
+        Consulte detalhes do voucher da TAP, da apólice de seguro ou do roteiro sem abrir os arquivos.
       </p>
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -72,7 +69,7 @@ export function DemoRagChatCard() {
             type="button"
             disabled={loading}
             onClick={() => ask(q)}
-            className="min-h-11 rounded-xl border border-[#CBD5E1] bg-[#F8F9FA] px-3 text-xs font-semibold text-[#0F172A] hover:bg-[#FFFFFF] disabled:opacity-50"
+            className="min-h-11 rounded-lg border border-[#CBD5E1] bg-[#F8F9FA] px-3 text-left text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#FFFFFF] disabled:opacity-50"
           >
             {q}
           </button>
@@ -90,15 +87,15 @@ export function DemoRagChatCard() {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Pergunte sobre bagagem, seguro ou check-in..."
-          className="min-h-11 flex-1 rounded-xl border border-[#CBD5E1] px-3.5 text-sm text-[#0F172A]"
+          className="min-h-11 flex-1 rounded-lg border border-[#CBD5E1] px-3.5 text-sm text-[#0F172A]"
         />
         <button
           type="submit"
           disabled={loading || question.trim().length < 3}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0F4C5C] px-4 text-sm font-bold text-white transition hover:bg-[#0A3642] disabled:opacity-50"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[#0F4C5C] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0A3642] disabled:opacity-50"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
-          {loading ? "Consultando..." : "Perguntar"}
+          {loading ? "Buscando..." : "Perguntar"}
         </button>
       </form>
 
@@ -111,23 +108,17 @@ export function DemoRagChatCard() {
       {answer ? (
         <div
           data-testid="demo-rag-answer"
-          className="mt-4 rounded-xl border border-[#0F4C5C]/25 bg-[#F8F9FA] p-4"
+          className="mt-4 border-t border-[#E2E8F0] pt-4"
         >
-          <p className="text-xs font-bold text-[#0F4C5C]">
-            Pergunta: {answer.question}
+          <p className="text-xs font-semibold text-[#0F4C5C]">
+            {answer.question}
           </p>
-          <p className="mt-2 text-sm text-[#0F172A]">{answer.result.answer}</p>
+          <p className="mt-1.5 text-sm text-[#0F172A]">{answer.result.answer}</p>
           {answer.result.citations.length > 0 ? (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {answer.result.citations.map((c, idx) => (
-                <span
-                  key={`demo-cit-${idx}`}
-                  className="rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-0.5 text-xs font-semibold text-[#475569]"
-                >
-                  {c.fileName}
-                </span>
-              ))}
-            </div>
+            <p className="mt-2 text-xs text-[#475569]">
+              Fontes:{" "}
+              {answer.result.citations.map((c) => c.fileName).join(", ")}
+            </p>
           ) : null}
         </div>
       ) : null}

@@ -52,7 +52,7 @@ function escapeHtml(text: string): string {
 function createHotelIcon(label: string) {
   return L.divIcon({
     className: "vitrip-map-pin",
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:#0F4C5C;color:#FFFFFF;font-weight:800;font-size:12px;border:2.5px solid #FFFFFF;box-shadow:0 2px 8px rgba(15,23,42,0.35);">H${escapeHtml(label)}</div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:#0F4C5C;color:#FFFFFF;font-weight:800;font-size:12px;outline:2px solid #FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.22);">H${escapeHtml(label)}</div>`,
     iconSize: [36, 36],
     iconAnchor: [18, 18],
   });
@@ -63,7 +63,7 @@ function createAttractionIcon(orderIndex: number, isActive: boolean) {
   const scale = isActive ? "transform:scale(1.12);" : "";
   return L.divIcon({
     className: "vitrip-map-pin",
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9999px;background:${bg};color:#FFFFFF;font-weight:800;font-size:13px;border:2.5px solid #FFFFFF;box-shadow:0 2px 8px rgba(15,23,42,0.35);${scale}">${orderIndex}</div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9999px;background:${bg};color:#FFFFFF;font-weight:800;font-size:13px;outline:2px solid #FFFFFF;box-shadow:0 1px 3px rgba(15,23,42,0.22);${scale}">${orderIndex}</div>`,
     iconSize: [34, 34],
     iconAnchor: [17, 17],
   });
@@ -84,7 +84,7 @@ function createDiningIcon(category: DiningCategory) {
         : "#334155";
   return L.divIcon({
     className: "vitrip-map-pin",
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:${bg};color:#FFFFFF;font-weight:800;font-size:11px;border:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(15,23,42,0.3);">${DINING_BADGE_SHORT[category]}</div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:${bg};color:#FFFFFF;font-weight:800;font-size:11px;outline:2px solid #FFFFFF;box-shadow:0 1px 2px rgba(15,23,42,0.2);">${DINING_BADGE_SHORT[category]}</div>`,
     iconSize: [26, 26],
     iconAnchor: [13, 13],
   });
@@ -232,20 +232,20 @@ export default function TripDayMapClient({
   }, [hotel, attractions, diningPins, selectedAttractionId, onSelectAttraction]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] shadow-xs">
+    <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#FFFFFF]">
       {/* Legend & Mobile Scroll Lock Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8F9FA] px-3.5 py-2.5">
-        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#0F172A]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#FFFFFF] px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#0F172A]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3.5 w-3.5 rounded bg-[#0F4C5C]" />
+            <span className="inline-block h-3 w-3 rounded-sm bg-[#0F4C5C]" />
             Hotel
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3.5 w-3.5 rounded-full bg-[#0F4C5C]" />
+            <span className="inline-block h-3 w-3 rounded-full bg-[#0F4C5C]" />
             Rota ({attractions.length})
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3.5 w-3.5 rounded bg-[#C2510E]" />
+            <span className="inline-block h-3 w-3 rounded-sm bg-[#C2510E]" />
             Onde comer ({diningPins.length})
           </span>
         </div>
@@ -254,7 +254,7 @@ export default function TripDayMapClient({
           type="button"
           onClick={() => setInteractive((v) => !v)}
           aria-pressed={interactive}
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition ${
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${
             interactive
               ? "bg-[#C2510E] text-white hover:bg-[#A3420A]"
               : "border border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:bg-[#F8F9FA]"
@@ -287,10 +287,10 @@ export default function TripDayMapClient({
         className="relative z-0 w-full bg-[#E2E8F0]"
       />
 
-      <p className="border-t border-[#E2E8F0] bg-[#FFFFFF] px-3.5 py-2 text-xs text-[#475569]">
+      <p className="border-t border-[#E2E8F0] bg-[#FFFFFF] px-4 py-2 text-xs text-[#475569]">
         {interactive
-          ? "Mapa destravado: arraste para explorar. Toque em 'Travar rolagem' para deslizar a página livremente."
-          : "Rolagem mobile livre ativada. Toque nos pinos para ver detalhes ou em 'Mover mapa' para arrastar."}
+          ? "Mapa destravado para arrastar. Toque em Travar rolagem para voltar a rolar a página."
+          : "Toque nos pinos para ver detalhes ou em Mover mapa para arrastar."}
       </p>
     </div>
   );
