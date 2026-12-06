@@ -213,12 +213,62 @@ details.vitrip-disclosure > summary::-webkit-details-marker {
 
 /* Apple Maps-inspired Leaflet surface polish (Light + Dark) */
 .vitrip-leaflet-shell .leaflet-container {
-  background: #e9edf0;
+  background: #e5e9ef;
   font-family: inherit;
 }
 
 .dark .vitrip-leaflet-shell .leaflet-container {
-  background: #1b1d22;
+  background: #262930;
+}
+
+/* Automatic fast fallback filter if dark tile server stalls */
+.vitrip-leaflet-shell[data-dark-filter="true"] .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(0.92) contrast(0.92);
+}
+
+@keyframes vitrip-gps-pulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.vitrip-gps-ring {
+  animation: vitrip-gps-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vitrip-gps-ring {
+    animation: none;
+  }
+}
+
+/* Slide-over drawer animation (Apple Fluid easing) */
+@keyframes vitrip-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.vitrip-drawer-enter {
+  animation: vitrip-drawer-in 240ms var(--vitrip-ease-fluid) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vitrip-drawer-enter {
+    animation: none;
+  }
 }
 
 .vitrip-leaflet-shell .leaflet-control-attribution {

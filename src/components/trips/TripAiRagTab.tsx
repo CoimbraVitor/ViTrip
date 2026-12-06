@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
-  ChevronDown,
   Clock,
-  ExternalLink,
-  Info,
+  FileText,
+  Loader2,
   Send,
+  ShieldCheck,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -22,6 +21,8 @@ import {
   AiErrorCallout,
   type UiAiError,
 } from "@/components/ai/AiErrorCallout";
+import { AlertPillarCard } from "@/components/ai/AlertPillarCard";
+import { useAiStatus } from "@/components/ai/AiStatusProvider";
 
 interface TripAiRagTabProps {
   tripId: string;
@@ -48,8 +49,13 @@ export function TripAiRagTab({
   initialDocuments,
   focusUploadSignal = 0,
 }: TripAiRagTabProps) {
+  const { recordAiOutcome } = useAiStatus();
   const uploadSectionRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const uploadLockRef = useRef(false);
+  const auditLockRef = useRef(false);
+  const chatLockRef = useRef(false);
 
   const [alerts, setAlerts] = useState<TripAlert[]>(initialAlerts);
   const [documents, setDocuments] = useState<TripDocument[]>(initialDocuments);
@@ -83,6 +89,8 @@ export function TripAiRagTab({
 
   async function handlePdfUpload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (uploadLockRef.current) return;
+
     setUploadError(null);
     setStatusNote(null);
     setWarningNote(null);
@@ -100,6 +108,7 @@ export function TripAiRagTab({
     body.append("file", file);
     body.append("docType", docType);
 
+    uploadLockRef.current = true;
     setUploading(true);
     try {
       const res = await fetch(`/api/trips/${tripId}/documents`, {
@@ -108,6 +117,7 @@ export function TripAiRagTab({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        recordAiOutcome({ ok: false, code: json.code });
         setUploadError({
           message: json.error ?? "Não foi possível enviar o PDF.",
           actionHint: json.actionHint,
@@ -124,6 +134,7 @@ export function TripAiRagTab({
             `PDF "${created.fileName}" salvo, aguardando indexação de IA.`
         );
       } else {
+        recordAiOutcome({ ok: true });
         setStatusNote(
           `PDF "${created.fileName}" indexado (${created.charCount} caracteres).`
         );
@@ -136,6 +147,7 @@ export function TripAiRagTab({
       });
     } finally {
       setUploading(false);
+      uploadLockRef.current = false;
     }
   }
 
@@ -160,50 +172,68 @@ export function TripAiRagTab({
   }
 
   async function handleRunAudit() {
+    if (auditLockRef.current) return;
+    auditLockRef.current = true;
     setAuditError(null);
     setStatusNote(null);
     setAuditing(true);
     try {
-      const res = await fetch(`/api/trips/${tripId}/audit`, { method: "POST" });
+      const res = await fetch(`/api/trips/${tripId}/audit`, {
+        method: "POST",
+        headers: {
+          "x-idempotency-key": `reval-${tripId}-${Date.now()}`,
+        },
+      });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        recordAiOutcome({ ok: false, code: json.code });
         setAuditError({
-          message: json.error ?? "Não foi possível auditar o roteiro agora.",
+          message: json.error ?? "Não foi possível revalidar o roteiro agora.",
           actionHint: json.actionHint,
           needsSettings: Boolean(json.needsSettings),
         });
         return;
       }
+      recordAiOutcome({ ok: true, usedMockAi: Boolean(json.usedMockAi) });
       setAlerts(json.alerts as TripAlert[]);
       setStatusNote(
-        json.usedMockAi
-          ? "Auditoria concluída em modo simulado."
-          : "Auditoria atualizada e salva na viagem."
+        json.weatherSource === "open_meteo"
+          ? "Roteiro revalidado com previsão real Open-Meteo, segurança e logística."
+          : json.usedMockAi
+            ? "Revalidação concluída em modo simulado (clima, segurança e logística)."
+            : "Roteiro revalidado e salvo na viagem."
       );
     } catch {
+      recordAiOutcome({ ok: false, code: "network" });
       setAuditError({
-        message: "Falha de rede ao auditar o roteiro.",
+        message: "Falha de rede ao revalidar o roteiro.",
         actionHint: "Verifique sua conexão e tente novamente.",
       });
     } finally {
       setAuditing(false);
+      auditLockRef.current = false;
     }
   }
 
   async function submitQuestion(text: string) {
     const clean = text.trim();
-    if (!clean) return;
+    if (!clean || chatLockRef.current) return;
+    chatLockRef.current = true;
     setChatError(null);
     setLastQuestion(clean);
     setAsking(true);
     try {
       const res = await fetch(`/api/trips/${tripId}/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-idempotency-key": `chat-${tripId}-${Date.now()}`,
+        },
         body: JSON.stringify({ question: clean }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        recordAiOutcome({ ok: false, code: json.code });
         setChatError({
           message:
             json.error ?? "Não foi possível consultar os documentos agora.",
@@ -212,6 +242,7 @@ export function TripAiRagTab({
         });
         return;
       }
+      recordAiOutcome({ ok: true, usedMockAi: Boolean(json.usedMockAi) });
       setChatHistory((prev) => [
         {
           id: `${Date.now()}`,
@@ -222,12 +253,14 @@ export function TripAiRagTab({
       ]);
       setQuestion("");
     } catch {
+      recordAiOutcome({ ok: false, code: "network" });
       setChatError({
         message: "Falha de rede ao consultar documentos.",
         actionHint: "Verifique sua conexão e tente novamente.",
       });
     } finally {
       setAsking(false);
+      chatLockRef.current = false;
     }
   }
 
@@ -251,13 +284,75 @@ export function TripAiRagTab({
         </div>
       ) : null}
 
-      {/* 1. PDF Upload & Resilient Local Extraction */}
-      <section
-        ref={uploadSectionRef}
-        className="vitrip-card rounded-2xl p-5"
-      >
+      {/* 1. Revalidar Roteiro (Clima + Segurança + Logística) */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
+              Revalidação do roteiro
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
+              {hasAgencyItineraryPdf
+                ? "Clima, segurança e logística cruzando o PDF da agência."
+                : "Previsão do tempo, áreas de atenção, feriados e fechamentos."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={auditing}
+            aria-busy={auditing}
+            data-testid="revalidate-itinerary-btn"
+            onClick={handleRunAudit}
+            className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+          >
+            {auditing ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            )}
+            {auditing ? "Revalidando..." : "Revalidar roteiro"}
+          </button>
+        </div>
+
+        {auditError ? (
+          <AiErrorCallout
+            error={auditError}
+            onRetry={handleRunAudit}
+            retrying={auditing}
+          />
+        ) : null}
+
+        {alerts.length === 0 ? (
+          <div className="vitrip-card rounded-2xl border-dashed p-5 text-sm text-[var(--vitrip-muted)]">
+            Nenhuma revalidação rodada ainda. Clique em Revalidar roteiro para checar clima, segurança e pontos críticos.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {alerts.map((alert) => (
+              <AlertPillarCard
+                key={alert.id}
+                id={alert.id}
+                category={alert.category}
+                severity={alert.severity}
+                title={alert.title}
+                description={alert.description}
+                recommendation={alert.recommendation}
+                sources={alert.sources}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 2. PDF Upload & Resilient Local Extraction */}
+      <section ref={uploadSectionRef} className="vitrip-card rounded-2xl p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
+          <h2 className="inline-flex items-center gap-1.5 text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
+            <FileText
+              className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
+              aria-hidden="true"
+            />
             Documentos PDF
           </h2>
           <span className="text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
@@ -295,6 +390,7 @@ export function TripAiRagTab({
           <button
             type="submit"
             disabled={uploading}
+            aria-busy={uploading}
             className="vitrip-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
@@ -354,127 +450,7 @@ export function TripAiRagTab({
         ) : null}
       </section>
 
-      {/* 2. On-Demand AI Auditor with Friendly Error Fallback */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
-              Auditoria do roteiro
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
-              {hasAgencyItineraryPdf
-                ? "Usa o PDF da agência como base principal."
-                : "Checa fechamentos, eventos e esforço físico."}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            disabled={auditing}
-            onClick={handleRunAudit}
-            className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-full bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
-          >
-            {auditing ? "Auditando..." : "Auditar roteiro"}
-          </button>
-        </div>
-
-        {auditError ? (
-          <AiErrorCallout
-            error={auditError}
-            onRetry={handleRunAudit}
-            retrying={auditing}
-          />
-        ) : null}
-
-        {alerts.length === 0 ? (
-          <div className="vitrip-card rounded-2xl border-dashed p-5 text-sm text-[var(--vitrip-muted)]">
-            Nenhuma auditoria rodada ainda.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {alerts.map((alert) => {
-              const isWarn = alert.severity !== "info";
-              return (
-                <article
-                  key={alert.id}
-                  className={`rounded-2xl border p-4 ${
-                    isWarn
-                      ? "border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)]"
-                      : "vitrip-card"
-                  }`}
-                >
-                  <div className="flex items-start gap-2.5">
-                    {isWarn ? (
-                      <AlertTriangle
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--vitrip-warning)]"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Info
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--vitrip-accent-ink)]"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-semibold text-[var(--vitrip-text)]">
-                        {alert.title}
-                      </h3>
-                      {alert.recommendation ? (
-                        <p className="mt-1 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
-                          {alert.recommendation}
-                        </p>
-                      ) : null}
-
-                      <details className="vitrip-disclosure group mt-2">
-                        <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-medium text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
-                          <span>Ver explicação e fontes</span>
-                          <ChevronDown
-                            className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"
-                            aria-hidden="true"
-                          />
-                        </summary>
-                        <p className="mt-1.5 text-sm text-[var(--vitrip-text)]">
-                          {alert.description}
-                        </p>
-                        {alert.sources.length > 0 ? (
-                          <div className="mt-2 flex flex-wrap gap-3">
-                            {alert.sources.map((src, idx) =>
-                              src.url ? (
-                                <a
-                                  key={`${alert.id}-src-${idx}`}
-                                  href={src.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-accent-ink)]"
-                                >
-                                  <ExternalLink
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                  {src.title}
-                                </a>
-                              ) : (
-                                <span
-                                  key={`${alert.id}-src-${idx}`}
-                                  className="text-xs text-[var(--vitrip-muted)]"
-                                >
-                                  {src.title}
-                                </span>
-                              )
-                            )}
-                          </div>
-                        ) : null}
-                      </details>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* 3. RAG Chat with Graceful Degradation + Retry */}
+      {/* 3. RAG Chat with Graceful Degradation + Double-click Lock */}
       <section className="vitrip-card rounded-2xl p-5">
         <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
           Pergunte aos documentos
@@ -510,6 +486,7 @@ export function TripAiRagTab({
           <button
             type="submit"
             disabled={asking || question.trim().length < 3}
+            aria-busy={asking}
             className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-50"
           >
             <Send className="h-4 w-4" aria-hidden="true" />

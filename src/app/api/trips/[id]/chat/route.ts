@@ -3,6 +3,10 @@ import { ZodError } from "zod";
 import { askTripDocumentsRag } from "@/application/phase3-use-cases";
 import { classifyAiError } from "@/domain/ai-errors";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
+import {
+  buildIdempotencyKey,
+  runIdempotent,
+} from "@/infrastructure/security/idempotency";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseAiRepository } from "@/infrastructure/supabase/ai-repository";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
@@ -33,17 +37,31 @@ export async function POST(
     }
 
     const body = await request.json();
-    const settingsRepo = new SupabaseUserSettingsRepository(supabase);
-    const aiProvider = await resolveAiProviderForUser(
-      settingsRepo,
-      user.id,
-      user.email
-    );
-    const aiRepo = new SupabaseAiRepository(supabase);
+    const clientKey = request.headers.get("x-idempotency-key");
+    const idempotencyKey = buildIdempotencyKey({
+      userId: user.id,
+      tripId,
+      action: "rag_chat",
+      clientKey,
+    });
 
-    const result = await askTripDocumentsRag(
-      { aiProvider, aiRepo },
-      { tripId, rawQuestion: body }
+    const { result } = await runIdempotent(
+      idempotencyKey,
+      async () => {
+        const settingsRepo = new SupabaseUserSettingsRepository(supabase);
+        const aiProvider = await resolveAiProviderForUser(
+          settingsRepo,
+          user.id,
+          user.email
+        );
+        const aiRepo = new SupabaseAiRepository(supabase);
+
+        return askTripDocumentsRag(
+          { aiProvider, aiRepo },
+          { tripId, rawQuestion: body }
+        );
+      },
+      { dedupeCompleted: Boolean(clientKey), ttlMs: 10_000 }
     );
 
     return NextResponse.json(result);

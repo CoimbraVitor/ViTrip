@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Send } from "lucide-react";
 import type { RagAnswerResult } from "@/domain/ai";
 import {
   AiErrorCallout,
   type UiAiError,
 } from "@/components/ai/AiErrorCallout";
+import { useAiStatus } from "@/components/ai/AiStatusProvider";
 
 const DEMO_QUESTIONS = [
   "Qual a franquia de bagagem nos voos da TAP?",
@@ -15,6 +16,8 @@ const DEMO_QUESTIONS = [
 ];
 
 export function DemoRagChatCard() {
+  const { recordAiOutcome } = useAiStatus();
+  const askLockRef = useRef(false);
   const [question, setQuestion] = useState("");
   const [lastQuestion, setLastQuestion] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,7 +29,8 @@ export function DemoRagChatCard() {
 
   async function ask(text: string) {
     const clean = text.trim();
-    if (!clean) return;
+    if (!clean || askLockRef.current) return;
+    askLockRef.current = true;
     setLoading(true);
     setError(null);
     setLastQuestion(clean);
@@ -38,6 +42,7 @@ export function DemoRagChatCard() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        recordAiOutcome({ ok: false, code: json.code });
         setError({
           message: json.error ?? "Não foi possível consultar os documentos.",
           actionHint: json.actionHint ?? "Tente novamente em instantes.",
@@ -45,15 +50,18 @@ export function DemoRagChatCard() {
         });
         return;
       }
+      recordAiOutcome({ ok: true, usedMockAi: true });
       setAnswer({ question: clean, result: json as RagAnswerResult });
       setQuestion("");
     } catch {
+      recordAiOutcome({ ok: false, code: "network" });
       setError({
         message: "Falha de rede ao consultar os documentos.",
         actionHint: "Verifique sua conexão e tente novamente.",
       });
     } finally {
       setLoading(false);
+      askLockRef.current = false;
     }
   }
 
@@ -104,6 +112,7 @@ export function DemoRagChatCard() {
         <button
           type="submit"
           disabled={loading || question.trim().length < 3}
+          aria-busy={loading}
           className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-50"
         >
           <Send className="h-4 w-4" aria-hidden="true" />

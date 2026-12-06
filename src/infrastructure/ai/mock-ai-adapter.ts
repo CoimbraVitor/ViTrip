@@ -4,6 +4,8 @@ import {
   type AiProviderPort,
   type AuditAlertDraft,
   type AuditContextInput,
+  type GenerateItineraryInput,
+  type GeneratedItineraryDayDraft,
   type MatchedChunk,
 } from "@/domain/ai";
 
@@ -27,19 +29,64 @@ export class MockAiAdapter implements AiProviderPort {
   async auditItinerary(context: AuditContextInput): Promise<AuditAlertDraft[]> {
     const alerts: AuditAlertDraft[] = [];
 
+    // 1. Clima (real forecast or simulated rain alert with concrete day-swap recommendation)
+    alerts.push({
+      category: "seasonal",
+      severity: "warning",
+      title: `Chuva forte prevista no Dia 2 em ${context.destination}`,
+      description:
+        context.weatherForecast?.summaryText ??
+        `Há previsão de chuva moderada a forte (85% de probabilidade) para o Dia 2 entre ${context.startDate} e ${context.endDate}, prejudicando passeios em áreas abertas e mirantes.`,
+      recommendation:
+        "Troque o passeio ao ar livre do Dia 2 para o Dia 1 (sol) e reserve o Dia 2 para museus, mercados cobertos e cafés históricos.",
+      sources: [
+        {
+          title:
+            context.weatherForecast?.source === "open_meteo"
+              ? "Open-Meteo (Previsão real)"
+              : "Open-Meteo (modo simulado)",
+          url: "https://open-meteo.com/",
+        },
+      ],
+    });
+
+    // 2. Segurança e áreas a evitar
+    alerts.push({
+      category: "event",
+      severity: "warning",
+      title: `Segurança e atenção a furtos em transporte turístico (${context.destination})`,
+      description:
+        "Linhas turísticas muito cheias, estações centrais e praças no fim da tarde concentram relatos de batedores de carteira e abordagens de falso guia ou menus sem preço.",
+      recommendation:
+        "Use mochila ou bolsa à frente do corpo em bondes e metrô, evite ruas desertas após as 22h e confira sempre o cardápio com preços antes de sentar.",
+      sources: [{ title: "Guia de segurança local (modo simulado)", url: "" }],
+    });
+
+    // 3. Logística e pontos críticos
+    alerts.push({
+      category: "logistics",
+      severity: "info",
+      title: `Fechamento às segundas e reservas antecipadas em ${context.destination}`,
+      description: `Vários museus e palácios em ${context.destination} fecham às segundas-feiras e exigem ingresso com hora marcada no período de ${context.startDate} a ${context.endDate}.`,
+      recommendation:
+        "Compre ingressos oficiais online com 7 dias de antecedência e evite agendar museus na segunda-feira.",
+      sources: [{ title: "Revalidação logística (modo simulado)", url: "" }],
+    });
+
     const lowEffortTravelers = context.travelers.filter(
       (t) => t.mobilityLevel === "low_effort"
     );
-
     if (lowEffortTravelers.length > 0) {
-      const names = lowEffortTravelers.map((t) => `${t.name} (${t.age} anos)`).join(", ");
+      const names = lowEffortTravelers
+        .map((t) => `${t.name} (${t.age} anos)`)
+        .join(", ");
       alerts.push({
         category: "mobility",
         severity: "warning",
         title: `Ajuste de esforço físico para ${names}`,
-        description: `Foram detectados viajantes com perfil de baixo esforço físico no roteiro de ${context.destination}. Trechos com escadarias ou ladeiras exigem alternativa planejada.`,
+        description: `Trechos com escadarias ou ladeiras em ${context.destination} exigem alternativa planejada para o grupo.`,
         recommendation:
-          "Priorize elevadores públicos, transporte por aplicativo (Uber) nos trechos de subida e reserve pausas de 20 minutos em cafés planos.",
+          "Use elevadores públicos ou Uber nas subidas e faça pausas em cafés planos entre as paradas.",
         sources: [{ title: "Perfil de mobilidade (modo simulado)", url: "" }],
       });
     }
@@ -48,45 +95,166 @@ export class MockAiAdapter implements AiProviderPort {
       alerts.push({
         category: "logistics",
         severity: "info",
-        title: "Roteiro da agência priorizado na auditoria",
-        description: `O PDF da agência anexado foi usado com peso primário para validar horários e logística em ${context.destination} (${context.startDate} a ${context.endDate}).`,
+        title: "Roteiro da agência considerado com prioridade",
+        description:
+          "O PDF da agência anexado foi cruzado com as datas para checar conflitos de horário e reservas.",
         recommendation:
-          "Confirme os horários de saída dos passeios da agência com 24h de antecedência para evitar conflitos com refeições.",
-        sources: [{ title: "PDF da Agência Anexado (MOCK_AI)", url: "" }],
+          "Confirme os horários de embarque dos passeios da agência com 24h de antecedência.",
+        sources: [{ title: "PDF da Agência (MOCK_AI)", url: "" }],
       });
     }
-
-    const thematicTraveler = context.travelers.find((t) =>
-      t.professionInterests.trim().length > 0
-    );
-    if (thematicTraveler) {
-      alerts.push({
-        category: "persona",
-        severity: "info",
-        title: `Sugestão temática personalizada para ${thematicTraveler.name}`,
-        description: `Cruzando os interesses (${thematicTraveler.professionInterests}) com ${context.destination}, há museus e cafés históricos altamente aderentes ao perfil.`,
-        recommendation:
-          "Reserve um bloco tranquilo de 2h no meio da tarde para uma visita cultural ligada a esse interesse.",
-        sources: [{ title: "Perfis dos viajantes (modo simulado)", url: "" }],
-      });
-    }
-
-    alerts.push({
-      category: "seasonal",
-      severity: "warning",
-      title: `Verificação sazonal e reservas antecipadas em ${context.destination}`,
-      description: `Para o período de ${context.startDate} a ${context.endDate}, atrações muito procuradas em ${context.destination} costumam exigir ingresso com hora marcada e podem ter fechamento semanal às segundas-feiras.`,
-      recommendation:
-        "Compre ingressos oficiais com horário marcado antes do embarque e valide feriados locais na semana da viagem.",
-      sources: [
-        {
-          title: "Google Search Grounding (modo simulado)",
-          url: "https://www.google.com/search",
-        },
-      ],
-    });
 
     return alerts;
+  }
+
+  async generateItinerary(
+    input: GenerateItineraryInput
+  ): Promise<GeneratedItineraryDayDraft[]> {
+    const baseLat = input.selectedHotel?.latitude ?? 38.7117;
+    const baseLng = input.selectedHotel?.longitude ?? -9.1369;
+    const hasLowEffort = input.travelers.some(
+      (t) => t.mobilityLevel === "low_effort"
+    );
+
+    const templates = [
+      {
+        title: `Centro Histórico & Arquitetura em ${input.destination}`,
+        summary: "Passeio plano pelas praças icônicas, ruas históricas e cafés tradicionais.",
+        attractions: [
+          {
+            orderIndex: 1,
+            name: `Praça Central de ${input.destination}`,
+            description:
+              "Ponto de encontro clássico cercado por edifícios históricos e calçadão plano.",
+            bestTimeToVisit: "09h30 às 11h30 (luz suave e menos filas)",
+            curiosities:
+              "O traçado atual da praça foi planejado após grandes reformas urbanas do século XVIII, com galerias pensadas para abrigar viajantes do sol e da chuva.",
+            physicalEffortWarning: null,
+            latOffset: 0.0022,
+            lngOffset: 0.0026,
+            dining: [
+              {
+                name: "Taberna da Esquina Local",
+                category: "cost_benefit" as const,
+                specialty: "Prato do dia caseiro e vinho da região",
+                priceRange: "€€",
+                walkingMinutes: 4,
+              },
+              {
+                name: "Café & Confeitaria Centenária",
+                category: "must_try" as const,
+                specialty: "Doces artesanais recém-assados e café espresso",
+                priceRange: "€",
+                walkingMinutes: 3,
+              },
+            ],
+          },
+          {
+            orderIndex: 2,
+            name: `Mirante & Bairro Antigo de ${input.destination}`,
+            description:
+              "Vista panorâmica sobre os telhados históricos com ruelas fotogênicas.",
+            bestTimeToVisit: "16h30 às 18h30 (pôr do sol)",
+            curiosities:
+              "As fachadas revestidas de pedra e azulejos originais serviam originalmente para isolar a umidade e refletir a luz natural para dentro das vielas.",
+            physicalEffortWarning: hasLowEffort
+              ? "Subida íngreme no trecho final: prefira chegar de Uber ou elevador público."
+              : null,
+            latOffset: 0.0046,
+            lngOffset: 0.0052,
+            dining: [
+              {
+                name: "Bistrô do Bairro Alto",
+                category: "must_try" as const,
+                specialty: "Peixe grelhado na brasa e petiscos autorais",
+                priceRange: "€€€",
+                walkingMinutes: 5,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        title: `Cultura, Museus & Mercado Local em ${input.destination}`,
+        summary: "Dia coberto ideal para alternar em caso de chuva, unindo museus e gastronomia.",
+        attractions: [
+          {
+            orderIndex: 1,
+            name: `Museu Nacional de Arte de ${input.destination}`,
+            description:
+              "Acervo permanente completo em edifício acessível com elevadores e audioguia.",
+            bestTimeToVisit: "10h00 às 12h30 (entrada com horário marcado)",
+            curiosities:
+              "O prédio abrigou um antigo palácio real antes de virar museu, e seu jardim interno preserva árvores trazidas de expedições marítimas.",
+            physicalEffortWarning: null,
+            latOffset: -0.0031,
+            lngOffset: -0.0042,
+            dining: [
+              {
+                name: "Mercado Municipal Coberto",
+                category: "fast_food" as const,
+                specialty: "Bancas locais de sanduíches artesanais e frutos do mar",
+                priceRange: "€",
+                walkingMinutes: 4,
+              },
+            ],
+          },
+          {
+            orderIndex: 2,
+            name: `Livraria Histórica & Passeio Beira-Rio`,
+            description:
+              "Caminhada plana ao longo da água encerrando em livraria e café literário.",
+            bestTimeToVisit: "15h00 às 17h30",
+            curiosities:
+              "Fundada há mais de dois séculos, a livraria ainda mantém prateleiras de madeira entalhada à mão e já foi ponto de encontro de escritores clássicos.",
+            physicalEffortWarning: null,
+            latOffset: -0.0052,
+            lngOffset: 0.0018,
+            dining: [
+              {
+                name: "Casa de Massas & Caldos",
+                category: "cost_benefit" as const,
+                specialty: "Pratos leves quentes e saladas frescas",
+                priceRange: "€€",
+                walkingMinutes: 3,
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    return input.targetDayNumbers.map((dayNumber, idx) => {
+      const tpl = templates[idx % templates.length];
+      const jitter = Math.floor(idx / templates.length) * 0.0018;
+      return {
+        dayNumber,
+        date: null,
+        title: tpl.title,
+        summary: tpl.summary,
+        attractions: tpl.attractions.map((a) => ({
+          orderIndex: a.orderIndex,
+          name: a.name,
+          description: a.description,
+          bestTimeToVisit: a.bestTimeToVisit,
+          curiosities: a.curiosities,
+          physicalEffortWarning: a.physicalEffortWarning,
+          latitude: Number((baseLat + a.latOffset + jitter).toFixed(5)),
+          longitude: Number((baseLng + a.lngOffset - jitter).toFixed(5)),
+          address: `Centro, ${input.destination}`,
+          diningOptions: a.dining.map((d, dIdx) => ({
+            ...d,
+            latitude: Number(
+              (baseLat + a.latOffset + jitter + 0.0007 * (dIdx + 1)).toFixed(5)
+            ),
+            longitude: Number(
+              (baseLng + a.lngOffset - jitter + 0.0005 * (dIdx + 1)).toFixed(5)
+            ),
+            address: `Próximo a ${a.name}`,
+          })),
+        })),
+      };
+    });
   }
 
   async answerRagQuestion(

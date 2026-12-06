@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
+import { AiStatusProvider } from "@/components/ai/AiStatusProvider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import "./globals.css";
 
@@ -41,8 +42,10 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-[var(--vitrip-bg)] text-[var(--vitrip-text)]">
         <ThemeProvider>
-          <PwaRegistrar />
-          {children}
+          <AiStatusProvider>
+            <PwaRegistrar />
+            {children}
+          </AiStatusProvider>
         </ThemeProvider>
       </body>
     </html>

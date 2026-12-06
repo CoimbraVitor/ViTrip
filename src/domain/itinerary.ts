@@ -114,14 +114,117 @@ export function filterDiningByCategory<T extends { category: DiningCategory }>(
   return items.filter((item) => item.category === filter);
 }
 
+export interface RouteOriginPoint {
+  latitude: number;
+  longitude: number;
+  label: string;
+}
+
+export interface ResolvedRouteOrigin {
+  origin: RouteOriginPoint | null;
+  mode: "gps" | "hotel" | "none";
+  distanceToDestinationKm: number | null;
+  fallbackNotice: string | null;
+}
+
+export function haversineDistanceKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function resolveRouteOrigin(params: {
+  useHotelAsOrigin: boolean;
+  userLocation: { latitude: number; longitude: number } | null;
+  gpsStatus: "idle" | "locating" | "granted" | "denied" | "unavailable";
+  hotel: MapHotelPoint | null;
+  referencePoint: { latitude: number; longitude: number } | null;
+  maxDistanceKm?: number;
+}): ResolvedRouteOrigin {
+  const hotelOrigin: RouteOriginPoint | null = params.hotel
+    ? {
+        latitude: params.hotel.latitude,
+        longitude: params.hotel.longitude,
+        label: params.hotel.name,
+      }
+    : null;
+
+  if (params.useHotelAsOrigin) {
+    return {
+      origin: hotelOrigin,
+      mode: hotelOrigin ? "hotel" : "none",
+      distanceToDestinationKm: null,
+      fallbackNotice: null,
+    };
+  }
+
+  if (params.userLocation) {
+    const ref = params.referencePoint ?? hotelOrigin;
+    const distance = ref
+      ? haversineDistanceKm(
+          params.userLocation.latitude,
+          params.userLocation.longitude,
+          ref.latitude,
+          ref.longitude
+        )
+      : 0;
+    const limit = params.maxDistanceKm ?? 50;
+
+    if (distance > limit) {
+      return {
+        origin: hotelOrigin,
+        mode: hotelOrigin ? "hotel" : "none",
+        distanceToDestinationKm: Number(distance.toFixed(1)),
+        fallbackNotice:
+          "Você está longe do destino; usando o hotel como origem.",
+      };
+    }
+
+    return {
+      origin: {
+        latitude: params.userLocation.latitude,
+        longitude: params.userLocation.longitude,
+        label: "Sua localização",
+      },
+      mode: "gps",
+      distanceToDestinationKm: Number(distance.toFixed(2)),
+      fallbackNotice: null,
+    };
+  }
+
+  const notice =
+    params.gpsStatus === "denied"
+      ? "Localização não autorizada; usando o hotel como origem."
+      : params.gpsStatus === "unavailable"
+        ? "GPS indisponível; usando o hotel como origem."
+        : null;
+
+  return {
+    origin: hotelOrigin,
+    mode: hotelOrigin ? "hotel" : "none",
+    distanceToDestinationKm: null,
+    fallbackNotice: notice,
+  };
+}
+
 export function buildDayRouteCoordinates(
-  hotel: MapHotelPoint | null,
+  origin: MapHotelPoint | { latitude: number; longitude: number } | null,
   attractions: Array<{ orderIndex: number; latitude: number; longitude: number }>
 ): Array<[number, number]> {
   const ordered = [...attractions].sort((a, b) => a.orderIndex - b.orderIndex);
   const points: Array<[number, number]> = [];
-  if (hotel) {
-    points.push([hotel.latitude, hotel.longitude]);
+  if (origin) {
+    points.push([origin.latitude, origin.longitude]);
   }
   for (const attr of ordered) {
     points.push([attr.latitude, attr.longitude]);

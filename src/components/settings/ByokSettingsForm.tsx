@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import {
   CheckCircle2,
   ExternalLink,
@@ -15,6 +15,8 @@ import {
   type SettingsActionState,
 } from "@/app/settings/actions";
 import { ThemeSegmentedControl } from "@/components/theme/ThemeToggle";
+import { AiStatusWidget } from "@/components/ai/AiStatusWidget";
+import { useAiStatus } from "@/components/ai/AiStatusProvider";
 
 const initialState: SettingsActionState = {
   ok: false,
@@ -29,6 +31,7 @@ interface KeyTestFeedback {
 }
 
 export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
+  const { refreshStatus } = useAiStatus();
   const [state, formAction, pending] = useActionState(
     saveByokKeyAction,
     initialState
@@ -36,8 +39,11 @@ export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
   const [draftKey, setDraftKey] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<KeyTestFeedback | null>(null);
+  const testLockRef = useRef(false);
 
   async function handleTestKey() {
+    if (testLockRef.current) return;
+    testLockRef.current = true;
     setTesting(true);
     setTestResult(null);
     try {
@@ -62,6 +68,7 @@ export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
           "Não foi possível validar a chave agora.",
         actionHint: json.actionHint,
       });
+      void refreshStatus();
     } catch {
       setTestResult({
         ok: false,
@@ -69,6 +76,7 @@ export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
       });
     } finally {
       setTesting(false);
+      testLockRef.current = false;
     }
   }
 
@@ -92,6 +100,9 @@ export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
           <ThemeSegmentedControl />
         </div>
       </section>
+
+      {/* AI Status & Usage Indicator */}
+      <AiStatusWidget />
 
       {/* AI Key Status overview */}
       <section className="vitrip-card rounded-2xl">
@@ -264,6 +275,7 @@ export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
             <button
               type="button"
               disabled={testing}
+              aria-busy={testing}
               onClick={handleTestKey}
               data-testid="test-key-button"
               className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] disabled:opacity-60"

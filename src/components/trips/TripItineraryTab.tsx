@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
-import { Plus, Utensils } from "lucide-react";
+import { useActionState, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2, Plus, Route, Utensils } from "lucide-react";
 import {
   nextDayNumber,
   type ItineraryDay,
@@ -19,6 +20,11 @@ import {
   DayItineraryMapView,
   type ItineraryAttractionView,
 } from "@/components/itinerary/DayItineraryMapView";
+import {
+  AiErrorCallout,
+  type UiAiError,
+} from "@/components/ai/AiErrorCallout";
+import { useAiStatus } from "@/components/ai/AiStatusProvider";
 
 const initialResult: Phase2ActionResult = { ok: false, error: null };
 
@@ -110,7 +116,9 @@ function AddDiningInlineForm({
       </div>
 
       {state.error ? (
-        <p className="text-xs font-medium text-[var(--vitrip-danger)]">{state.error}</p>
+        <p className="text-xs font-medium text-[var(--vitrip-danger)]">
+          {state.error}
+        </p>
       ) : null}
 
       <div className="flex flex-wrap gap-2">
@@ -142,16 +150,31 @@ export function TripItineraryTab({
   hotel: MapHotelPoint | null;
   days: ItineraryDay[];
 }) {
+  const router = useRouter();
+  const { recordAiOutcome } = useAiStatus();
+
+  const [liveDays, setLiveDays] = useState<ItineraryDay[]>(days);
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(
     days[0]?.dayNumber ?? 1
   );
   const [showAddDay, setShowAddDay] = useState(false);
   const [showAddAttraction, setShowAddAttraction] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<UiAiError | null>(null);
+  const [generateNote, setGenerateNote] = useState<string | null>(null);
+  const generateLockRef = useRef(false);
   const [, startTransition] = useTransition();
 
+  const effectiveDays = liveDays.length >= days.length ? liveDays : days;
+  const totalAttractions = effectiveDays.reduce(
+    (sum, d) => sum + d.attractions.length,
+    0
+  );
   const currentDay =
-    days.find((d) => d.dayNumber === selectedDayNumber) ?? days[0] ?? null;
+    effectiveDays.find((d) => d.dayNumber === selectedDayNumber) ??
+    effectiveDays[0] ??
+    null;
 
   const [dayState, dayFormAction, dayPending] = useActionState(
     addItineraryDayAction.bind(null, tripId),
@@ -162,11 +185,69 @@ export function TripItineraryTab({
     initialResult
   );
 
+  async function handleGenerateItinerary() {
+    if (generateLockRef.current) return;
+    generateLockRef.current = true;
+    setGenerating(true);
+    setGenerateError(null);
+    setGenerateNote(null);
+
+    try {
+      const idempotencyKey = `gen-${tripId}-${Date.now()}`;
+      const res = await fetch(`/api/trips/${tripId}/generate-itinerary`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-idempotency-key": idempotencyKey,
+        },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        recordAiOutcome({ ok: false, code: json.code });
+        setGenerateError({
+          message: json.error ?? "Não foi possível gerar o roteiro agora.",
+          actionHint: json.actionHint,
+          needsSettings: Boolean(json.needsSettings),
+        });
+        return;
+      }
+
+      recordAiOutcome({ ok: true, usedMockAi: Boolean(json.usedMockAi) });
+      const updated = (json.days ?? []) as ItineraryDay[];
+      setLiveDays(updated);
+      if (updated[0]) setSelectedDayNumber(updated[0].dayNumber);
+      setGenerateNote(
+        json.createdDaysCount > 0
+          ? `${json.createdDaysCount} dia(s) gerado(s) e salvo(s) no mapa.`
+          : "Todos os dias planejados já possuem atrações cadastradas."
+      );
+      router.refresh();
+    } catch {
+      recordAiOutcome({ ok: false, code: "network" });
+      setGenerateError({
+        message: "Falha de rede ao gerar o roteiro.",
+        actionHint: "Verifique sua conexão e tente novamente.",
+      });
+    } finally {
+      setGenerating(false);
+      generateLockRef.current = false;
+    }
+  }
+
   function handleDeleteAttraction(attractionId: string) {
     setActionError(null);
     startTransition(async () => {
       const res = await deleteAttractionAction(tripId, attractionId);
-      if (!res.ok) setActionError(res.error);
+      if (!res.ok) {
+        setActionError(res.error);
+      } else {
+        setLiveDays((prev) =>
+          prev.map((d) => ({
+            ...d,
+            attractions: d.attractions.filter((a) => a.id !== attractionId),
+          }))
+        );
+      }
     });
   }
 
@@ -174,13 +255,75 @@ export function TripItineraryTab({
     setActionError(null);
     startTransition(async () => {
       const res = await deleteDiningAction(tripId, diningId);
-      if (!res.ok) setActionError(res.error);
+      if (!res.ok) {
+        setActionError(res.error);
+      } else {
+        setLiveDays((prev) =>
+          prev.map((d) => ({
+            ...d,
+            attractions: d.attractions.map((a) => ({
+              ...a,
+              diningOptions: a.diningOptions.filter((f) => f.id !== diningId),
+            })),
+          }))
+        );
+      }
     });
   }
 
   return (
     <div className="space-y-5">
+      {/* Highlighted empty-state CTA to generate the full itinerary with AI */}
+      {totalAttractions === 0 ? (
+        <section className="vitrip-card rounded-2xl p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
+                Monte o roteiro completo em um toque
+              </h2>
+              <p className="mt-1 text-sm text-[var(--vitrip-muted)]">
+                A IA usa destino, datas, hotel e viajantes para criar paradas no mapa, curiosidades e restaurantes locais.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={generating}
+              aria-busy={generating}
+              data-testid="generate-itinerary-btn"
+              onClick={handleGenerateItinerary}
+              className="vitrip-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            >
+              {generating ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Route className="h-4 w-4" aria-hidden="true" />
+              )}
+              {generating ? "Gerando roteiro..." : "Gerar roteiro com IA"}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Action bar */}
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {totalAttractions > 0 ? (
+          <button
+            type="button"
+            disabled={generating}
+            aria-busy={generating}
+            data-testid="generate-itinerary-btn"
+            onClick={handleGenerateItinerary}
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)] disabled:opacity-60"
+          >
+            {generating ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Route className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {generating ? "Complementando..." : "Gerar roteiro com IA"}
+          </button>
+        ) : null}
+
         <button
           type="button"
           onClick={() => {
@@ -189,9 +332,13 @@ export function TripItineraryTab({
           }}
           className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
         >
-          <Plus className="h-4 w-4 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
+          <Plus
+            className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
+            aria-hidden="true"
+          />
           Novo Dia
         </button>
+
         {currentDay ? (
           <button
             type="button"
@@ -206,6 +353,23 @@ export function TripItineraryTab({
           </button>
         ) : null}
       </div>
+
+      {generateNote ? (
+        <div
+          role="status"
+          className="rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-success)]"
+        >
+          {generateNote}
+        </div>
+      ) : null}
+
+      {generateError ? (
+        <AiErrorCallout
+          error={generateError}
+          onRetry={handleGenerateItinerary}
+          retrying={generating}
+        />
+      ) : null}
 
       {actionError ? (
         <div
@@ -230,7 +394,7 @@ export function TripItineraryTab({
               type="number"
               min={1}
               required
-              defaultValue={nextDayNumber(days)}
+              defaultValue={nextDayNumber(effectiveDays)}
               placeholder="Dia Nº *"
               className="vitrip-input min-h-11 rounded-xl px-3 text-sm tabular-nums"
             />
@@ -252,7 +416,9 @@ export function TripItineraryTab({
             />
           </div>
           {dayState.error ? (
-            <p className="text-sm font-medium text-[var(--vitrip-danger)]">{dayState.error}</p>
+            <p className="text-sm font-medium text-[var(--vitrip-danger)]">
+              {dayState.error}
+            </p>
           ) : null}
           <button
             type="submit"
@@ -328,7 +494,9 @@ export function TripItineraryTab({
             />
           </div>
           {attrState.error ? (
-            <p className="text-sm font-medium text-[var(--vitrip-danger)]">{attrState.error}</p>
+            <p className="text-sm font-medium text-[var(--vitrip-danger)]">
+              {attrState.error}
+            </p>
           ) : null}
           <button
             type="submit"
@@ -342,7 +510,7 @@ export function TripItineraryTab({
 
       <DayItineraryMapView
         hotel={hotel}
-        days={days}
+        days={effectiveDays}
         selectedDayNumber={selectedDayNumber}
         onSelectDayNumber={setSelectedDayNumber}
         onDeleteAttraction={handleDeleteAttraction}

@@ -2,12 +2,16 @@ import { GoogleGenAI, Type } from "@google/genai";
 import {
   EMBEDDING_DIMENSIONS,
   type AiProviderPort,
-  type AlertSource,
   type AuditAlertDraft,
   type AuditContextInput,
+  type GenerateItineraryInput,
+  type GeneratedItineraryDayDraft,
   type MatchedChunk,
 } from "@/domain/ai";
-import { auditAlertsResponseSchema } from "@/application/phase3-schemas";
+import {
+  auditAlertsResponseSchema,
+  generatedItineraryResponseSchema,
+} from "@/application/phase3-schemas";
 import { nextTripAiResponseSchema } from "@/application/phase4-schemas";
 import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
 import { BUDGET_LABELS } from "@/domain/next-trip";
@@ -95,109 +99,221 @@ export class GeminiAiAdapter implements AiProviderPort {
       ? `PDF DA AGÊNCIA (PESO PRIMÁRIO — priorize estes passeios e restrições):\n${context.agencyItineraryExcerpt}`
       : "Nenhum PDF da agência anexado — você tem liberdade total para auditar e sugerir melhorias.";
 
+    const weatherSection = context.weatherForecast
+      ? `PREVISÃO DO TEMPO (${context.weatherForecast.source}):\n${context.weatherForecast.summaryText}`
+      : "Avalie o clima típico da estação nas datas da viagem.";
+
     const prompt = [
-      "Você é a IA Auditora de Roteiros do aplicativo ViTrip.",
+      "Você é a IA Revalidadora de Roteiros do aplicativo ViTrip.",
       `Viagem: ${context.tripTitle} — Destino: ${context.destination} (${context.country})`,
       `Datas: ${context.startDate} até ${context.endDate}`,
       `Viajantes (Personas):\n${travelersText}`,
       `Roteiro atual:\n${context.itinerarySummary || "Ainda em planejamento."}`,
       agencySection,
+      weatherSection,
       "",
-      "Use a busca em tempo real (Google Search) para verificar:",
-      "1) Fechamentos sazonais, reformas ou dias de folga das atrações no período da viagem.",
-      "2) Eventos pontuais, feriados ou lotação nas datas exatas.",
-      "3) Compatibilidade com as personas (idade, escadarias/esforço físico, profissão/interesses temáticos e alimentação).",
+      "Gere alertas objetivos cobrindo obrigatoriamente os 3 PILARES:",
+      "1) CLIMA (category='seasonal'): analise chuva forte, frio extremo ou calor excessivo nos dias de passeio ao ar livre. Sugira trocas concretas de dias ou alternativas cobertas.",
+      "2) SEGURANÇA (category='event'): bairros/áreas que exigem atenção redobrada, horários a evitar, golpes turísticos comuns e cuidados com transporte.",
+      "3) LOGÍSTICA E CRÍTICOS (category='logistics' ou 'mobility'): feriados locais nas datas, museus fechados em dias específicos (ex.: segunda-feira), reservas antecipadas, vacinas/moeda/dress code e aderência às personas.",
       "",
-      'Responda EXCLUSIVAMENTE com um JSON válido no formato: {"alerts":[{"category":"seasonal|event|mobility|persona|logistics","severity":"info|warning|critical","title":"...","description":"...","recommendation":"...","sources":[{"title":"...","url":"..."}]}]}.',
+      "Responda em português do Brasil claro e prático, sempre com recomendação acionável.",
     ].join("\n");
 
-    // Try grounded search call first; fall back to strict responseSchema if search is unavailable
-    try {
-      const response = await this.ai.models.generateContent({
-        model: this.model,
-        contents: prompt,
-        config: {
-          tools: [{ googleSearch: {} }],
-          temperature: 0.2,
-        },
-      });
-
-      const groundingSources: AlertSource[] = [];
-      const chunks =
-        response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-      for (const chunk of chunks) {
-        if (chunk.web?.uri) {
-          groundingSources.push({
-            title: chunk.web.title || chunk.web.uri,
-            url: chunk.web.uri,
-          });
-        }
-      }
-
-      const parsed = auditAlertsResponseSchema.parse(
-        extractJsonObject(response.text ?? "")
-      );
-
-      return parsed.alerts.map((alert) => ({
-        ...alert,
-        sources:
-          alert.sources.length > 0
-            ? alert.sources
-            : groundingSources.slice(0, 3),
-      }));
-    } catch {
-      const fallback = await this.ai.models.generateContent({
-        model: this.model,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              alerts: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    category: {
-                      type: Type.STRING,
-                      enum: [
-                        "seasonal",
-                        "event",
-                        "mobility",
-                        "persona",
-                        "logistics",
-                      ],
-                    },
-                    severity: {
-                      type: Type.STRING,
-                      enum: ["info", "warning", "critical"],
-                    },
-                    title: { type: Type.STRING },
-                    description: { type: Type.STRING },
-                    recommendation: { type: Type.STRING },
+    // Strict JSON Schema directly (zero Google Search Grounding dependency -> 100% Free Tier compatible)
+    const response = await this.ai.models.generateContent({
+      model: this.model,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            alerts: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  category: {
+                    type: Type.STRING,
+                    enum: [
+                      "seasonal",
+                      "event",
+                      "mobility",
+                      "persona",
+                      "logistics",
+                    ],
                   },
-                  required: [
-                    "category",
-                    "severity",
-                    "title",
-                    "description",
-                    "recommendation",
-                  ],
+                  severity: {
+                    type: Type.STRING,
+                    enum: ["info", "warning", "critical"],
+                  },
+                  title: { type: Type.STRING },
+                  description: { type: Type.STRING },
+                  recommendation: { type: Type.STRING },
                 },
+                required: [
+                  "category",
+                  "severity",
+                  "title",
+                  "description",
+                  "recommendation",
+                ],
               },
             },
-            required: ["alerts"],
           },
-          temperature: 0.2,
+          required: ["alerts"],
         },
-      });
+        temperature: 0.2,
+      },
+    });
 
-      const parsed = auditAlertsResponseSchema.parse(
-        JSON.parse(fallback.text ?? "{}")
-      );
-      return parsed.alerts;
-    }
+    const parsed = auditAlertsResponseSchema.parse(
+      extractJsonObject(response.text ?? "{}")
+    );
+    const weatherSourceLabel =
+      context.weatherForecast?.source === "open_meteo"
+        ? { title: "Open-Meteo (Previsão real)", url: "https://open-meteo.com/" }
+        : { title: "Análise climática & roteiro (Gemini)", url: "" };
+
+    return parsed.alerts.map((alert) => ({
+      ...alert,
+      sources:
+        alert.sources.length > 0
+          ? alert.sources
+          : alert.category === "seasonal"
+            ? [weatherSourceLabel]
+            : [{ title: "Revalidação ViTrip (Gemini)", url: "" }],
+    }));
+  }
+
+  async generateItinerary(
+    input: GenerateItineraryInput
+  ): Promise<GeneratedItineraryDayDraft[]> {
+    const travelersText =
+      input.travelers.length > 0
+        ? input.travelers
+            .map(
+              (t) =>
+                `- ${t.name} (${t.age} anos) | Mobilidade: ${t.mobilityLevel} (${t.mobilityNotes}) | Interesses: ${t.professionInterests} | Alimentação: ${t.dietaryPreferences}`
+            )
+            .join("\n")
+        : "- Viajantes sem restrições específicas informadas.";
+
+    const hotelLine = input.selectedHotel
+      ? `Hotel base: ${input.selectedHotel.name} (${input.selectedHotel.address || "endereço não informado"}) — coords: ${input.selectedHotel.latitude ?? "n/d"}, ${input.selectedHotel.longitude ?? "n/d"}`
+      : "Hotel ainda não selecionado; use o centro turístico principal como referência.";
+
+    const prompt = [
+      "Você é o arquiteto de roteiros do aplicativo ViTrip.",
+      `Crie um roteiro prático em português do Brasil para ${input.destination} (${input.country || "destino internacional"}), viagem "${input.tripTitle}", de ${input.startDate} até ${input.endDate}.`,
+      `Gere EXATAMENTE os seguintes dias: ${input.targetDayNumbers.map((d) => `Dia ${d}`).join(", ")}.`,
+      hotelLine,
+      `Viajantes:\n${travelersText}`,
+      input.agencyItineraryExcerpt
+        ? `Priorize passeios do PDF da agência:\n${input.agencyItineraryExcerpt}`
+        : "",
+      "",
+      "Regras obrigatórias:",
+      "- 2 a 4 atrações por dia em ordem geográfica lógica (evitando zigue-zague).",
+      "- Coordenadas latitude e longitude REAIS e precisas de cada atração e restaurante para o mapa Leaflet.",
+      "- Curiosidade rica, envolvente e verdadeira sobre cada atração (2-3 frases).",
+      "- Para cada atração, 1 a 2 restaurantes locais autênticos por perto (evite armadilhas turísticas), com categoria fast_food, cost_benefit ou must_try.",
+      "- Se houver viajante com baixo esforço físico, preencha physicalEffortWarning onde houver ladeiras/escadarias.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const response = await this.ai.models.generateContent({
+      model: this.model,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            days: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  dayNumber: { type: Type.INTEGER },
+                  date: { type: Type.STRING, nullable: true },
+                  title: { type: Type.STRING },
+                  summary: { type: Type.STRING },
+                  attractions: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        orderIndex: { type: Type.INTEGER },
+                        name: { type: Type.STRING },
+                        description: { type: Type.STRING },
+                        bestTimeToVisit: { type: Type.STRING },
+                        curiosities: { type: Type.STRING },
+                        physicalEffortWarning: {
+                          type: Type.STRING,
+                          nullable: true,
+                        },
+                        latitude: { type: Type.NUMBER },
+                        longitude: { type: Type.NUMBER },
+                        address: { type: Type.STRING },
+                        diningOptions: {
+                          type: Type.ARRAY,
+                          items: {
+                            type: Type.OBJECT,
+                            properties: {
+                              name: { type: Type.STRING },
+                              category: {
+                                type: Type.STRING,
+                                enum: ["fast_food", "cost_benefit", "must_try"],
+                              },
+                              specialty: { type: Type.STRING },
+                              priceRange: { type: Type.STRING },
+                              walkingMinutes: { type: Type.INTEGER },
+                              latitude: { type: Type.NUMBER },
+                              longitude: { type: Type.NUMBER },
+                              address: { type: Type.STRING },
+                            },
+                            required: [
+                              "name",
+                              "category",
+                              "specialty",
+                              "priceRange",
+                              "walkingMinutes",
+                              "latitude",
+                              "longitude",
+                            ],
+                          },
+                        },
+                      },
+                      required: [
+                        "orderIndex",
+                        "name",
+                        "description",
+                        "bestTimeToVisit",
+                        "curiosities",
+                        "latitude",
+                        "longitude",
+                        "diningOptions",
+                      ],
+                    },
+                  },
+                },
+                required: ["dayNumber", "title", "summary", "attractions"],
+              },
+            },
+          },
+          required: ["days"],
+        },
+        temperature: 0.35,
+      },
+    });
+
+    const parsed = generatedItineraryResponseSchema.parse(
+      extractJsonObject(response.text ?? "{}")
+    );
+    return parsed.days;
   }
 
   async answerRagQuestion(

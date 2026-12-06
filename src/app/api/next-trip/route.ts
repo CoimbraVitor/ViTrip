@@ -4,6 +4,10 @@ import { nextTripRequestSchema } from "@/application/phase4-schemas";
 import { generateAndPersistNextTrip } from "@/application/phase4-use-cases";
 import { classifyAiError } from "@/domain/ai-errors";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
+import {
+  buildIdempotencyKey,
+  runIdempotent,
+} from "@/infrastructure/security/idempotency";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseNextTripRepository } from "@/infrastructure/supabase/next-trip-repository";
 import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
@@ -23,29 +27,43 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = nextTripRequestSchema.parse(body);
 
-    const settingsRepo = new SupabaseUserSettingsRepository(supabase);
-    const aiProvider = await resolveAiProviderForUser(
-      settingsRepo,
-      user.id,
-      user.email
-    );
+    const clientKey = request.headers.get("x-idempotency-key");
+    const idempotencyKey = buildIdempotencyKey({
+      userId: user.id,
+      tripId: "next-trip",
+      action: "suggest_next_trip",
+      clientKey,
+    });
 
-    const travelerRepo = new SupabaseTravelerRepository(supabase);
-    const allTravelers = await travelerRepo.listByUser(user.id);
-    const selectedSet = new Set(parsed.travelerIds);
-    const selectedTravelers =
-      selectedSet.size > 0
-        ? allTravelers.filter((t) => selectedSet.has(t.id))
-        : allTravelers;
+    const { result } = await runIdempotent(
+      idempotencyKey,
+      async () => {
+        const settingsRepo = new SupabaseUserSettingsRepository(supabase);
+        const aiProvider = await resolveAiProviderForUser(
+          settingsRepo,
+          user.id,
+          user.email
+        );
 
-    const nextTripRepo = new SupabaseNextTripRepository(supabase);
-    const result = await generateAndPersistNextTrip(
-      { aiProvider, nextTripRepo },
-      {
-        userId: user.id,
-        selectedTravelers,
-        constraints: parsed.constraints,
-      }
+        const travelerRepo = new SupabaseTravelerRepository(supabase);
+        const allTravelers = await travelerRepo.listByUser(user.id);
+        const selectedSet = new Set(parsed.travelerIds);
+        const selectedTravelers =
+          selectedSet.size > 0
+            ? allTravelers.filter((t) => selectedSet.has(t.id))
+            : allTravelers;
+
+        const nextTripRepo = new SupabaseNextTripRepository(supabase);
+        return generateAndPersistNextTrip(
+          { aiProvider, nextTripRepo },
+          {
+            userId: user.id,
+            selectedTravelers,
+            constraints: parsed.constraints,
+          }
+        );
+      },
+      { dedupeCompleted: Boolean(clientKey), ttlMs: 15_000 }
     );
 
     return NextResponse.json(result, { status: 201 });

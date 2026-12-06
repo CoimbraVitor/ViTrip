@@ -1,7 +1,14 @@
 import Link from "next/link";
-import { KeyRound, LogOut, Map, Users } from "lucide-react";
+import {
+  LogOut,
+  Luggage,
+  Route,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
 import { ViTripWordmark } from "@/components/brand/ViTripLogo";
 import { ThemeHeaderButton } from "@/components/theme/ThemeToggle";
+import { MobileNavDrawer } from "@/components/layout/MobileNavDrawer";
 
 interface AppHeaderProps {
   mode: "demo" | "auth";
@@ -23,9 +30,17 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
           />
         </Link>
 
+        {/* Mobile: ONLY clean hamburger trigger for the fluid slide-over drawer */}
+        <MobileNavDrawer
+          mode={mode}
+          userEmail={userEmail}
+          signOutAction={signOutAction}
+        />
+
+        {/* Desktop navigation */}
         <nav
           aria-label="Navegação principal"
-          className="flex items-center gap-1.5"
+          className="hidden items-center gap-1.5 md:flex"
         >
           <ThemeHeaderButton />
 
@@ -40,20 +55,31 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
           ) : (
             <>
               <Link
-                href="/next-trip"
+                href="/trips"
                 prefetch={true}
-                className="vitrip-press hidden min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)] md:inline-flex"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)]"
               >
-                <Map
+                <Luggage
                   className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
                   aria-hidden="true"
                 />
-                <span>Próxima viagem</span>
+                <span>Viagens</span>
+              </Link>
+              <Link
+                href="/next-trip"
+                prefetch={true}
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)]"
+              >
+                <Route
+                  className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Próxima</span>
               </Link>
               <Link
                 href="/travelers"
                 prefetch={true}
-                className="vitrip-press hidden min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)] md:inline-flex"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)]"
               >
                 <Users
                   className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
@@ -64,20 +90,13 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
               <Link
                 href="/settings"
                 prefetch={true}
-                className="vitrip-press hidden min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)] md:inline-flex"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)]"
               >
-                <KeyRound
+                <SlidersHorizontal
                   className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
                   aria-hidden="true"
                 />
                 <span>Ajustes</span>
-              </Link>
-              <Link
-                href="/demo"
-                prefetch={true}
-                className="vitrip-press hidden min-h-11 items-center justify-center rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-text)] sm:inline-flex"
-              >
-                Demo
               </Link>
               {signOutAction ? (
                 <form

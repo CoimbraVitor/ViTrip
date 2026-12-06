@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
@@ -19,6 +19,7 @@ import {
   AiErrorCallout,
   type UiAiError,
 } from "@/components/ai/AiErrorCallout";
+import { useAiStatus } from "@/components/ai/AiStatusProvider";
 
 export interface NextTripTravelerOption {
   id: string;
@@ -38,6 +39,8 @@ export function NextTripPanel({
   travelers,
   initialRecords,
 }: NextTripPanelProps) {
+  const { recordAiOutcome } = useAiStatus();
+  const genLockRef = useRef(false);
   const [selectedIds, setSelectedIds] = useState<string[]>(
     travelers.map((t) => t.id)
   );
@@ -58,6 +61,8 @@ export function NextTripPanel({
   }
 
   async function runGenerate() {
+    if (genLockRef.current) return;
+    genLockRef.current = true;
     setLoading(true);
     setError(null);
 
@@ -91,11 +96,15 @@ export function NextTripPanel({
 
       const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-idempotency-key": `next-trip-${Date.now()}`,
+        },
         body: JSON.stringify(payload),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        recordAiOutcome({ ok: false, code: json.code });
         setError({
           message: json.error ?? "Não foi possível gerar sugestões agora.",
           actionHint: json.actionHint ?? "Tente novamente em instantes.",
@@ -104,14 +113,17 @@ export function NextTripPanel({
         return;
       }
 
+      recordAiOutcome({ ok: true, usedMockAi: mode === "demo" || Boolean(json.usedMockAi) });
       setRecords((prev) => [json.record as NextTripSuggestionRecord, ...prev]);
     } catch {
+      recordAiOutcome({ ok: false, code: "network" });
       setError({
         message: "Falha de rede ao gerar sugestões.",
         actionHint: "Verifique sua conexão e tente novamente.",
       });
     } finally {
       setLoading(false);
+      genLockRef.current = false;
     }
   }
 
@@ -268,6 +280,7 @@ export function NextTripPanel({
           <button
             type="submit"
             disabled={loading}
+            aria-busy={loading}
             className="vitrip-press inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
             {loading

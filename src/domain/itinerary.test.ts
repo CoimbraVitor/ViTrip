@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   buildDayRouteCoordinates,
   filterDiningByCategory,
+  haversineDistanceKm,
   nextDayNumber,
+  resolveRouteOrigin,
 } from "./itinerary";
 
 test("filterDiningByCategory filters strictly by category or returns all", () => {
@@ -49,4 +51,49 @@ test("buildDayRouteCoordinates starts at selected hotel then orders attractions"
 test("nextDayNumber increments from max day number", () => {
   assert.equal(nextDayNumber([]), 1);
   assert.equal(nextDayNumber([{ dayNumber: 1 }, { dayNumber: 3 }]), 4);
+});
+
+test("resolveRouteOrigin uses GPS when user is near destination and falls back to hotel when far", () => {
+  const hotel = {
+    name: "Hotel Chiado",
+    optionLabel: "B",
+    address: "Rua Garrett",
+    latitude: 38.7106,
+    longitude: -9.1411,
+  };
+  const lisbonRef = { latitude: 38.7075, longitude: -9.1364 };
+
+  // User in Lisbon (~0.5 km away) -> GPS mode
+  const near = resolveRouteOrigin({
+    useHotelAsOrigin: false,
+    userLocation: { latitude: 38.712, longitude: -9.138 },
+    gpsStatus: "granted",
+    hotel,
+    referencePoint: lisbonRef,
+  });
+  assert.equal(near.mode, "gps");
+  assert.equal(near.fallbackNotice, null);
+  assert.ok(haversineDistanceKm(38.712, -9.138, 38.7075, -9.1364) < 2);
+
+  // User in São Paulo (~7900 km away) -> silent fallback to hotel
+  const far = resolveRouteOrigin({
+    useHotelAsOrigin: false,
+    userLocation: { latitude: -23.5505, longitude: -46.6333 },
+    gpsStatus: "granted",
+    hotel,
+    referencePoint: lisbonRef,
+  });
+  assert.equal(far.mode, "hotel");
+  assert.ok(far.fallbackNotice?.includes("longe do destino"));
+
+  // Explicit checkbox -> hotel without warning
+  const explicitHotel = resolveRouteOrigin({
+    useHotelAsOrigin: true,
+    userLocation: { latitude: 38.712, longitude: -9.138 },
+    gpsStatus: "granted",
+    hotel,
+    referencePoint: lisbonRef,
+  });
+  assert.equal(explicitHotel.mode, "hotel");
+  assert.equal(explicitHotel.fallbackNotice, null);
 });

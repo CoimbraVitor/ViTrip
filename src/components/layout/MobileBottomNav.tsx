@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, KeyRound, Luggage, Users } from "lucide-react";
+import { Luggage, Route, SlidersHorizontal, Users } from "lucide-react";
 
 const AUTH_NAV_ITEMS = [
   { href: "/trips", label: "Viagens", Icon: Luggage, match: "/trips" },
-  { href: "/next-trip", label: "Próxima", Icon: Compass, match: "/next-trip" },
+  { href: "/next-trip", label: "Próxima", Icon: Route, match: "/next-trip" },
   { href: "/travelers", label: "Viajantes", Icon: Users, match: "/travelers" },
-  { href: "/settings", label: "Ajustes", Icon: KeyRound, match: "/settings" },
+  { href: "/settings", label: "Ajustes", Icon: SlidersHorizontal, match: "/settings" },
 ] as const;
 
 export function MobileBottomNav() {

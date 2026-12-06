@@ -9,10 +9,12 @@ import {
   Car,
   Hand,
   Landmark,
+  Loader2,
   LocateFixed,
   Lock,
   MapPin,
   Minus,
+  Navigation,
   Plus,
   Utensils,
   X,
@@ -20,6 +22,8 @@ import {
 import {
   buildDayRouteCoordinates,
   DINING_CATEGORY_LABELS,
+  haversineDistanceKm,
+  resolveRouteOrigin,
   type DiningCategory,
   type MapHotelPoint,
 } from "@/domain/itinerary";
@@ -61,9 +65,9 @@ type InspectedTarget =
   | { kind: "attraction"; id: string }
   | { kind: "dining"; id: string };
 
-const BED_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M12 4v6"/><path d="M2 18h20"/></svg>`;
+const BED_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M12 4v6"/><path d="M2 18h20"/></svg>`;
 
-const UTENSILS_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`;
+const UTENSILS_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`;
 
 function escapeHtml(text: string): string {
   return text
@@ -132,6 +136,24 @@ function createDiningIcon(
   });
 }
 
+function createUserLocationIcon() {
+  return L.divIcon({
+    className: "vitrip-map-pin-icon vitrip-pin-user-gps",
+    html: `<div style="position:relative;display:flex;align-items:center;justify-content:center;width:26px;height:26px;">
+      <span class="vitrip-gps-ring" style="position:absolute;inset:0;border-radius:9999px;background:rgba(0,122,255,0.34);"></span>
+      <span style="position:relative;width:14px;height:14px;border-radius:9999px;background:#007AFF;outline:2.5px solid #FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,0.24);"></span>
+    </div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+}
+
+const TILE_COMMON: L.TileLayerOptions = {
+  keepBuffer: 4,
+  updateWhenIdle: false,
+  crossOrigin: true,
+};
+
 export default function TripDayMapClient({
   hotel,
   attractions,
@@ -144,17 +166,87 @@ export default function TripDayMapClient({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const tileGroupRef = useRef<L.LayerGroup | null>(null);
+  const lightTileRef = useRef<L.TileLayer | null>(null);
+  const darkBaseTileRef = useRef<L.TileLayer | null>(null);
+  const darkRefTileRef = useRef<L.TileLayer | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const boundsRef = useRef<L.LatLngBounds | null>(null);
 
   const [interactive, setInteractive] = useState(false);
+  const [tilesLoading, setTilesLoading] = useState(true);
+  const [darkFilterFallback, setDarkFilterFallback] = useState(false);
   const [localTarget, setLocalTarget] = useState<InspectedTarget | null>(null);
 
   // Independent layer visibility toggles
   const [showAttractions, setShowAttractions] = useState(true);
   const [showDining, setShowDining] = useState(true);
   const [showHotel, setShowHotel] = useState(true);
+
+  // Dynamic route origin (GPS vs. Hotel)
+  const [useHotelAsOrigin, setUseHotelAsOrigin] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState<
+    "idle" | "locating" | "granted" | "denied" | "unavailable"
+  >("idle");
+  const [userLocation, setUserLocation] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+
+  // Request browser geolocation only when user is in destination mode (checkbox unchecked)
+  useEffect(() => {
+    if (useHotelAsOrigin) return;
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setGpsStatus("unavailable");
+      return;
+    }
+
+    let cancelled = false;
+    setGpsStatus("locating");
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (cancelled) return;
+        setUserLocation({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        });
+        setGpsStatus("granted");
+      },
+      (err) => {
+        if (cancelled) return;
+        setUserLocation(null);
+        setGpsStatus(err.code === 1 ? "denied" : "unavailable");
+      },
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 60_000 }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [useHotelAsOrigin]);
+
+  const referencePoint = useMemo(() => {
+    if (attractions.length > 0) {
+      return {
+        latitude: attractions[0].latitude,
+        longitude: attractions[0].longitude,
+      };
+    }
+    return hotel ? { latitude: hotel.latitude, longitude: hotel.longitude } : null;
+  }, [attractions, hotel]);
+
+  const resolvedOrigin = useMemo(
+    () =>
+      resolveRouteOrigin({
+        useHotelAsOrigin,
+        userLocation,
+        gpsStatus,
+        hotel,
+        referencePoint,
+        maxDistanceKm: 50,
+      }),
+    [useHotelAsOrigin, userLocation, gpsStatus, hotel, referencePoint]
+  );
 
   const activeTarget = useMemo<InspectedTarget | null>(() => {
     if (localTarget) {
@@ -205,10 +297,29 @@ export default function TripDayMapClient({
 
   const activeHotel = activeTarget?.kind === "hotel" ? hotel : null;
 
+  const activeDistanceKm = useMemo(() => {
+    if (!resolvedOrigin.origin) return null;
+    const targetCoord = activeAttraction
+      ? { lat: activeAttraction.latitude, lng: activeAttraction.longitude }
+      : activeDining
+        ? { lat: activeDining.latitude, lng: activeDining.longitude }
+        : null;
+    if (!targetCoord) return null;
+    return Number(
+      haversineDistanceKm(
+        resolvedOrigin.origin.latitude,
+        resolvedOrigin.origin.longitude,
+        targetCoord.lat,
+        targetCoord.lng
+      ).toFixed(2)
+    );
+  }, [resolvedOrigin.origin, activeAttraction, activeDining]);
+
   const fitMapToDay = useCallback(() => {
     const map = mapRef.current;
     const bounds = boundsRef.current;
     if (!map || !bounds) return;
+    map.invalidateSize({ animate: false });
     if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
       map.setView(bounds.getCenter(), 15, { animate: false });
     } else {
@@ -221,7 +332,7 @@ export default function TripDayMapClient({
     }
   }, []);
 
-  // Initialize Leaflet map once on client mount
+  // Initialize Leaflet map + persistent tile layers once (never unmount map on theme change!)
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) return;
@@ -237,55 +348,138 @@ export default function TripDayMapClient({
       zoomAnimation: false,
     });
 
-    tileGroupRef.current = L.layerGroup().addTo(map);
+    lightTileRef.current = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+      {
+        ...TILE_COMMON,
+        attribution:
+          '&copy; <a href="https://www.esri.com/">Esri</a> &middot; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+        maxZoom: 19,
+      }
+    );
+
+    darkBaseTileRef.current = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+      {
+        ...TILE_COMMON,
+        attribution:
+          '&copy; <a href="https://www.esri.com/">Esri</a> &middot; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+        maxNativeZoom: 16,
+        maxZoom: 19,
+      }
+    );
+
+    darkRefTileRef.current = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+      {
+        ...TILE_COMMON,
+        maxNativeZoom: 16,
+        maxZoom: 19,
+        opacity: 0.9,
+      }
+    );
+
     layerGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            map.invalidateSize({ animate: false });
+          })
+        : null;
+    resizeObserver?.observe(container);
+
+    const rafId = requestAnimationFrame(() => {
+      map.invalidateSize({ animate: false });
+    });
+
     return () => {
+      cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
       map.stop();
       map.remove();
       mapRef.current = null;
-      tileGroupRef.current = null;
+      lightTileRef.current = null;
+      darkBaseTileRef.current = null;
+      darkRefTileRef.current = null;
       layerGroupRef.current = null;
     };
   }, []);
 
-  // Synchronize basemap tiles automatically with Light / Dark mode (keyless Esri tiles)
+  // Swap ONLY the TileLayer on theme switch, with loading state + automatic dark fallback
   useEffect(() => {
-    const tileGroup = tileGroupRef.current;
-    if (!tileGroup) return;
+    const map = mapRef.current;
+    const lightLayer = lightTileRef.current;
+    const darkBase = darkBaseTileRef.current;
+    const darkRef = darkRefTileRef.current;
+    if (!map || !lightLayer || !darkBase || !darkRef) return;
 
-    tileGroup.clearLayers();
+    let errorCount = 0;
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const onLoad = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      setTilesLoading(false);
+    };
+    const onLoading = () => setTilesLoading(true);
+
+    const activateFallbackFilter = () => {
+      if (map.hasLayer(darkBase)) map.removeLayer(darkBase);
+      if (map.hasLayer(darkRef)) map.removeLayer(darkRef);
+      if (!map.hasLayer(lightLayer)) lightLayer.addTo(map);
+      setDarkFilterFallback(true);
+      setTilesLoading(false);
+      map.invalidateSize({ animate: false });
+    };
+
+    const onDarkTileError = () => {
+      errorCount += 1;
+      if (errorCount >= 2) {
+        activateFallbackFilter();
+      }
+    };
+
+    setTilesLoading(true);
 
     if (isDark) {
-      L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-        {
-          attribution:
-            '&copy; <a href="https://www.esri.com/">Esri</a> &middot; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
-          maxNativeZoom: 16,
-          maxZoom: 19,
-        }
-      ).addTo(tileGroup);
+      setDarkFilterFallback(false);
+      if (map.hasLayer(lightLayer)) map.removeLayer(lightLayer);
+      if (!map.hasLayer(darkBase)) darkBase.addTo(map);
+      if (!map.hasLayer(darkRef)) darkRef.addTo(map);
 
-      L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
-        {
-          maxNativeZoom: 16,
-          maxZoom: 19,
-          opacity: 0.9,
-        }
-      ).addTo(tileGroup);
+      darkBase.on("load", onLoad);
+      darkBase.on("loading", onLoading);
+      darkBase.on("tileerror", onDarkTileError);
+
+      // Guard against slow dark tile servers leaving an empty canvas
+      stallTimer = setTimeout(() => {
+        setTilesLoading(false);
+      }, 3500);
     } else {
-      L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-        {
-          attribution:
-            '&copy; <a href="https://www.esri.com/">Esri</a> &middot; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
-          maxZoom: 19,
-        }
-      ).addTo(tileGroup);
+      setDarkFilterFallback(false);
+      if (map.hasLayer(darkBase)) map.removeLayer(darkBase);
+      if (map.hasLayer(darkRef)) map.removeLayer(darkRef);
+      if (!map.hasLayer(lightLayer)) lightLayer.addTo(map);
+
+      lightLayer.on("load", onLoad);
+      lightLayer.on("loading", onLoading);
+
+      stallTimer = setTimeout(() => {
+        setTilesLoading(false);
+      }, 2500);
     }
+
+    map.invalidateSize({ animate: false });
+
+    return () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      lightLayer.off("load", onLoad);
+      lightLayer.off("loading", onLoading);
+      darkBase.off("load", onLoad);
+      darkBase.off("loading", onLoading);
+      darkBase.off("tileerror", onDarkTileError);
+    };
   }, [isDark]);
 
   // Toggle mobile-safe map drag/touch interaction
@@ -301,7 +495,7 @@ export default function TripDayMapClient({
     }
   }, [interactive]);
 
-  // Render route polyline & visible layer pins
+  // Render dynamic origin route polyline, GPS dot, & visible layer pins
   useEffect(() => {
     const map = mapRef.current;
     const group = layerGroupRef.current;
@@ -314,10 +508,32 @@ export default function TripDayMapClient({
     const visibleAttractions = showAttractions ? attractions : [];
     const visibleDining = showDining ? diningPins : [];
 
-    const routeCoords = buildDayRouteCoordinates(
-      visibleHotel,
-      visibleAttractions
-    );
+    // Route polyline: when GPS is active & a specific attraction is selected, trace direct line GPS -> selected stop;
+    // otherwise trace dynamic origin (GPS or Hotel) -> all visible stops in order!
+    let routeCoords: Array<[number, number]> = [];
+    if (resolvedOrigin.mode === "gps" && resolvedOrigin.origin) {
+      boundsPoints.push([
+        resolvedOrigin.origin.latitude,
+        resolvedOrigin.origin.longitude,
+      ]);
+      if (activeAttraction) {
+        routeCoords = [
+          [resolvedOrigin.origin.latitude, resolvedOrigin.origin.longitude],
+          [activeAttraction.latitude, activeAttraction.longitude],
+        ];
+      } else {
+        routeCoords = buildDayRouteCoordinates(
+          resolvedOrigin.origin,
+          visibleAttractions
+        );
+      }
+    } else {
+      routeCoords = buildDayRouteCoordinates(
+        showHotel ? hotel : null,
+        visibleAttractions
+      );
+    }
+
     if (routeCoords.length >= 2) {
       L.polyline(routeCoords, {
         color: isDark ? "#0B0B0F" : "#FFFFFF",
@@ -328,12 +544,30 @@ export default function TripDayMapClient({
       }).addTo(group);
 
       L.polyline(routeCoords, {
-        color: isDark ? "#60A5FA" : "#0066CC",
+        color:
+          resolvedOrigin.mode === "gps"
+            ? "#007AFF"
+            : isDark
+              ? "#60A5FA"
+              : "#0066CC",
         weight: 4,
         opacity: 0.95,
         lineCap: "round",
         lineJoin: "round",
+        dashArray: resolvedOrigin.mode === "gps" ? "8 6" : undefined,
       }).addTo(group);
+    }
+
+    // Pulsing Apple Maps blue dot for user GPS location
+    if (resolvedOrigin.mode === "gps" && resolvedOrigin.origin) {
+      L.marker(
+        [resolvedOrigin.origin.latitude, resolvedOrigin.origin.longitude],
+        {
+          icon: createUserLocationIcon(),
+          zIndexOffset: 700,
+          interactive: false,
+        }
+      ).addTo(group);
     }
 
     if (visibleHotel) {
@@ -388,19 +622,27 @@ export default function TripDayMapClient({
     attractions,
     diningPins,
     activeTarget,
+    activeAttraction,
     onSelectAttraction,
     showAttractions,
     showDining,
     showHotel,
     isDark,
+    resolvedOrigin,
   ]);
 
-  // Refit bounds when day or data changes
+  // Refit bounds when day or pins change
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     const points: Array<[number, number]> = [];
+    if (resolvedOrigin.mode === "gps" && resolvedOrigin.origin) {
+      points.push([
+        resolvedOrigin.origin.latitude,
+        resolvedOrigin.origin.longitude,
+      ]);
+    }
     if (hotel) points.push([hotel.latitude, hotel.longitude]);
     for (const attr of attractions) points.push([attr.latitude, attr.longitude]);
     for (const food of diningPins) points.push([food.latitude, food.longitude]);
@@ -418,7 +660,7 @@ export default function TripDayMapClient({
         animate: false,
       });
     }
-  }, [hotel, attractions, diningPins]);
+  }, [hotel, attractions, diningPins, resolvedOrigin.mode, resolvedOrigin.origin]);
 
   function handleZoomIn() {
     mapRef.current?.zoomIn(1, { animate: false });
@@ -434,35 +676,58 @@ export default function TripDayMapClient({
   }
 
   return (
-    <div className="vitrip-leaflet-shell vitrip-card overflow-hidden rounded-2xl">
-      {/* Compact top bar: discrete icon legend + mobile scroll lock */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--vitrip-divider)] bg-[var(--vitrip-surface)] px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#0066CC] text-[10px] font-bold text-white">
-              1
-            </span>
-            Atrações
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#B94A00] text-white">
-              <Utensils className="h-3 w-3" aria-hidden="true" />
-            </span>
-            Restaurantes
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F]">
-              <BedDouble className="h-3 w-3" aria-hidden="true" />
-            </span>
-            Hotel
-          </span>
+    <div
+      data-dark-filter={darkFilterFallback ? "true" : "false"}
+      className="vitrip-leaflet-shell vitrip-card overflow-hidden rounded-2xl"
+    >
+      {/* Top control bar: origin GPS/Hotel checkbox + mobile scroll lock */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--vitrip-divider)] bg-[var(--vitrip-surface)] px-4 py-2.5">
+        <div className="min-w-0 flex-1 space-y-1">
+          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--vitrip-text)]">
+            <input
+              type="checkbox"
+              data-testid="map-origin-hotel-checkbox"
+              checked={useHotelAsOrigin}
+              onChange={(e) => setUseHotelAsOrigin(e.target.checked)}
+              className="h-4 w-4 rounded accent-[#0066CC]"
+            />
+            <span>Não estou no local (usar hotel como origem)</span>
+          </label>
+
+          <p
+            data-testid="map-origin-status"
+            data-origin-mode={resolvedOrigin.mode}
+            className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--vitrip-muted)]"
+          >
+            {resolvedOrigin.mode === "gps" ? (
+              <>
+                <Navigation
+                  className="h-3 w-3 shrink-0 text-[#007AFF]"
+                  aria-hidden="true"
+                />
+                <span>
+                  Rota a partir da sua localização atual
+                  {resolvedOrigin.distanceToDestinationKm !== null
+                    ? ` (${resolvedOrigin.distanceToDestinationKm} km da 1ª parada)`
+                    : ""}
+                </span>
+              </>
+            ) : resolvedOrigin.fallbackNotice ? (
+              <span>{resolvedOrigin.fallbackNotice}</span>
+            ) : (
+              <span>
+                Origem da rota:{" "}
+                {hotel ? `Hotel (${hotel.name})` : "primeira parada do dia"}
+              </span>
+            )}
+          </p>
         </div>
 
         <button
           type="button"
           onClick={() => setInteractive((v) => !v)}
           aria-pressed={interactive}
-          className={`vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold ${
+          className={`vitrip-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold ${
             interactive
               ? "bg-[#0066CC] text-white hover:bg-[#004FA3]"
               : "border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-tint)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
@@ -485,7 +750,7 @@ export default function TripDayMapClient({
         </button>
       </div>
 
-      {/* Map canvas with floating layer chips, zoom controls, and frosted bottom-sheet */}
+      {/* Map canvas with floating layer chips, subtle loading pill, zoom controls, and bottom-sheet */}
       <div className="relative isolate">
         <div
           ref={containerRef}
@@ -498,6 +763,17 @@ export default function TripDayMapClient({
           className="relative z-0 h-[400px] w-full sm:h-[440px]"
         />
 
+        {/* Subtle non-blocking tile loading indicator */}
+        {tilesLoading ? (
+          <div
+            data-testid="map-tiles-loading"
+            className="vitrip-glass pointer-events-none absolute bottom-3 left-3 z-[950] inline-flex items-center gap-1.5 rounded-full border border-[var(--vitrip-border)] px-3 py-1.5 text-[11px] font-semibold text-[var(--vitrip-text)]"
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--vitrip-accent-ink)]" />
+            Carregando mapa...
+          </div>
+        ) : null}
+
         {/* Floating translucent layer visibility chips (independent ON/OFF) */}
         <div
           className="pointer-events-none absolute top-3 right-16 left-3 z-[1000] flex flex-wrap gap-1.5"
@@ -509,7 +785,7 @@ export default function TripDayMapClient({
             data-testid="map-layer-attractions"
             aria-pressed={showAttractions}
             onClick={() => setShowAttractions((v) => !v)}
-            className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tabular-nums shadow-[0_2px_8px_rgba(0,0,0,0.12)] ${
+            className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tabular-nums shadow-[0_2px_8px_rgba(0,0,0,0.14)] ${
               showAttractions
                 ? "border-[#0066CC] bg-[#0066CC] text-white"
                 : "vitrip-glass border-[var(--vitrip-border)] text-[var(--vitrip-muted)]"
@@ -524,7 +800,7 @@ export default function TripDayMapClient({
             data-testid="map-layer-dining"
             aria-pressed={showDining}
             onClick={() => setShowDining((v) => !v)}
-            className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tabular-nums shadow-[0_2px_8px_rgba(0,0,0,0.12)] ${
+            className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tabular-nums shadow-[0_2px_8px_rgba(0,0,0,0.14)] ${
               showDining
                 ? "border-[#B94A00] bg-[#B94A00] text-white"
                 : "vitrip-glass border-[var(--vitrip-border)] text-[var(--vitrip-muted)]"
@@ -540,7 +816,7 @@ export default function TripDayMapClient({
               data-testid="map-layer-hotel"
               aria-pressed={showHotel}
               onClick={() => setShowHotel((v) => !v)}
-              className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-[0_2px_8px_rgba(0,0,0,0.12)] ${
+              className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-[0_2px_8px_rgba(0,0,0,0.14)] ${
                 showHotel
                   ? "border-[#1D1D1F] bg-[#1D1D1F] text-white dark:border-[#F5F5F7] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]"
                   : "vitrip-glass border-[var(--vitrip-border)] text-[var(--vitrip-muted)]"
@@ -652,6 +928,9 @@ export default function TripDayMapClient({
                     <p className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-accent-ink)] tabular-nums">
                       <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
                       Parada #{activeAttraction.orderIndex}
+                      {activeDistanceKm !== null
+                        ? ` · ${activeDistanceKm} km ${resolvedOrigin.mode === "gps" ? "de você" : "do hotel"}`
+                        : ""}
                     </p>
                     <h3 className="mt-0.5 text-sm font-semibold text-[var(--vitrip-text)]">
                       {activeAttraction.name}
@@ -715,9 +994,12 @@ export default function TripDayMapClient({
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-warning)]">
+                    <p className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-warning)] tabular-nums">
                       <Utensils className="h-3.5 w-3.5" aria-hidden="true" />
                       {DINING_CATEGORY_LABELS[activeDining.category]}
+                      {activeDistanceKm !== null
+                        ? ` · ${activeDistanceKm} km`
+                        : ""}
                     </p>
                     <h3 className="mt-0.5 text-sm font-semibold text-[var(--vitrip-text)]">
                       {activeDining.name}
@@ -776,11 +1058,34 @@ export default function TripDayMapClient({
         ) : null}
       </div>
 
-      <p className="border-t border-[var(--vitrip-divider)] bg-[var(--vitrip-surface)] px-4 py-2 text-xs text-[var(--vitrip-muted)]">
-        {interactive
-          ? "Arraste ou dê zoom livremente. Toque em Travar rolagem para voltar à página."
-          : "Toque nos pinos para detalhes ou use os filtros no topo para limpar o mapa."}
-      </p>
+      {/* Discrete readable footer legend */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] bg-[var(--vitrip-surface)] px-4 py-2 text-[11px] text-[var(--vitrip-muted)]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#0066CC]" />
+            Atrações
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#B94A00]" />
+            Restaurantes
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#1D1D1F] dark:bg-[#F5F5F7]" />
+            Hotel
+          </span>
+          {resolvedOrigin.mode === "gps" ? (
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#007AFF]" />
+              Você
+            </span>
+          ) : null}
+        </div>
+        <span>
+          {interactive
+            ? "Mapa livre para arrastar"
+            : "Toque nos pinos para abrir"}
+        </span>
+      </div>
     </div>
   );
 }

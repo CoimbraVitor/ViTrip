@@ -7,13 +7,19 @@ import {
   type AuditContextInput,
   type DocumentType,
   type ExtractionMode,
+  type GenerateItineraryInput,
   type PdfExtractorPort,
   type RagAnswerResult,
   type TripAlert,
   type TripDocument,
 } from "@/domain/ai";
 import { classifyAiError } from "@/domain/ai-errors";
-import { auditAlertsResponseSchema, ragQuestionSchema } from "./phase3-schemas";
+import type { ItineraryDay, ItineraryRepository } from "@/domain/itinerary";
+import {
+  auditAlertsResponseSchema,
+  generatedItineraryResponseSchema,
+  ragQuestionSchema,
+} from "./phase3-schemas";
 
 export interface IngestPdfInput {
   userId: string;
@@ -219,4 +225,147 @@ export async function askTripDocumentsRag(
       degradedReason: friendly.message,
     };
   }
+}
+
+function computeTripDayCount(startDate: string, endDate: string): number {
+  const start = Date.parse(`${startDate}T00:00:00Z`);
+  const end = Date.parse(`${endDate}T00:00:00Z`);
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return 3;
+  const raw = Math.round((end - start) / 86_400_000) + 1;
+  return Math.max(1, Math.min(raw, 7)); // cap per generation to 7 days for crisp JSON & token economy
+}
+
+function addDaysIso(startDate: string, offsetDays: number): string | null {
+  const ms = Date.parse(`${startDate}T00:00:00Z`);
+  if (Number.isNaN(ms)) return null;
+  const d = new Date(ms + offsetDays * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Generates and persists itinerary days, attractions, and nearby dining via AI.
+ * Idempotent: preserves any existing day that already contains attractions and only populates missing/empty days.
+ */
+export async function generateAndPersistItinerary(
+  deps: {
+    aiProvider: AiProviderPort;
+    itineraryRepo: ItineraryRepository;
+  },
+  params: {
+    userId: string;
+    tripId: string;
+    input: Omit<GenerateItineraryInput, "targetDayNumbers">;
+  }
+): Promise<{
+  days: ItineraryDay[];
+  createdDaysCount: number;
+  usedMockAi: boolean;
+}> {
+  const existingDays = await deps.itineraryRepo.listDaysByTrip(
+    params.userId,
+    params.tripId
+  );
+
+  const totalTripDays = computeTripDayCount(
+    params.input.startDate,
+    params.input.endDate
+  );
+
+  const existingByNumber = new Map(existingDays.map((d) => [d.dayNumber, d]));
+  const targetDayNumbers: number[] = [];
+
+  for (let dayNum = 1; dayNum <= totalTripDays; dayNum += 1) {
+    const existing = existingByNumber.get(dayNum);
+    if (!existing || existing.attractions.length === 0) {
+      targetDayNumbers.push(dayNum);
+    }
+  }
+
+  // Idempotent no-op if all planned days already have attractions
+  if (targetDayNumbers.length === 0) {
+    return {
+      days: existingDays,
+      createdDaysCount: 0,
+      usedMockAi: deps.aiProvider.isMock,
+    };
+  }
+
+  const rawDrafts = await deps.aiProvider.generateItinerary({
+    ...params.input,
+    targetDayNumbers,
+  });
+
+  const validated = generatedItineraryResponseSchema.parse({ days: rawDrafts });
+
+  let createdDaysCount = 0;
+
+  for (let i = 0; i < validated.days.length; i += 1) {
+    const draft = validated.days[i];
+    const desiredDayNumber = targetDayNumbers[i] ?? draft.dayNumber;
+    const existingDay = existingByNumber.get(desiredDayNumber);
+
+    // Never duplicate attractions into an already populated day
+    if (existingDay && existingDay.attractions.length > 0) {
+      continue;
+    }
+
+    const dayRecord =
+      existingDay ??
+      (await deps.itineraryRepo.createDay(params.userId, {
+        tripId: params.tripId,
+        dayNumber: desiredDayNumber,
+        date:
+          draft.date ?? addDaysIso(params.input.startDate, desiredDayNumber - 1),
+        title: draft.title,
+        summary: draft.summary,
+      }));
+
+    createdDaysCount += 1;
+
+    for (const attr of draft.attractions) {
+      const createdAttraction = await deps.itineraryRepo.createAttraction(
+        params.userId,
+        {
+          itineraryDayId: dayRecord.id,
+          tripId: params.tripId,
+          orderIndex: attr.orderIndex,
+          name: attr.name,
+          description: attr.description,
+          bestTimeToVisit: attr.bestTimeToVisit,
+          curiosities: attr.curiosities,
+          physicalEffortWarning: attr.physicalEffortWarning,
+          latitude: attr.latitude,
+          longitude: attr.longitude,
+          address: attr.address,
+          source: "ai",
+        }
+      );
+
+      for (const dining of attr.diningOptions) {
+        await deps.itineraryRepo.createDining(params.userId, {
+          attractionId: createdAttraction.id,
+          tripId: params.tripId,
+          name: dining.name,
+          category: dining.category,
+          specialty: dining.specialty,
+          priceRange: dining.priceRange,
+          walkingMinutes: dining.walkingMinutes,
+          latitude: dining.latitude,
+          longitude: dining.longitude,
+          address: dining.address,
+        });
+      }
+    }
+  }
+
+  const updatedDays = await deps.itineraryRepo.listDaysByTrip(
+    params.userId,
+    params.tripId
+  );
+
+  return {
+    days: updatedDays,
+    createdDaysCount,
+    usedMockAi: deps.aiProvider.isMock,
+  };
 }

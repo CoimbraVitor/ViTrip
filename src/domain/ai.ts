@@ -1,3 +1,4 @@
+import type { DiningCategory } from "./itinerary";
 import type { NextTripOption, NextTripPromptInput } from "./next-trip";
 
 export type AlertCategory =
@@ -6,7 +7,90 @@ export type AlertCategory =
   | "mobility"
   | "persona"
   | "logistics";
+export type AlertPillar = "clima" | "seguranca" | "logistica";
 export type AlertSeverity = "info" | "warning" | "critical";
+
+export const ALERT_PILLAR_LABELS: Record<AlertPillar, string> = {
+  clima: "Clima",
+  seguranca: "Segurança",
+  logistica: "Logística",
+};
+
+export function getAlertPillar(alert: {
+  category: AlertCategory;
+  title?: string;
+}): AlertPillar {
+  if (alert.category === "seasonal") return "clima";
+  if (
+    alert.category === "event" ||
+    /seguran|golpe|bairr|cuidado|furto|evitar/i.test(alert.title ?? "")
+  ) {
+    return "seguranca";
+  }
+  return "logistica";
+}
+
+export interface WeatherForecastSummary {
+  source: "open_meteo" | "seasonal_estimate" | "mock";
+  summaryText: string;
+  hasSevereWeather: boolean;
+}
+
+export interface GeneratedDiningDraft {
+  name: string;
+  category: DiningCategory;
+  specialty: string;
+  priceRange: string;
+  walkingMinutes: number;
+  latitude: number;
+  longitude: number;
+  address: string;
+}
+
+export interface GeneratedAttractionDraft {
+  orderIndex: number;
+  name: string;
+  description: string;
+  bestTimeToVisit: string;
+  curiosities: string;
+  physicalEffortWarning: string | null;
+  latitude: number;
+  longitude: number;
+  address: string;
+  diningOptions: GeneratedDiningDraft[];
+}
+
+export interface GeneratedItineraryDayDraft {
+  dayNumber: number;
+  date: string | null;
+  title: string;
+  summary: string;
+  attractions: GeneratedAttractionDraft[];
+}
+
+export interface GenerateItineraryInput {
+  tripTitle: string;
+  destination: string;
+  country: string;
+  startDate: string;
+  endDate: string;
+  targetDayNumbers: number[];
+  selectedHotel: {
+    name: string;
+    address: string;
+    latitude: number | null;
+    longitude: number | null;
+  } | null;
+  travelers: Array<{
+    name: string;
+    age: number;
+    professionInterests: string;
+    mobilityLevel: string;
+    mobilityNotes: string;
+    dietaryPreferences: string;
+  }>;
+  agencyItineraryExcerpt: string | null;
+}
 export type DocumentType =
   | "itinerary_pdf"
   | "quote_pdf"
@@ -79,6 +163,7 @@ export interface AuditContextInput {
   }>;
   itinerarySummary: string;
   agencyItineraryExcerpt: string | null;
+  weatherForecast?: WeatherForecastSummary | null;
 }
 
 export interface RagAnswerResult {
@@ -115,6 +200,9 @@ export interface AiProviderPort {
     chunks: MatchedChunk[]
   ): Promise<string>;
   suggestNextTrips(input: NextTripPromptInput): Promise<NextTripOption[]>;
+  generateItinerary(
+    input: GenerateItineraryInput
+  ): Promise<GeneratedItineraryDayDraft[]>;
 }
 
 export interface AiRepositoryPort {

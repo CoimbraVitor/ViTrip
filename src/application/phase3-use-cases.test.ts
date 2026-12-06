@@ -51,6 +51,7 @@ test("ingestTripPdfDocument preserves PDF and local text when embedding fails (4
     auditItinerary: async () => [],
     answerRagQuestion: async () => "",
     suggestNextTrips: async () => [],
+    generateItinerary: async () => [],
   };
 
   let savedChunksCount = -1;
@@ -104,6 +105,7 @@ test("askTripDocumentsRag degrades gracefully returning retrieved excerpts when 
       throw new Error("429 RESOURCE_EXHAUSTED quota exceeded");
     },
     suggestNextTrips: async () => [],
+    generateItinerary: async () => [],
   };
 
   const res = await askTripDocumentsRag(
