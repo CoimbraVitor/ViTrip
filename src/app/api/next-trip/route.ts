@@ -1,0 +1,103 @@
+import { NextResponse } from "next/server";
+import { ZodError } from "zod";
+import { nextTripRequestSchema } from "@/application/phase4-schemas";
+import { generateAndPersistNextTrip } from "@/application/phase4-use-cases";
+import {
+  AiKeyRequiredError,
+  resolveAiProviderForUser,
+} from "@/infrastructure/ai/resolve-ai-config";
+import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
+import { SupabaseNextTripRepository } from "@/infrastructure/supabase/next-trip-repository";
+import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
+import { SupabaseUserSettingsRepository } from "@/infrastructure/supabase/user-settings-repository";
+
+export async function POST(request: Request) {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const parsed = nextTripRequestSchema.parse(body);
+
+    const settingsRepo = new SupabaseUserSettingsRepository(supabase);
+    const aiProvider = await resolveAiProviderForUser(
+      settingsRepo,
+      user.id,
+      user.email
+    );
+
+    const travelerRepo = new SupabaseTravelerRepository(supabase);
+    const allTravelers = await travelerRepo.listByUser(user.id);
+    const selectedSet = new Set(parsed.travelerIds);
+    const selectedTravelers =
+      selectedSet.size > 0
+        ? allTravelers.filter((t) => selectedSet.has(t.id))
+        : allTravelers;
+
+    const nextTripRepo = new SupabaseNextTripRepository(supabase);
+    const result = await generateAndPersistNextTrip(
+      { aiProvider, nextTripRepo },
+      {
+        userId: user.id,
+        selectedTravelers,
+        constraints: parsed.constraints,
+      }
+    );
+
+    return NextResponse.json(result, { status: 201 });
+  } catch (err) {
+    if (err instanceof AiKeyRequiredError) {
+      return NextResponse.json({ error: err.message }, { status: 402 });
+    }
+    if (err instanceof ZodError) {
+      return NextResponse.json(
+        { error: err.issues[0]?.message ?? "Parâmetros inválidos." },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Erro ao gerar sugestões de próxima viagem.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+    }
+
+    const recordId = new URL(request.url).searchParams.get("id");
+    if (!recordId) {
+      return NextResponse.json({ error: "ID obrigatório." }, { status: 400 });
+    }
+
+    const nextTripRepo = new SupabaseNextTripRepository(supabase);
+    await nextTripRepo.remove(user.id, recordId);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error ? err.message : "Erro ao remover sugestão.",
+      },
+      { status: 500 }
+    );
+  }
+}

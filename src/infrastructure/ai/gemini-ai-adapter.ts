@@ -8,6 +8,9 @@ import {
   type MatchedChunk,
 } from "@/domain/ai";
 import { auditAlertsResponseSchema } from "@/application/phase3-schemas";
+import { nextTripAiResponseSchema } from "@/application/phase4-schemas";
+import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
+import { BUDGET_LABELS } from "@/domain/next-trip";
 
 function extractJsonObject(raw: string): unknown {
   const trimmed = raw.trim();
@@ -226,5 +229,79 @@ export class GeminiAiAdapter implements AiProviderPort {
       response.text?.trim() ||
       "Não foi possível gerar uma resposta a partir dos trechos recuperados."
     );
+  }
+
+  async suggestNextTrips(
+    input: NextTripPromptInput
+  ): Promise<NextTripOption[]> {
+    const travelersBlock =
+      input.travelers.length > 0
+        ? input.travelers
+            .map(
+              (t) =>
+                `- ${t.name} (${t.age} anos) | Interesses: ${t.professionInterests} | Mobilidade: ${t.mobilityLevel} (${t.mobilityNotes}) | Alimentação: ${t.dietaryPreferences}`
+            )
+            .join("\n")
+        : "- Grupo de viajantes sem restrições específicas cadastradas.";
+
+    const prompt = [
+      "Você é o curador de destinos do aplicativo ViTrip.",
+      "Sugira EXATAMENTE 3 destinos sob medida para a próxima viagem cruzando as personas e restrições abaixo:",
+      "",
+      `Personas:\n${travelersBlock}`,
+      "",
+      "Restrições:",
+      `- Orçamento: ${BUDGET_LABELS[input.constraints.budget]}`,
+      `- Sem carro (apenas transporte público/a pé): ${input.constraints.noCar ? "Sim" : "Não obrigatório"}`,
+      `- Duração desejada: ${input.constraints.durationDays} dias`,
+      `- Período/clima preferido: ${input.constraints.preferredSeason || "Qualquer boa janela do ano"}`,
+      `- Notas extras: ${input.constraints.extraNotes || "Nenhuma"}`,
+      "",
+      "Responda em português do Brasil com justificativa clara, melhores datas e aderência de mobilidade.",
+    ].join("\n");
+
+    const response = await this.ai.models.generateContent({
+      model: this.model,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            suggestions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  destination: { type: Type.STRING },
+                  country: { type: Type.STRING },
+                  bestDates: { type: Type.STRING },
+                  estimatedBudget: { type: Type.STRING },
+                  justification: { type: Type.STRING },
+                  personaHighlights: { type: Type.STRING },
+                  mobilityFit: { type: Type.STRING },
+                },
+                required: [
+                  "destination",
+                  "country",
+                  "bestDates",
+                  "estimatedBudget",
+                  "justification",
+                  "personaHighlights",
+                  "mobilityFit",
+                ],
+              },
+            },
+          },
+          required: ["suggestions"],
+        },
+        temperature: 0.4,
+      },
+    });
+
+    const parsed = nextTripAiResponseSchema.parse(
+      JSON.parse(response.text ?? "{}")
+    );
+    return parsed.suggestions;
   }
 }

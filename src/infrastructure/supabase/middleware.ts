@@ -4,7 +4,7 @@ import { getSupabaseConfig, isSupabaseConfigured } from "./config";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
-const PROTECTED_PREFIXES = ["/trips", "/travelers", "/settings"];
+const PROTECTED_PREFIXES = ["/trips", "/travelers", "/settings", "/next-trip"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

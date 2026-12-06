@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
+import { formatActionError } from "@/application/format-action-error";
 import {
   createTravelerProfile,
   deleteTravelerProfile,
@@ -29,13 +29,6 @@ async function requireTravelerRepo() {
   };
 }
 
-function formatError(err: unknown): string {
-  if (err instanceof ZodError) {
-    return err.issues[0]?.message ?? "Dados inválidos.";
-  }
-  return err instanceof Error ? err.message : "Erro inesperado.";
-}
-
 export async function createTravelerAction(
   _prevState: TravelerActionResult,
   formData: FormData
@@ -51,7 +44,7 @@ export async function createTravelerAction(
       dietaryPreferences: formData.get("dietaryPreferences") ?? "",
     });
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
 
   revalidatePath("/travelers");
@@ -74,7 +67,7 @@ export async function updateTravelerAction(
       dietaryPreferences: formData.get("dietaryPreferences") ?? "",
     });
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
 
   revalidatePath("/travelers");
@@ -88,7 +81,7 @@ export async function deleteTravelerAction(
   try {
     await deleteTravelerProfile(repo, userId, travelerId);
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
 
   revalidatePath("/travelers");

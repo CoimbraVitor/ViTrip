@@ -49,6 +49,13 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
                 </span>
               ) : null}
               <Link
+                href="/next-trip"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#0F4C5C] transition hover:bg-[#F8F9FA]"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden md:inline">Próxima</span>
+              </Link>
+              <Link
                 href="/travelers"
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#0F4C5C] transition hover:bg-[#F8F9FA]"
               >

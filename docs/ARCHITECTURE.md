@@ -134,8 +134,11 @@ erDiagram
 
 ## 5. PWA Offline & Deploy (Netlify)
 
-- **PWA (Fase 4):** `manifest.webmanifest`, ícones e Service Worker com cache offline para os dados essenciais da Carteira de Viagem (voos, endereço do hotel selecionado, seguro e contato da agência) e visualização resiliente em trânsito.
-- **Deploy Netlify:**
-  - Plugin oficial `@netlify/plugin-nextjs` (ou runtime nativo Next.js da Netlify).
-  - Variáveis de ambiente configuradas no painel da Netlify (nunca versionadas no Git).
-  - `MOCK_AI=false` em produção (com BYOK suportado).
+- **PWA (Fase 4 — Entregue):**
+  - `src/app/manifest.ts` (`/manifest.webmanifest`, `theme_color: #0F4C5C`, `display: standalone`).
+  - `public/sw.js` (Service Worker cacheando app shell, `/demo`, `/offline`, ícones e assets estáticos; network-first com fallback offline para navegações; nunca cacheia mutações nem `/api/*`).
+  - `src/app/offline/page.tsx` + `src/components/pwa/PwaRegistrar.tsx`: espelha automaticamente a última Carteira de Viagem (`OFFLINE_WALLET_STORAGE_KEY`) no dispositivo para acesso instantâneo sem internet (voos, hotel selecionado, seguro e agência).
+- **Deploy Netlify (Preparado):**
+  - `netlify.toml` configurado com `@netlify/plugin-nextjs`, Node 22, `Cache-Control: no-cache` para `/sw.js` e headers de segurança (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
+  - Checklist completo de produção em [`docs/NETLIFY_DEPLOY_CHECKLIST.md`](./NETLIFY_DEPLOY_CHECKLIST.md).
+  - Variáveis de ambiente configuradas no painel da Netlify (nunca versionadas no Git); `MOCK_AI=false` em produção com suporte a BYOK.

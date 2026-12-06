@@ -130,8 +130,30 @@ export interface TripRepository {
   removeFlight(userId: string, flightId: string): Promise<void>;
 }
 
+export const OFFLINE_WALLET_STORAGE_KEY = "vitrip:offline-wallet:v1";
+
 export function getSelectedHotel(options: HotelOption[]): HotelOption | null {
   return options.find((opt) => opt.isSelected) ?? null;
+}
+
+export function getSelectedHotelMapPoint(options: HotelOption[]): {
+  name: string;
+  optionLabel: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+} | null {
+  const selected = getSelectedHotel(options);
+  if (!selected || selected.latitude === null || selected.longitude === null) {
+    return null;
+  }
+  return {
+    name: selected.hotelName,
+    optionLabel: selected.optionLabel,
+    address: selected.address,
+    latitude: selected.latitude,
+    longitude: selected.longitude,
+  };
 }
 
 export function selectHotelOptionInList(

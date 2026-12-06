@@ -1,3 +1,5 @@
+import type { NextTripOption, NextTripPromptInput } from "./next-trip";
+
 export type AlertCategory =
   | "seasonal"
   | "event"
@@ -110,6 +112,7 @@ export interface AiProviderPort {
     question: string,
     chunks: MatchedChunk[]
   ): Promise<string>;
+  suggestNextTrips(input: NextTripPromptInput): Promise<NextTripOption[]>;
 }
 
 export interface AiRepositoryPort {

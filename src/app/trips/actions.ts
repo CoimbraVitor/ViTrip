@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
+import { formatActionError } from "@/application/format-action-error";
 import {
   addTripFlight,
   addTripHotelOption,
@@ -35,16 +35,6 @@ async function requireAuthenticatedRepo() {
     userId: user.id,
     repo: new SupabaseTripRepository(supabase),
   };
-}
-
-function formatActionError(err: unknown): string {
-  if (err instanceof ZodError) {
-    return err.issues[0]?.message ?? "Dados inválidos.";
-  }
-  if (err instanceof Error) {
-    return err.message;
-  }
-  return "Ocorreu um erro inesperado.";
 }
 
 export async function createTripAction(

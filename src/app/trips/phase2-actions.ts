@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
+import { formatActionError } from "@/application/format-action-error";
 import {
   addAttractionDining,
   addDayAttraction,
@@ -36,13 +36,6 @@ async function requireAuthRepos() {
   };
 }
 
-function formatError(err: unknown): string {
-  if (err instanceof ZodError) {
-    return err.issues[0]?.message ?? "Dados inválidos.";
-  }
-  return err instanceof Error ? err.message : "Erro inesperado.";
-}
-
 export async function linkTravelerToTripAction(
   tripId: string,
   travelerId: string
@@ -51,7 +44,7 @@ export async function linkTravelerToTripAction(
   try {
     await linkTravelerToTrip(travelerRepo, userId, tripId, travelerId);
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
   revalidatePath(`/trips/${tripId}`);
   return { ok: true, error: null };
@@ -65,7 +58,7 @@ export async function unlinkTravelerFromTripAction(
   try {
     await unlinkTravelerFromTrip(travelerRepo, userId, tripId, travelerId);
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
   revalidatePath(`/trips/${tripId}`);
   return { ok: true, error: null };
@@ -86,7 +79,7 @@ export async function addItineraryDayAction(
       summary: formData.get("summary") ?? "",
     });
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
   revalidatePath(`/trips/${tripId}`);
   return { ok: true, error: null };
@@ -100,7 +93,7 @@ export async function deleteItineraryDayAction(
   try {
     await deleteItineraryDay(itineraryRepo, userId, dayId);
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
   revalidatePath(`/trips/${tripId}`);
   return { ok: true, error: null };
@@ -129,7 +122,7 @@ export async function addAttractionAction(
       source: "manual",
     });
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
   revalidatePath(`/trips/${tripId}`);
   return { ok: true, error: null };
@@ -143,7 +136,7 @@ export async function deleteAttractionAction(
   try {
     await deleteDayAttraction(itineraryRepo, userId, attractionId);
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
   revalidatePath(`/trips/${tripId}`);
   return { ok: true, error: null };
@@ -170,7 +163,7 @@ export async function addDiningAction(
       address: formData.get("address") ?? "",
     });
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
   revalidatePath(`/trips/${tripId}`);
   return { ok: true, error: null };
@@ -184,7 +177,7 @@ export async function deleteDiningAction(
   try {
     await deleteAttractionDining(itineraryRepo, userId, diningId);
   } catch (err) {
-    return { ok: false, error: formatError(err) };
+    return { ok: false, error: formatActionError(err) };
   }
   revalidatePath(`/trips/${tripId}`);
   return { ok: true, error: null };

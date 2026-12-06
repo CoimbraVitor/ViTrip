@@ -43,33 +43,33 @@ export default async function TripDetailPage({
   const travelerRepo = new SupabaseTravelerRepository(supabase);
   const aiRepo = new SupabaseAiRepository(supabase);
 
-  let itineraryDays: ItineraryDay[] = [];
-  let linkedTravelers: TravelerProfile[] = [];
-  let allTravelers: TravelerProfile[] = [];
-  let alerts: TripAlert[] = [];
-  let documents: TripDocument[] = [];
-  let phase2Warning: string | null = null;
-
-  try {
-    [itineraryDays, linkedTravelers, allTravelers] = await Promise.all([
+  const [daysRes, linkedRes, allRes, alertsRes, docsRes] =
+    await Promise.allSettled([
       listTripItinerary(itineraryRepo, user.id, id),
       listTripTravelers(travelerRepo, user.id, id),
       listUserTravelers(travelerRepo, user.id),
-    ]);
-  } catch {
-    phase2Warning =
-      "Tabelas de Personas e Roteiro aguardando migration no Supabase.";
-  }
-
-  try {
-    [alerts, documents] = await Promise.all([
       aiRepo.listAlerts(user.id, id),
       aiRepo.listDocuments(user.id, id),
     ]);
-  } catch {
-    phase2Warning =
-      "Tabelas de IA Auditora e RAG (pgvector) aguardando aplicação da migration da Fase 3 no Supabase.";
-  }
+
+  const itineraryDays: ItineraryDay[] =
+    daysRes.status === "fulfilled" ? daysRes.value : [];
+  const linkedTravelers: TravelerProfile[] =
+    linkedRes.status === "fulfilled" ? linkedRes.value : [];
+  const allTravelers: TravelerProfile[] =
+    allRes.status === "fulfilled" ? allRes.value : [];
+  const alerts: TripAlert[] =
+    alertsRes.status === "fulfilled" ? alertsRes.value : [];
+  const documents: TripDocument[] =
+    docsRes.status === "fulfilled" ? docsRes.value : [];
+
+  const phase2Warning =
+    daysRes.status === "rejected" ||
+    linkedRes.status === "rejected" ||
+    alertsRes.status === "rejected" ||
+    docsRes.status === "rejected"
+      ? "Algumas tabelas ainda aguardam aplicação das migrations no Supabase."
+      : null;
 
   return (
     <div className="min-h-screen bg-[#F8F9FA]">

@@ -14,15 +14,17 @@ import type { DemoTripBundle } from "@/domain/demo";
 import { MOBILITY_LABELS } from "@/domain/traveler";
 import {
   formatTripDateRange,
-  getSelectedHotel,
+  getSelectedHotelMapPoint,
   selectHotelOptionInList,
 } from "@/domain/trip";
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import { HotelOptionsBoard } from "@/components/wallet/HotelOptionsBoard";
 import { DayItineraryMapView } from "@/components/itinerary/DayItineraryMapView";
 import { DemoRagChatCard } from "@/components/demo/DemoRagChatCard";
+import { NextTripPanel } from "@/components/next-trip/NextTripPanel";
+import { useOfflineWalletSync } from "@/components/pwa/use-offline-wallet-sync";
 
-type DemoTab = "wallet" | "hotels" | "itinerary" | "personas";
+type DemoTab = "wallet" | "hotels" | "itinerary" | "personas" | "nextTrip";
 
 export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   const [activeTab, setActiveTab] = useState<DemoTab>("wallet");
@@ -33,19 +35,9 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
     hotelOptions,
   };
 
-  const selectedHotel = getSelectedHotel(hotelOptions);
-  const mapHotel =
-    selectedHotel &&
-    selectedHotel.latitude !== null &&
-    selectedHotel.longitude !== null
-      ? {
-          name: selectedHotel.hotelName,
-          optionLabel: selectedHotel.optionLabel,
-          address: selectedHotel.address,
-          latitude: selectedHotel.latitude,
-          longitude: selectedHotel.longitude,
-        }
-      : null;
+  useOfflineWalletSync(liveTrip);
+
+  const mapHotel = getSelectedHotelMapPoint(hotelOptions);
 
   function handleSelectHotel(optionId: string) {
     setHotelOptions((prev) => selectHotelOptionInList(prev, optionId));
@@ -76,7 +68,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
       {/* Primary Mobile-First Tab Bar */}
       <nav
         aria-label="Seções da viagem de demonstração"
-        className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5"
       >
         {(
           [
@@ -84,6 +76,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
             { id: "hotels", label: "Hotéis (A/B/C)", icon: Building2 },
             { id: "itinerary", label: "Mapa & Comida", icon: Map },
             { id: "personas", label: "Personas & IA", icon: Users },
+            { id: "nextTrip", label: "Próxima Viagem", icon: Sparkles },
           ] as const
         ).map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
@@ -237,6 +230,19 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
             <DemoRagChatCard />
           </div>
+        ) : null}
+
+        {activeTab === "nextTrip" ? (
+          <NextTripPanel
+            mode="demo"
+            travelers={bundle.travelers.map((t) => ({
+              id: t.id,
+              name: t.name,
+              age: t.age,
+              mobilityLevel: t.mobilityLevel,
+            }))}
+            initialRecords={[]}
+          />
         ) : null}
       </div>
     </main>

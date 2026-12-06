@@ -67,10 +67,20 @@ export async function ingestTripPdfDocument(
     embedding: number[];
   }> = [];
 
-  for (let i = 0; i < rawChunks.length; i += 1) {
-    const content = rawChunks[i];
-    const embedding = await deps.aiProvider.embedText(content);
-    embeddedChunks.push({ chunkIndex: i, content, embedding });
+  // Bounded parallel embedding (batches of 4) for fast PDF ingestion without rate spikes
+  const BATCH_SIZE = 4;
+  for (let start = 0; start < rawChunks.length; start += BATCH_SIZE) {
+    const slice = rawChunks.slice(start, start + BATCH_SIZE);
+    const embeddings = await Promise.all(
+      slice.map((content) => deps.aiProvider.embedText(content))
+    );
+    slice.forEach((content, offset) => {
+      embeddedChunks.push({
+        chunkIndex: start + offset,
+        content,
+        embedding: embeddings[offset],
+      });
+    });
   }
 
   return deps.aiRepo.saveDocumentWithChunks({

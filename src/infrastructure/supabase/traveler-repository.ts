@@ -33,6 +33,26 @@ function mapTraveler(row: TravelerRow): TravelerProfile {
   };
 }
 
+function isTravelerRow(value: unknown): value is TravelerRow {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { id?: unknown }).id === "string" &&
+    typeof (value as { name?: unknown }).name === "string"
+  );
+}
+
+function extractJoinedTraveler(row: unknown): TravelerRow | null {
+  if (typeof row !== "object" || row === null || !("traveler_profiles" in row)) {
+    return null;
+  }
+  const joined = (row as { traveler_profiles: unknown }).traveler_profiles;
+  if (Array.isArray(joined)) {
+    return isTravelerRow(joined[0]) ? joined[0] : null;
+  }
+  return isTravelerRow(joined) ? joined : null;
+}
+
 export class SupabaseTravelerRepository implements TravelerRepository {
   constructor(private readonly supabase: SupabaseClient) {}
 
@@ -60,9 +80,7 @@ export class SupabaseTravelerRepository implements TravelerRepository {
 
     const profiles: TravelerProfile[] = [];
     for (const row of data ?? []) {
-      const linked = (
-        row as unknown as { traveler_profiles: TravelerRow | null }
-      ).traveler_profiles;
+      const linked = extractJoinedTraveler(row);
       if (linked) profiles.push(mapTraveler(linked));
     }
     return profiles.sort((a, b) => a.name.localeCompare(b.name));

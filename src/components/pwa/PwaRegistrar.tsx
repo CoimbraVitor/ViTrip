@@ -1,0 +1,44 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { WifiOff } from "lucide-react";
+
+export function PwaRegistrar() {
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => {
+    setOffline(!navigator.onLine);
+    const onOffline = () => setOffline(true);
+    const onOnline = () => setOffline(false);
+
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // Ignore SW registration errors on restricted origins.
+      });
+    }
+
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
+  }, []);
+
+  if (!offline) return null;
+
+  return (
+    <div
+      role="status"
+      className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-2 bg-[#0F4C5C] px-4 py-2 text-xs font-bold text-white"
+    >
+      <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>Modo offline detectado.</span>
+      <Link href="/offline" className="underline underline-offset-2">
+        Abrir Carteira Offline salva
+      </Link>
+    </div>
+  );
+}

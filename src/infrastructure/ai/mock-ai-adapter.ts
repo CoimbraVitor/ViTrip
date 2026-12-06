@@ -1,3 +1,4 @@
+import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
 import {
   createDeterministicEmbedding,
   type AiProviderPort,
@@ -114,5 +115,104 @@ export class MockAiAdapter implements AiProviderPort {
       }) ?? top;
 
     return `De acordo com o documento "${bestChunk.fileName}": ${bestChunk.content} (Resposta gerada em modo MOCK_AI=true, 0 tokens).`;
+  }
+
+  async suggestNextTrips(
+    input: NextTripPromptInput
+  ): Promise<NextTripOption[]> {
+    const hasLowEffort = input.travelers.some(
+      (t) => t.mobilityLevel === "low_effort"
+    );
+    const hasPsych = input.travelers.some((t) =>
+      /psico|hist|literat|cultur/i.test(t.professionInterests)
+    );
+    const budgetTag =
+      input.constraints.budget === "low"
+        ? "Econômico"
+        : input.constraints.budget === "moderate"
+          ? "Moderado"
+          : "Conforto";
+    const transitNote = input.constraints.noCar
+      ? "100% viável a pé e por transporte público eficiente (sem carro)."
+      : "Fácil acesso com opções de transporte público ou bate-voltas de carro.";
+
+    if (input.constraints.budget === "low") {
+      return [
+        {
+          destination: "Valência",
+          country: "Espanha",
+          bestDates: input.constraints.preferredSeason || "Maio, Junho ou Outubro (clima ameno e fora do pico)",
+          estimatedBudget: `${budgetTag} • ~EUR 75–100/dia por pessoa`,
+          justification: `Cidade totalmente plana, gastronômica e muito mais acessível que Madri/Barcelona para ${input.constraints.durationDays} dias. ${transitNote}`,
+          personaHighlights: hasPsych
+            ? "Museu de Belas Artes, centro histórico tranquilo, mercados locais fotogênicos e cafés tradicionais."
+            : "Mercado Central, Jardim do Turia, paella autêntica e arquitetura fotogênica na Cidade das Artes.",
+          mobilityFit: hasLowEffort
+            ? "Excelente: topografia praticamente 100% plana, calçadas largas e ônibus/metrô com piso baixo."
+            : "Terreno plano e excelente para explorar a pé sem desgaste.",
+        },
+        {
+          destination: "Montevidéu & Colônia do Sacramento",
+          country: "Uruguai",
+          bestDates: input.constraints.preferredSeason || "Março–Abril ou Outubro–Novembro",
+          estimatedBudget: `${budgetTag} • ~R$ 450–650/dia por pessoa`,
+          justification: `Voo curto a partir do Brasil, ritmo calmo e rambla plana à beira do Rio da Prata ideal para ${input.constraints.durationDays} dias. ${transitNote}`,
+          personaHighlights:
+            "Livrarias históricas, cafés clássicos na Ciudad Vieja, fotografia ao pôr do sol na Rambla e gastronomia uruguaia.",
+          mobilityFit:
+            "Rambla e centro histórico planos; em Colônia, priorize o trecho central de calçamento leve ou carrinho elétrico.",
+        },
+        {
+          destination: "Bolonha",
+          country: "Itália",
+          bestDates: input.constraints.preferredSeason || "Abril–Maio ou Setembro–Outubro",
+          estimatedBudget: `${budgetTag} • ~EUR 85–115/dia por pessoa`,
+          justification: `Capital gastronômica da Itália com 62 km de pórticos cobertos (proteção contra sol e chuva) e trem rápido para Florença/Parma. ${transitNote}`,
+          personaHighlights:
+            "Universidade mais antiga da Europa (1088), teatros anatômicos históricos e trattorias autênticas sem armadilhas turísticas.",
+          mobilityFit:
+            "Centro histórico plano e quase inteiramente coberto por pórticos sombreados — ideal para caminhar sem esforço.",
+        },
+      ];
+    }
+
+    return [
+      {
+        destination: "Viena",
+        country: "Áustria",
+        bestDates: input.constraints.preferredSeason || "Maio–Junho ou Setembro (temperatura agradável)",
+        estimatedBudget: `${budgetTag} • ~EUR 120–160/dia por pessoa`,
+        justification: `Excelente combinação de cultura, cafés centenários e transporte público impecável para ${input.constraints.durationDays} dias. ${transitNote}`,
+        personaHighlights: hasPsych
+          ? "Imperdível para Psicologia: Museu Sigmund Freud (Berggasse 19), cafés literários históricos e concertos clássicos."
+          : "Palácio Schönbrunn, arquitetura fotogênica na Ringstraße e cafés históricos vienenses.",
+        mobilityFit: hasLowEffort
+          ? "Ótima acessibilidade: bondes modernos de piso baixo, metrô com elevadores e centro majoritariamente plano."
+          : "Rede integrada de bondes e metrô facilitando todos os deslocamentos.",
+      },
+      {
+        destination: "Sevilha",
+        country: "Espanha",
+        bestDates: input.constraints.preferredSeason || "Março–Abril ou Outubro–Novembro (evite julho/agosto)",
+        estimatedBudget: `${budgetTag} • ~EUR 95–130/dia por pessoa`,
+        justification: `Centro histórico plano, luz dourada incrível para fotografia e cultura de tapas de alto custo-benefício em ${input.constraints.durationDays} dias. ${transitNote}`,
+        personaHighlights:
+          "Plaza de España, Real Alcázar, bairro de Triana e culinária andaluza autêntica com peixes e frutos do mar.",
+        mobilityFit:
+          "Uma das cidades históricas mais planas da Europa; praticamente sem escadarias nos trajetos principais.",
+      },
+      {
+        destination: "Buenos Aires",
+        country: "Argentina",
+        bestDates: input.constraints.preferredSeason || "Março–Maio ou Setembro–Novembro",
+        estimatedBudget: `${budgetTag} • ~R$ 550–800/dia por pessoa`,
+        justification: `Capital cultural vibrante, cafés notáveis e gastronomia de alto nível com voo curto para ${input.constraints.durationDays} dias. ${transitNote}`,
+        personaHighlights: hasPsych
+          ? "Polo mundial de psicanálise e livrarias (El Ateneo Grand Splendid), Recoleta, San Telmo e cafés históricos."
+          : "Palermo, Recoleta, fotografia urbana em La Boca e ótimos restaurantes de custo-benefício.",
+        mobilityFit:
+          "Bairros centrais 100% planos com táxis/Uber acessíveis e metrô cobrindo os principais eixos.",
+      },
+    ];
   }
 }
