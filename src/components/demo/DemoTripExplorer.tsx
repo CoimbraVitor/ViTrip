@@ -22,9 +22,15 @@ import {
   selectHotelOptionInList,
   type HotelOption,
 } from "@/domain/trip";
-import type { AlertCategory, AlertSeverity, AlertSource } from "@/domain/ai";
+import type {
+  AlertCategory,
+  AlertSeverity,
+  AlertSource,
+  TripEditorialSummary,
+} from "@/domain/ai";
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import { HotelOptionsBoard } from "@/components/wallet/HotelOptionsBoard";
+import { TripSummaryTab } from "@/components/trips/TripSummaryTab";
 import { CountryCombobox } from "@/components/ui/CountryCombobox";
 import {
   PlaceAutocomplete,
@@ -40,9 +46,16 @@ import { AlertPillarCard } from "@/components/ai/AlertPillarCard";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { useOfflineWalletSync } from "@/components/pwa/use-offline-wallet-sync";
 
-type DemoTab = "wallet" | "hotels" | "itinerary" | "personas" | "nextTrip";
+type DemoTab =
+  | "summary"
+  | "wallet"
+  | "hotels"
+  | "itinerary"
+  | "personas"
+  | "nextTrip";
 
 const VALID_DEMO_TABS: readonly DemoTab[] = [
+  "summary",
   "wallet",
   "hotels",
   "itinerary",
@@ -67,7 +80,10 @@ interface DemoAlertItem {
 
 export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   const { recordAiOutcome } = useAiStatus();
-  const [activeTab, setActiveTabState] = useState<DemoTab>("wallet");
+  const [activeTab, setActiveTabState] = useState<DemoTab>("summary");
+  const [demoSummary, setDemoSummary] = useState<TripEditorialSummary>(
+    bundle.summary
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -192,8 +208,12 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         body: JSON.stringify({ nextDayNumber: nextNum }),
       });
       if (!res.ok) return;
-      const json = (await res.json()) as { days?: ItineraryDayView[] };
+      const json = (await res.json()) as {
+        days?: ItineraryDayView[];
+        summary?: TripEditorialSummary;
+      };
       const added = json.days ?? [];
+      if (json.summary) setDemoSummary(json.summary);
       if (added.length > 0) {
         setDemoDays((prev) => {
           const existingNums = new Set(prev.map((d) => d.dayNumber));
@@ -255,6 +275,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         >
           {(
             [
+              { id: "summary", label: "Resumo" },
               { id: "wallet", label: "Carteira" },
               { id: "hotels", label: "Hotéis" },
               { id: "itinerary", label: "Mapa & Comida" },
@@ -294,6 +315,25 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
         {/* Tab Content */}
         <div className="mt-6">
+          {activeTab === "summary" ? (
+            <TripSummaryTab
+              destination={liveTrip.destination}
+              country={liveTrip.country}
+              startDate={liveTrip.startDate}
+              endDate={liveTrip.endDate}
+              hasHotel={hotelOptions.length > 0}
+              days={demoDays}
+              summary={demoSummary}
+              generating={generatingDay}
+              onGenerate={handleDemoGenerateDay}
+              onOpenMapDay={(dayNum) => {
+                setSelectedDay(dayNum);
+                setActiveTab("itinerary");
+              }}
+              onAddHotel={() => setActiveTab("hotels")}
+            />
+          ) : null}
+
           {activeTab === "wallet" ? (
             <TravelWalletSection
               trip={liveTrip}
@@ -519,6 +559,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                 days={demoDays}
                 selectedDayNumber={selectedDay}
                 onSelectDayNumber={setSelectedDay}
+                onAddHotelClick={() => setActiveTab("hotels")}
               />
             </div>
           ) : null}

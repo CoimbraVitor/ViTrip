@@ -5,7 +5,7 @@ import {
   listUserTravelers,
 } from "@/application/phase2-use-cases";
 import { getUserTripDetails } from "@/application/trip-use-cases";
-import type { TripAlert, TripDocument } from "@/domain/ai";
+import type { TripAlert, TripDocument, TripEditorialSummary } from "@/domain/ai";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { TravelerProfile } from "@/domain/traveler";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
@@ -44,13 +44,14 @@ export default async function TripDetailPage({
   const travelerRepo = new SupabaseTravelerRepository(supabase);
   const aiRepo = new SupabaseAiRepository(supabase);
 
-  const [daysRes, linkedRes, allRes, alertsRes, docsRes] =
+  const [daysRes, linkedRes, allRes, alertsRes, docsRes, summaryRes] =
     await Promise.allSettled([
       listTripItinerary(itineraryRepo, user.id, id),
       listTripTravelers(travelerRepo, user.id, id),
       listUserTravelers(travelerRepo, user.id),
       aiRepo.listAlerts(user.id, id),
       aiRepo.listDocuments(user.id, id),
+      aiRepo.getEditorialSummary(user.id, id),
     ]);
 
   const itineraryDays: ItineraryDay[] =
@@ -63,6 +64,8 @@ export default async function TripDetailPage({
     alertsRes.status === "fulfilled" ? alertsRes.value : [];
   const documents: TripDocument[] =
     docsRes.status === "fulfilled" ? docsRes.value : [];
+  const editorialSummary: TripEditorialSummary | null =
+    summaryRes.status === "fulfilled" ? summaryRes.value : null;
 
   const phase2Warning =
     daysRes.status === "rejected" ||
@@ -86,6 +89,7 @@ export default async function TripDetailPage({
         allTravelers={allTravelers}
         alerts={alerts}
         documents={documents}
+        initialSummary={editorialSummary}
         phase2Warning={phase2Warning}
       />
       <MobileBottomNav />

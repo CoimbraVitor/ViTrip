@@ -144,7 +144,14 @@ export function getSelectedHotelMapPoint(options: HotelOption[]): {
   longitude: number;
 } | null {
   const selected = getSelectedHotel(options);
-  if (!selected || selected.latitude === null || selected.longitude === null) {
+  if (
+    !selected ||
+    selected.latitude === null ||
+    selected.longitude === null ||
+    !Number.isFinite(selected.latitude) ||
+    !Number.isFinite(selected.longitude) ||
+    (selected.latitude === 0 && selected.longitude === 0)
+  ) {
     return null;
   }
   return {

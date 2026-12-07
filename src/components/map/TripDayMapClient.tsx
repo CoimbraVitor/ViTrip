@@ -20,7 +20,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  buildDayRouteCoordinates,
   DINING_CATEGORY_LABELS,
   haversineDistanceKm,
   resolveRouteOrigin,
@@ -58,6 +57,19 @@ export interface TripDayMapProps {
   diningPins: MapDiningPin[];
   selectedAttractionId: string | null;
   onSelectAttraction?: (attractionId: string | null) => void;
+  onAddHotelClick?: () => void;
+}
+
+function isValidCoord(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
 }
 
 type InspectedTarget =
@@ -160,7 +172,21 @@ export default function TripDayMapClient({
   diningPins,
   selectedAttractionId,
   onSelectAttraction,
+  onAddHotelClick,
 }: TripDayMapProps) {
+  const safeHotel = useMemo(
+    () =>
+      hotel && isValidCoord(hotel.latitude, hotel.longitude) ? hotel : null,
+    [hotel]
+  );
+  const safeAttractions = useMemo(
+    () => attractions.filter((a) => isValidCoord(a.latitude, a.longitude)),
+    [attractions]
+  );
+  const safeDiningPins = useMemo(
+    () => diningPins.filter((d) => isValidCoord(d.latitude, d.longitude)),
+    [diningPins]
+  );
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
 
@@ -192,9 +218,9 @@ export default function TripDayMapClient({
     longitude: number;
   } | null>(null);
 
-  // Request browser geolocation only when user is in destination mode (checkbox unchecked)
+  // Request browser geolocation when hotel reference isn't forced
   useEffect(() => {
-    if (useHotelAsOrigin) return;
+    if (safeHotel && useHotelAsOrigin) return;
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
       setGpsStatus("unavailable");
       return;
@@ -223,45 +249,47 @@ export default function TripDayMapClient({
     return () => {
       cancelled = true;
     };
-  }, [useHotelAsOrigin]);
+  }, [safeHotel, useHotelAsOrigin]);
 
   const referencePoint = useMemo(() => {
-    if (attractions.length > 0) {
+    if (safeAttractions.length > 0) {
       return {
-        latitude: attractions[0].latitude,
-        longitude: attractions[0].longitude,
+        latitude: safeAttractions[0].latitude,
+        longitude: safeAttractions[0].longitude,
       };
     }
-    return hotel ? { latitude: hotel.latitude, longitude: hotel.longitude } : null;
-  }, [attractions, hotel]);
+    return safeHotel
+      ? { latitude: safeHotel.latitude, longitude: safeHotel.longitude }
+      : null;
+  }, [safeAttractions, safeHotel]);
 
   const resolvedOrigin = useMemo(
     () =>
       resolveRouteOrigin({
-        useHotelAsOrigin,
+        useHotelAsOrigin: Boolean(safeHotel) && useHotelAsOrigin,
         userLocation,
         gpsStatus,
-        hotel,
+        hotel: safeHotel,
         referencePoint,
         maxDistanceKm: 50,
       }),
-    [useHotelAsOrigin, userLocation, gpsStatus, hotel, referencePoint]
+    [useHotelAsOrigin, userLocation, gpsStatus, safeHotel, referencePoint]
   );
 
   const activeTarget = useMemo<InspectedTarget | null>(() => {
     if (localTarget) {
-      if (localTarget.kind === "hotel" && hotel && showHotel) return localTarget;
+      if (localTarget.kind === "hotel" && safeHotel && showHotel) return localTarget;
       if (
         localTarget.kind === "dining" &&
         showDining &&
-        diningPins.some((d) => d.id === localTarget.id)
+        safeDiningPins.some((d) => d.id === localTarget.id)
       ) {
         return localTarget;
       }
       if (
         localTarget.kind === "attraction" &&
         showAttractions &&
-        attractions.some((a) => a.id === localTarget.id)
+        safeAttractions.some((a) => a.id === localTarget.id)
       ) {
         return localTarget;
       }
@@ -269,16 +297,16 @@ export default function TripDayMapClient({
     if (
       showAttractions &&
       selectedAttractionId &&
-      attractions.some((a) => a.id === selectedAttractionId)
+      safeAttractions.some((a) => a.id === selectedAttractionId)
     ) {
       return { kind: "attraction", id: selectedAttractionId };
     }
     return null;
   }, [
     localTarget,
-    hotel,
-    attractions,
-    diningPins,
+    safeHotel,
+    safeAttractions,
+    safeDiningPins,
     selectedAttractionId,
     showAttractions,
     showDining,
@@ -287,15 +315,15 @@ export default function TripDayMapClient({
 
   const activeAttraction =
     activeTarget?.kind === "attraction"
-      ? attractions.find((a) => a.id === activeTarget.id) ?? null
+      ? safeAttractions.find((a) => a.id === activeTarget.id) ?? null
       : null;
 
   const activeDining =
     activeTarget?.kind === "dining"
-      ? diningPins.find((d) => d.id === activeTarget.id) ?? null
+      ? safeDiningPins.find((d) => d.id === activeTarget.id) ?? null
       : null;
 
-  const activeHotel = activeTarget?.kind === "hotel" ? hotel : null;
+  const activeHotel = activeTarget?.kind === "hotel" ? safeHotel : null;
 
   const activeDistanceKm = useMemo(() => {
     if (!resolvedOrigin.origin) return null;
@@ -495,7 +523,7 @@ export default function TripDayMapClient({
     }
   }, [interactive]);
 
-  // Render dynamic origin route polyline, GPS dot, & visible layer pins
+  // Render clean pins only (zero polylines connecting markers) + GPS blue dot
   useEffect(() => {
     const map = mapRef.current;
     const group = layerGroupRef.current;
@@ -504,62 +532,16 @@ export default function TripDayMapClient({
     group.clearLayers();
     const boundsPoints: Array<[number, number]> = [];
 
-    const visibleHotel = showHotel ? hotel : null;
-    const visibleAttractions = showAttractions ? attractions : [];
-    const visibleDining = showDining ? diningPins : [];
+    const visibleHotel = showHotel ? safeHotel : null;
+    const visibleAttractions = showAttractions ? safeAttractions : [];
+    const visibleDining = showDining ? safeDiningPins : [];
 
-    // Route polyline: when GPS is active & a specific attraction is selected, trace direct line GPS -> selected stop;
-    // otherwise trace dynamic origin (GPS or Hotel) -> all visible stops in order!
-    let routeCoords: Array<[number, number]> = [];
+    // Pulsing Apple Maps blue dot for user GPS location when near destination
     if (resolvedOrigin.mode === "gps" && resolvedOrigin.origin) {
       boundsPoints.push([
         resolvedOrigin.origin.latitude,
         resolvedOrigin.origin.longitude,
       ]);
-      if (activeAttraction) {
-        routeCoords = [
-          [resolvedOrigin.origin.latitude, resolvedOrigin.origin.longitude],
-          [activeAttraction.latitude, activeAttraction.longitude],
-        ];
-      } else {
-        routeCoords = buildDayRouteCoordinates(
-          resolvedOrigin.origin,
-          visibleAttractions
-        );
-      }
-    } else {
-      routeCoords = buildDayRouteCoordinates(
-        showHotel ? hotel : null,
-        visibleAttractions
-      );
-    }
-
-    if (routeCoords.length >= 2) {
-      L.polyline(routeCoords, {
-        color: isDark ? "#0B0B0F" : "#FFFFFF",
-        weight: 7,
-        opacity: 0.92,
-        lineCap: "round",
-        lineJoin: "round",
-      }).addTo(group);
-
-      L.polyline(routeCoords, {
-        color:
-          resolvedOrigin.mode === "gps"
-            ? "#007AFF"
-            : isDark
-              ? "#60A5FA"
-              : "#0066CC",
-        weight: 4,
-        opacity: 0.95,
-        lineCap: "round",
-        lineJoin: "round",
-        dashArray: resolvedOrigin.mode === "gps" ? "8 6" : undefined,
-      }).addTo(group);
-    }
-
-    // Pulsing Apple Maps blue dot for user GPS location
-    if (resolvedOrigin.mode === "gps" && resolvedOrigin.origin) {
       L.marker(
         [resolvedOrigin.origin.latitude, resolvedOrigin.origin.longitude],
         {
@@ -618,11 +600,10 @@ export default function TripDayMapClient({
     boundsRef.current =
       boundsPoints.length > 0 ? L.latLngBounds(boundsPoints) : null;
   }, [
-    hotel,
-    attractions,
-    diningPins,
+    safeHotel,
+    safeAttractions,
+    safeDiningPins,
     activeTarget,
-    activeAttraction,
     onSelectAttraction,
     showAttractions,
     showDining,
@@ -643,9 +624,9 @@ export default function TripDayMapClient({
         resolvedOrigin.origin.longitude,
       ]);
     }
-    if (hotel) points.push([hotel.latitude, hotel.longitude]);
-    for (const attr of attractions) points.push([attr.latitude, attr.longitude]);
-    for (const food of diningPins) points.push([food.latitude, food.longitude]);
+    if (safeHotel) points.push([safeHotel.latitude, safeHotel.longitude]);
+    for (const attr of safeAttractions) points.push([attr.latitude, attr.longitude]);
+    for (const food of safeDiningPins) points.push([food.latitude, food.longitude]);
 
     if (points.length === 1) {
       boundsRef.current = L.latLngBounds(points);
@@ -660,7 +641,13 @@ export default function TripDayMapClient({
         animate: false,
       });
     }
-  }, [hotel, attractions, diningPins, resolvedOrigin.mode, resolvedOrigin.origin]);
+  }, [
+    safeHotel,
+    safeAttractions,
+    safeDiningPins,
+    resolvedOrigin.mode,
+    resolvedOrigin.origin,
+  ]);
 
   function handleZoomIn() {
     mapRef.current?.zoomIn(1, { animate: false });
@@ -680,47 +667,85 @@ export default function TripDayMapClient({
       data-dark-filter={darkFilterFallback ? "true" : "false"}
       className="vitrip-leaflet-shell vitrip-card overflow-hidden rounded-2xl"
     >
-      {/* Top control bar: origin GPS/Hotel checkbox + mobile scroll lock */}
+      {/* Top control bar: hotel origin toggle (ONLY if hotel exists) OR discreet no-hotel shortcut + mobile scroll lock */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--vitrip-divider)] bg-[var(--vitrip-surface)] px-4 py-2.5">
         <div className="min-w-0 flex-1 space-y-1">
-          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--vitrip-text)]">
-            <input
-              type="checkbox"
-              data-testid="map-origin-hotel-checkbox"
-              checked={useHotelAsOrigin}
-              onChange={(e) => setUseHotelAsOrigin(e.target.checked)}
-              className="h-4 w-4 rounded accent-[#0066CC]"
-            />
-            <span>Não estou no local (usar hotel como origem)</span>
-          </label>
-
-          <p
-            data-testid="map-origin-status"
-            data-origin-mode={resolvedOrigin.mode}
-            className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--vitrip-muted)]"
-          >
-            {resolvedOrigin.mode === "gps" ? (
-              <>
-                <Navigation
-                  className="h-3 w-3 shrink-0 text-[#007AFF]"
-                  aria-hidden="true"
+          {safeHotel ? (
+            <>
+              <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--vitrip-text)]">
+                <input
+                  type="checkbox"
+                  data-testid="map-origin-hotel-checkbox"
+                  checked={useHotelAsOrigin}
+                  onChange={(e) => setUseHotelAsOrigin(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[#0066CC]"
                 />
-                <span>
-                  Rota a partir da sua localização atual
-                  {resolvedOrigin.distanceToDestinationKm !== null
-                    ? ` (${resolvedOrigin.distanceToDestinationKm} km da 1ª parada)`
-                    : ""}
-                </span>
-              </>
-            ) : resolvedOrigin.fallbackNotice ? (
-              <span>{resolvedOrigin.fallbackNotice}</span>
-            ) : (
-              <span>
-                Origem da rota:{" "}
-                {hotel ? `Hotel (${hotel.name})` : "primeira parada do dia"}
-              </span>
-            )}
-          </p>
+                <span>Não estou no local (usar hotel como referência)</span>
+              </label>
+
+              <p
+                data-testid="map-origin-status"
+                data-origin-mode={resolvedOrigin.mode}
+                className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--vitrip-muted)]"
+              >
+                {resolvedOrigin.mode === "gps" ? (
+                  <>
+                    <Navigation
+                      className="h-3 w-3 shrink-0 text-[#007AFF]"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      Referência pela sua localização atual
+                      {resolvedOrigin.distanceToDestinationKm !== null
+                        ? ` (${resolvedOrigin.distanceToDestinationKm} km da 1ª parada)`
+                        : ""}
+                    </span>
+                  </>
+                ) : resolvedOrigin.fallbackNotice ? (
+                  <span>{resolvedOrigin.fallbackNotice}</span>
+                ) : (
+                  <span>Hotel base: {safeHotel.name}</span>
+                )}
+              </p>
+            </>
+          ) : (
+            <div
+              data-testid="map-no-hotel-banner"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5"
+            >
+              <p
+                data-testid="map-origin-status"
+                data-origin-mode={resolvedOrigin.mode}
+                className="flex items-center gap-1.5 text-xs font-medium text-[var(--vitrip-muted)]"
+              >
+                {resolvedOrigin.mode === "gps" ? (
+                  <>
+                    <Navigation
+                      className="h-3.5 w-3.5 shrink-0 text-[#007AFF]"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      Centralizado nas paradas e na sua localização
+                    </span>
+                  </>
+                ) : (
+                  <span>
+                    Nenhum hotel cadastrado — mapa focado nas atrações do dia.
+                  </span>
+                )}
+              </p>
+              {onAddHotelClick ? (
+                <button
+                  type="button"
+                  data-testid="map-add-hotel-shortcut"
+                  onClick={onAddHotelClick}
+                  className="vitrip-press inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-tint)] px-3 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+                >
+                  + Adicionar hotel
+                </button>
+              ) : null}
+            </div>
+          )}
         </div>
 
         <button
@@ -770,7 +795,7 @@ export default function TripDayMapClient({
             className="vitrip-glass pointer-events-none absolute bottom-3 left-3 z-[950] inline-flex items-center gap-1.5 rounded-full border border-[var(--vitrip-border)] px-3 py-1.5 text-[11px] font-semibold text-[var(--vitrip-text)]"
           >
             <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--vitrip-accent-ink)]" />
-            Carregando mapa...
+            Carregando mapa…
           </div>
         ) : null}
 
@@ -792,7 +817,7 @@ export default function TripDayMapClient({
             }`}
           >
             <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
-            Atrações ({attractions.length})
+            Atrações ({safeAttractions.length})
           </button>
 
           <button
@@ -807,10 +832,10 @@ export default function TripDayMapClient({
             }`}
           >
             <Utensils className="h-3.5 w-3.5" aria-hidden="true" />
-            Restaurantes ({diningPins.length})
+            Restaurantes ({safeDiningPins.length})
           </button>
 
-          {hotel ? (
+          {safeHotel ? (
             <button
               type="button"
               data-testid="map-layer-hotel"
@@ -928,7 +953,9 @@ export default function TripDayMapClient({
                     <p className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-accent-ink)] tabular-nums">
                       <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
                       Parada #{activeAttraction.orderIndex}
-                      {activeDistanceKm !== null
+                      {activeDistanceKm !== null &&
+                      (resolvedOrigin.mode === "gps" ||
+                        (resolvedOrigin.mode === "hotel" && safeHotel))
                         ? ` · ${activeDistanceKm} km ${resolvedOrigin.mode === "gps" ? "de você" : "do hotel"}`
                         : ""}
                     </p>
@@ -1069,10 +1096,12 @@ export default function TripDayMapClient({
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#B94A00]" />
             Restaurantes
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#1D1D1F] dark:bg-[#F5F5F7]" />
-            Hotel
-          </span>
+          {safeHotel ? (
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#1D1D1F] dark:bg-[#F5F5F7]" />
+              Hotel
+            </span>
+          ) : null}
           {resolvedOrigin.mode === "gps" ? (
             <span className="inline-flex items-center gap-1">
               <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#007AFF]" />

@@ -68,6 +68,19 @@ export interface GeneratedItineraryDayDraft {
   attractions: GeneratedAttractionDraft[];
 }
 
+export interface TripEditorialSummary {
+  aboutDestination: string;
+  whatYouWillDo: string;
+  whyDoIt: string;
+}
+
+export interface GeneratedItineraryBundle {
+  summary: TripEditorialSummary;
+  days: GeneratedItineraryDayDraft[];
+}
+
+export const EDITORIAL_SUMMARY_MARKER = "__VITRIP_EDITORIAL_SUMMARY__";
+
 export interface GenerateItineraryInput {
   tripTitle: string;
   destination: string;
@@ -164,6 +177,8 @@ export interface AuditContextInput {
   itinerarySummary: string;
   agencyItineraryExcerpt: string | null;
   weatherForecast?: WeatherForecastSummary | null;
+  hasSelectedHotel?: boolean;
+  selectedHotelName?: string | null;
 }
 
 export interface RagAnswerResult {
@@ -250,7 +265,7 @@ export interface AiProviderPort {
   suggestNextTrips(input: NextTripPromptInput): Promise<NextTripOption[]>;
   generateItinerary(
     input: GenerateItineraryInput
-  ): Promise<GeneratedItineraryDayDraft[]>;
+  ): Promise<GeneratedItineraryBundle>;
 }
 
 export interface AiRepositoryPort {
@@ -260,6 +275,15 @@ export interface AiRepositoryPort {
     tripId: string,
     alerts: AuditAlertDraft[]
   ): Promise<TripAlert[]>;
+  getEditorialSummary(
+    userId: string,
+    tripId: string
+  ): Promise<TripEditorialSummary | null>;
+  saveEditorialSummary(
+    userId: string,
+    tripId: string,
+    summary: TripEditorialSummary
+  ): Promise<void>;
   listDocuments(userId: string, tripId: string): Promise<TripDocument[]>;
   getAgencyItineraryExcerpts(
     userId: string,

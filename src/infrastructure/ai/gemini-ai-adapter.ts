@@ -6,7 +6,7 @@ import {
   type AuditContextInput,
   type ExtractedTripPdfData,
   type GenerateItineraryInput,
-  type GeneratedItineraryDayDraft,
+  type GeneratedItineraryBundle,
   type MatchedChunk,
 } from "@/domain/ai";
 import {
@@ -334,10 +334,15 @@ export class GeminiAiAdapter implements AiProviderPort {
       ? `PREVISÃO DO TEMPO (${context.weatherForecast.source}):\n${context.weatherForecast.summaryText}`
       : "Avalie o clima típico da estação nas datas da viagem.";
 
+    const hotelAuditLine = context.hasSelectedHotel
+      ? `Hospedagem definida: ${context.selectedHotelName || "Hotel selecionado"}.`
+      : "Hospedagem: NENHUM hotel cadastrado ainda. Não invente nem mencione nenhum hotel fictício; avalie deslocamentos considerando as regiões centrais do destino.";
+
     const prompt = [
       "Você é a IA Revalidadora de Roteiros do aplicativo ViTrip.",
       `Viagem: ${context.tripTitle} — Destino: ${context.destination} (${context.country})`,
       `Datas: ${context.startDate} até ${context.endDate}`,
+      hotelAuditLine,
       `Viajantes (Personas):\n${travelersText}`,
       `Roteiro atual:\n${context.itinerarySummary || "Ainda em planejamento."}`,
       agencySection,
@@ -419,7 +424,7 @@ export class GeminiAiAdapter implements AiProviderPort {
 
   async generateItinerary(
     input: GenerateItineraryInput
-  ): Promise<GeneratedItineraryDayDraft[]> {
+  ): Promise<GeneratedItineraryBundle> {
     const travelersText =
       input.travelers.length > 0
         ? input.travelers
@@ -431,12 +436,12 @@ export class GeminiAiAdapter implements AiProviderPort {
         : "- Viajantes sem restrições específicas informadas.";
 
     const hotelLine = input.selectedHotel
-      ? `Hotel base: ${input.selectedHotel.name} (${input.selectedHotel.address || "endereço não informado"}) — coords: ${input.selectedHotel.latitude ?? "n/d"}, ${input.selectedHotel.longitude ?? "n/d"}`
-      : "Hotel ainda não selecionado; use o centro turístico principal como referência.";
+      ? `Hotel base cadastrado: ${input.selectedHotel.name} (${input.selectedHotel.address || "endereço não informado"}) — coords: ${input.selectedHotel.latitude ?? "n/d"}, ${input.selectedHotel.longitude ?? "n/d"}`
+      : `Hospedagem: NENHUM hotel cadastrado ainda. NÃO invente, assuma ou mencione nenhum hotel fictício; organize os dias a partir das regiões centrais e bairros principais de ${input.destination}.`;
 
     const prompt = [
-      "Você é o arquiteto de roteiros do aplicativo ViTrip.",
-      `Crie um roteiro prático em português do Brasil para ${input.destination} (${input.country || "destino internacional"}), viagem "${input.tripTitle}", de ${input.startDate} até ${input.endDate}.`,
+      "Você é o arquiteto e editor de roteiros do aplicativo ViTrip.",
+      `Crie um roteiro completo, realista e editorial em português do Brasil para ${input.destination} (${input.country || "destino internacional"}), viagem "${input.tripTitle}", de ${input.startDate} até ${input.endDate}.`,
       `Gere EXATAMENTE os seguintes dias: ${input.targetDayNumbers.map((d) => `Dia ${d}`).join(", ")}.`,
       hotelLine,
       `Viajantes:\n${travelersText}`,
@@ -444,12 +449,16 @@ export class GeminiAiAdapter implements AiProviderPort {
         ? `Priorize passeios do PDF da agência:\n${input.agencyItineraryExcerpt}`
         : "",
       "",
-      "Regras obrigatórias:",
-      "- 2 a 4 atrações por dia em ordem geográfica lógica (evitando zigue-zague).",
-      "- Coordenadas latitude e longitude REAIS e precisas de cada atração e restaurante para o mapa Leaflet.",
-      "- Curiosidade rica, envolvente e verdadeira sobre cada atração (2-3 frases).",
-      "- Para cada atração, 1 a 2 restaurantes locais autênticos por perto (evite armadilhas turísticas), com categoria fast_food, cost_benefit ou must_try.",
-      "- Se houver viajante com baixo esforço físico, preencha physicalEffortWarning onde houver ladeiras/escadarias.",
+      "Regras obrigatórias de densidade e qualidade:",
+      "- ATRAÇÕES: gere obrigatoriamente entre 3 e 5 atrações por dia, agrupadas por proximidade geográfica e organizadas nos períodos Manhã, Tarde e Noite (indique o período em bestTimeToVisit, ex.: 'Manhã · 09h00–11h00', 'Tarde · 14h30–16h30', 'Noite · 19h30–21h30'), respeitando o ritmo e mobilidade dos viajantes.",
+      "- ALIMENTAÇÃO: gere obrigatoriamente pelo menos 2 a 3 recomendações gastronômicas locais por dia (ex.: almoço, café/parada estratégica e jantar), distribuídas nas atrações mais próximas de cada período e evitando armadilhas turísticas, com categoria fast_food, cost_benefit ou must_try.",
+      "- COORDENADAS: latitude e longitude REAIS e precisas de cada atração e restaurante para o mapa Leaflet (nunca use 0,0).",
+      "- CURIOSIDADES: curiosidade rica, verdadeira e envolvente sobre cada atração (2 frases objetivas).",
+      "- MOBILIDADE: se houver viajante com baixo esforço físico, preencha physicalEffortWarning onde houver ladeiras ou escadarias.",
+      "- RESUMO EDITORIAL (campo summary): escreva em tom editorial calmo e objetivo:",
+      "  * aboutDestination: contexto rápido, atmosfera do lugar e o que torna o destino especial (2–3 frases).",
+      "  * whatYouWillDo: síntese clara do roteiro (foco de cada dia/região e principais experiências).",
+      "  * whyDoIt: por que essas escolhas valem a pena, destaques imperdíveis e como o roteiro se conecta.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -462,92 +471,104 @@ export class GeminiAiAdapter implements AiProviderPort {
         responseSchema: {
           type: Type.OBJECT,
           properties: {
+            summary: {
+              type: Type.OBJECT,
+              properties: {
+                aboutDestination: { type: Type.STRING },
+                whatYouWillDo: { type: Type.STRING },
+                whyDoIt: { type: Type.STRING },
+              },
+              required: ["aboutDestination", "whatYouWillDo", "whyDoIt"],
+            },
             days: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    dayNumber: { type: Type.INTEGER },
-                    date: { type: Type.STRING, nullable: true },
-                    title: { type: Type.STRING },
-                    summary: { type: Type.STRING },
-                    attractions: {
-                      type: Type.ARRAY,
-                      items: {
-                        type: Type.OBJECT,
-                        properties: {
-                          orderIndex: { type: Type.INTEGER },
-                          name: { type: Type.STRING },
-                          description: { type: Type.STRING },
-                          bestTimeToVisit: { type: Type.STRING },
-                          curiosities: { type: Type.STRING },
-                          physicalEffortWarning: {
-                            type: Type.STRING,
-                            nullable: true,
-                          },
-                          latitude: { type: Type.NUMBER },
-                          longitude: { type: Type.NUMBER },
-                          address: { type: Type.STRING },
-                          diningOptions: {
-                            type: Type.ARRAY,
-                            items: {
-                              type: Type.OBJECT,
-                              properties: {
-                                name: { type: Type.STRING },
-                                category: {
-                                  type: Type.STRING,
-                                  enum: [
-                                    "fast_food",
-                                    "cost_benefit",
-                                    "must_try",
-                                  ],
-                                },
-                                specialty: { type: Type.STRING },
-                                priceRange: { type: Type.STRING },
-                                walkingMinutes: { type: Type.INTEGER },
-                                latitude: { type: Type.NUMBER },
-                                longitude: { type: Type.NUMBER },
-                                address: { type: Type.STRING },
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  dayNumber: { type: Type.INTEGER },
+                  date: { type: Type.STRING, nullable: true },
+                  title: { type: Type.STRING },
+                  summary: { type: Type.STRING },
+                  attractions: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        orderIndex: { type: Type.INTEGER },
+                        name: { type: Type.STRING },
+                        description: { type: Type.STRING },
+                        bestTimeToVisit: { type: Type.STRING },
+                        curiosities: { type: Type.STRING },
+                        physicalEffortWarning: {
+                          type: Type.STRING,
+                          nullable: true,
+                        },
+                        latitude: { type: Type.NUMBER },
+                        longitude: { type: Type.NUMBER },
+                        address: { type: Type.STRING },
+                        diningOptions: {
+                          type: Type.ARRAY,
+                          items: {
+                            type: Type.OBJECT,
+                            properties: {
+                              name: { type: Type.STRING },
+                              category: {
+                                type: Type.STRING,
+                                enum: [
+                                  "fast_food",
+                                  "cost_benefit",
+                                  "must_try",
+                                ],
                               },
-                              required: [
-                                "name",
-                                "category",
-                                "specialty",
-                                "priceRange",
-                                "walkingMinutes",
-                                "latitude",
-                                "longitude",
-                              ],
+                              specialty: { type: Type.STRING },
+                              priceRange: { type: Type.STRING },
+                              walkingMinutes: { type: Type.INTEGER },
+                              latitude: { type: Type.NUMBER },
+                              longitude: { type: Type.NUMBER },
+                              address: { type: Type.STRING },
                             },
+                            required: [
+                              "name",
+                              "category",
+                              "specialty",
+                              "priceRange",
+                              "walkingMinutes",
+                              "latitude",
+                              "longitude",
+                            ],
                           },
                         },
-                        required: [
-                          "orderIndex",
-                          "name",
-                          "description",
-                          "bestTimeToVisit",
-                          "curiosities",
-                          "latitude",
-                          "longitude",
-                          "diningOptions",
-                        ],
                       },
+                      required: [
+                        "orderIndex",
+                        "name",
+                        "description",
+                        "bestTimeToVisit",
+                        "curiosities",
+                        "latitude",
+                        "longitude",
+                        "diningOptions",
+                      ],
                     },
                   },
-                  required: ["dayNumber", "title", "summary", "attractions"],
                 },
+                required: ["dayNumber", "title", "summary", "attractions"],
               },
             },
-            required: ["days"],
           },
-          temperature: 0.35,
+          required: ["summary", "days"],
         },
-      });
+        temperature: 0.35,
+      },
+    });
 
     const parsed = generatedItineraryResponseSchema.parse(
       extractJsonObject(response.text)
     );
-    return parsed.days;
+    return {
+      summary: parsed.summary,
+      days: parsed.days,
+    };
   }
 
   async answerRagQuestion(

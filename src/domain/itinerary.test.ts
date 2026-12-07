@@ -96,4 +96,26 @@ test("resolveRouteOrigin uses GPS when user is near destination and falls back t
   });
   assert.equal(explicitHotel.mode, "hotel");
   assert.equal(explicitHotel.fallbackNotice, null);
+
+  // Without hotel: never claims to use hotel as origin
+  const noHotelFar = resolveRouteOrigin({
+    useHotelAsOrigin: false,
+    userLocation: { latitude: -23.5505, longitude: -46.6333 },
+    gpsStatus: "granted",
+    hotel: null,
+    referencePoint: lisbonRef,
+  });
+  assert.equal(noHotelFar.mode, "none");
+  assert.equal(noHotelFar.origin, null);
+  assert.ok(!noHotelFar.fallbackNotice?.toLowerCase().includes("hotel"));
+
+  const noHotelDenied = resolveRouteOrigin({
+    useHotelAsOrigin: false,
+    userLocation: null,
+    gpsStatus: "denied",
+    hotel: null,
+    referencePoint: lisbonRef,
+  });
+  assert.equal(noHotelDenied.mode, "none");
+  assert.equal(noHotelDenied.fallbackNotice, null);
 });

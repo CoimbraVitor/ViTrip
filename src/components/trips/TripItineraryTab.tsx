@@ -26,6 +26,7 @@ import {
 } from "@/components/ai/AiErrorCallout";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { PlaceAutocomplete } from "@/components/ui/PlaceAutocomplete";
+import type { TripEditorialSummary } from "@/domain/ai";
 
 const initialResult: Phase2ActionResult = { ok: false, error: null };
 
@@ -156,19 +157,35 @@ export function TripItineraryTab({
   destinationHint = "",
   hotel,
   days,
+  selectedDayNumber: controlledDayNumber,
+  onSelectDayNumber: controlledOnSelectDay,
+  onAddHotelClick,
+  onItineraryGenerated,
 }: {
   tripId: string;
   destinationHint?: string;
   hotel: MapHotelPoint | null;
   days: ItineraryDay[];
+  selectedDayNumber?: number;
+  onSelectDayNumber?: (dayNumber: number) => void;
+  onAddHotelClick?: () => void;
+  onItineraryGenerated?: (payload: {
+    days: ItineraryDay[];
+    summary: TripEditorialSummary | null;
+  }) => void;
 }) {
   const router = useRouter();
   const { recordAiOutcome } = useAiStatus();
 
   const [liveDays, setLiveDays] = useState<ItineraryDay[]>(days);
-  const [selectedDayNumber, setSelectedDayNumber] = useState<number>(
+  const [internalSelectedDay, setInternalSelectedDay] = useState<number>(
     days[0]?.dayNumber ?? 1
   );
+  const selectedDayNumber = controlledDayNumber ?? internalSelectedDay;
+  const setSelectedDayNumber = (dayNum: number) => {
+    setInternalSelectedDay(dayNum);
+    controlledOnSelectDay?.(dayNum);
+  };
   const [showAddDay, setShowAddDay] = useState(false);
   const [showAddAttraction, setShowAddAttraction] = useState(false);
   const [attrName, setAttrName] = useState("");
@@ -238,11 +255,13 @@ export function TripItineraryTab({
 
       recordAiOutcome({ ok: true, usedMockAi: Boolean(json.usedMockAi) });
       const updated = (json.days ?? []) as ItineraryDay[];
+      const generatedSummary = (json.summary ?? null) as TripEditorialSummary | null;
       setLiveDays(updated);
       if (updated[0]) setSelectedDayNumber(updated[0].dayNumber);
+      onItineraryGenerated?.({ days: updated, summary: generatedSummary });
       setGenerateNote(
         json.createdDaysCount > 0
-          ? `${json.createdDaysCount} dia(s) gerado(s) e salvo(s) no mapa.`
+          ? `${json.createdDaysCount} dia(s) gerado(s) com resumo editorial e salvo(s) no mapa.`
           : "Todos os dias planejados já possuem atrações cadastradas."
       );
       router.refresh();
@@ -306,7 +325,8 @@ export function TripItineraryTab({
                 Monte o roteiro completo em um toque
               </h2>
               <p className="mt-1 text-sm text-[var(--vitrip-muted)]">
-                A IA usa destino, datas, hotel e viajantes para criar paradas no mapa, curiosidades e restaurantes locais.
+                A IA cria 3 a 5 paradas por dia (manhã, tarde e noite), 2 a 3
+                restaurantes locais e o resumo editorial da viagem.
               </p>
             </div>
             <button
@@ -645,6 +665,7 @@ export function TripItineraryTab({
         onSelectDayNumber={setSelectedDayNumber}
         onDeleteAttraction={handleDeleteAttraction}
         onDeleteDining={handleDeleteDining}
+        onAddHotelClick={onAddHotelClick}
         renderAttractionExtra={(attr) => (
           <AddDiningInlineForm tripId={tripId} attraction={attr} />
         )}

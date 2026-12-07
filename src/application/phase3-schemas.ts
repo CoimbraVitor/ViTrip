@@ -94,7 +94,28 @@ export const generatedItineraryDayDraftSchema = z.object({
   attractions: z.array(generatedAttractionDraftSchema).min(1).max(8),
 });
 
+export const tripEditorialSummarySchema = z.object({
+  aboutDestination: z
+    .unknown()
+    .transform((v) =>
+      typeof v === "string" ? v.trim().slice(0, 1200) : ""
+    ),
+  whatYouWillDo: z
+    .unknown()
+    .transform((v) =>
+      typeof v === "string" ? v.trim().slice(0, 1400) : ""
+    ),
+  whyDoIt: z
+    .unknown()
+    .transform((v) =>
+      typeof v === "string" ? v.trim().slice(0, 1200) : ""
+    ),
+});
+
 export const generatedItineraryResponseSchema = z.object({
+  summary: tripEditorialSummarySchema
+    .optional()
+    .default({ aboutDestination: "", whatYouWillDo: "", whyDoIt: "" }),
   days: z.array(generatedItineraryDayDraftSchema).min(1).max(10),
 });
 

@@ -4,8 +4,10 @@ import type { AiProviderPort, AiRepositoryPort } from "@/domain/ai";
 import {
   askTripDocumentsRag,
   extractTripMetadataFromPdf,
+  generateAndPersistItinerary,
   ingestTripPdfDocument,
 } from "./phase3-use-cases";
+import { generatedItineraryResponseSchema } from "./phase3-schemas";
 
 const emptyExtractedTrip = {
   title: null,
@@ -29,6 +31,8 @@ function makeStubRepo(overrides?: Partial<AiRepositoryPort>): AiRepositoryPort {
   return {
     listAlerts: async () => [],
     replaceAlerts: async () => [],
+    getEditorialSummary: async () => null,
+    saveEditorialSummary: async () => {},
     listDocuments: async () => [],
     getAgencyItineraryExcerpts: async () => null,
     saveDocumentWithChunks: async (params) => ({
@@ -71,7 +75,10 @@ test("ingestTripPdfDocument preserves PDF and local text when embedding fails (4
     auditItinerary: async () => [],
     answerRagQuestion: async () => "",
     suggestNextTrips: async () => [],
-    generateItinerary: async () => [],
+    generateItinerary: async () => ({
+      summary: { aboutDestination: "", whatYouWillDo: "", whyDoIt: "" },
+      days: [],
+    }),
   };
 
   let savedChunksCount = -1;
@@ -126,7 +133,10 @@ test("askTripDocumentsRag degrades gracefully returning retrieved excerpts when 
       throw new Error("429 RESOURCE_EXHAUSTED quota exceeded");
     },
     suggestNextTrips: async () => [],
-    generateItinerary: async () => [],
+    generateItinerary: async () => ({
+      summary: { aboutDestination: "", whatYouWillDo: "", whyDoIt: "" },
+      days: [],
+    }),
   };
 
   const res = await askTripDocumentsRag(
@@ -173,7 +183,10 @@ test("extractTripMetadataFromPdf uses local text first without OCR when >= 80 us
     auditItinerary: async () => [],
     answerRagQuestion: async () => "",
     suggestNextTrips: async () => [],
-    generateItinerary: async () => [],
+    generateItinerary: async () => ({
+      summary: { aboutDestination: "", whatYouWillDo: "", whyDoIt: "" },
+      days: [],
+    }),
   };
 
   const res = await extractTripMetadataFromPdf(
@@ -197,4 +210,107 @@ test("extractTripMetadataFromPdf uses local text first without OCR when >= 80 us
   assert.equal(res.extracted.endDate, "2026-09-16");
   assert.equal(res.extracted.hotels.length, 1);
   assert.equal(res.extracted.hotels[0].currency, "EUR");
+});
+
+test("generateAndPersistItinerary persists editorial summary alongside dense days when no hotel is set", async () => {
+  let savedSummary: unknown = null;
+  const fakeProvider: AiProviderPort = {
+    isMock: true,
+    extractTextViaOcrFallback: async () => "",
+    extractTripDetailsFromPdfText: async () => emptyExtractedTrip,
+    embedText: async () => [],
+    auditItinerary: async () => [],
+    answerRagQuestion: async () => "",
+    suggestNextTrips: async () => [],
+    generateItinerary: async () =>
+      generatedItineraryResponseSchema.parse({
+        summary: {
+          aboutDestination: "Roma combina ruínas antigas e trattorias de bairro.",
+          whatYouWillDo: "Dia 1 no centro histórico entre manhã, tarde e noite.",
+          whyDoIt: "Sequência plana evitando zigue-zague.",
+        },
+        days: [
+          {
+            dayNumber: 1,
+            date: "2026-10-10",
+            title: "Centro Histórico",
+            summary: "Manhã, tarde e noite em Roma.",
+            attractions: [1, 2, 3, 4].map((idx) => ({
+              orderIndex: idx,
+              name: `Parada ${idx}`,
+              description: "Descrição",
+              bestTimeToVisit: idx <= 2 ? "Manhã" : idx === 3 ? "Tarde" : "Noite",
+              curiosities: "Curiosidade local.",
+              physicalEffortWarning: null,
+              latitude: 41.9 + idx * 0.002,
+              longitude: 12.49 + idx * 0.002,
+              address: "Roma",
+              diningOptions:
+                idx <= 3
+                  ? [
+                      {
+                        name: `Trattoria ${idx}`,
+                        category: "cost_benefit",
+                        specialty: "Massa fresca",
+                        priceRange: "€€",
+                        walkingMinutes: 3,
+                        latitude: 41.901 + idx * 0.002,
+                        longitude: 12.491 + idx * 0.002,
+                        address: "Roma",
+                      },
+                    ]
+                  : [],
+            })),
+          },
+        ],
+      }),
+  };
+
+  const createdAttractions: string[] = [];
+  const createdDining: string[] = [];
+  const res = await generateAndPersistItinerary(
+    {
+      aiProvider: fakeProvider,
+      itineraryRepo: {
+        listDaysByTrip: async () => [],
+        createDay: async (_u, d) => ({ id: "day-1", ...d, attractions: [] }),
+        removeDay: async () => {},
+        createAttraction: async (_u, a) => {
+          createdAttractions.push(a.name);
+          return { id: `a-${createdAttractions.length}`, ...a, diningOptions: [] };
+        },
+        removeAttraction: async () => {},
+        createDining: async (_u, f) => {
+          createdDining.push(f.name);
+          return { id: `f-${createdDining.length}`, ...f };
+        },
+        removeDining: async () => {},
+      },
+      aiRepo: {
+        getEditorialSummary: async () => null,
+        saveEditorialSummary: async (_u, _t, s) => {
+          savedSummary = s;
+        },
+      },
+    },
+    {
+      userId: "u1",
+      tripId: "t1",
+      input: {
+        tripTitle: "Roma 2026",
+        destination: "Roma",
+        country: "Itália",
+        startDate: "2026-10-10",
+        endDate: "2026-10-10",
+        selectedHotel: null,
+        travelers: [],
+        agencyItineraryExcerpt: null,
+      },
+    }
+  );
+
+  assert.equal(createdAttractions.length, 4);
+  assert.equal(createdDining.length, 3);
+  assert.ok(savedSummary !== null);
+  assert.ok(res.summary?.aboutDestination.includes("Roma"));
 });

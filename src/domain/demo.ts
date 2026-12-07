@@ -1,3 +1,4 @@
+import type { TripEditorialSummary } from "./ai";
 import type { TripWithDetails } from "./trip";
 
 export type MobilityLevel = "low_effort" | "moderate" | "high";
@@ -60,6 +61,7 @@ export interface DemoAlert {
 
 export interface DemoTripBundle {
   trip: TripWithDetails;
+  summary: TripEditorialSummary;
   travelers: DemoTraveler[];
   alerts: DemoAlert[];
   days: DemoItineraryDay[];

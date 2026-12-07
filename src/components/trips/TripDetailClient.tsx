@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronDown, FileUp, Plus, Upload } from "lucide-react";
-import type { TripAlert, TripDocument } from "@/domain/ai";
+import type { TripAlert, TripDocument, TripEditorialSummary } from "@/domain/ai";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { TravelerProfile } from "@/domain/traveler";
 import {
@@ -22,14 +23,25 @@ import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import { TripHotelsSection } from "@/components/wallet/TripHotelsSection";
 import { TripItineraryTab } from "@/components/trips/TripItineraryTab";
 import { TripPdfPrefillPanel } from "@/components/trips/TripPdfPrefillPanel";
+import { TripSummaryTab } from "@/components/trips/TripSummaryTab";
 import { TripTravelersTab } from "@/components/trips/TripTravelersTab";
 import { TripAiRagTab } from "@/components/trips/TripAiRagTab";
 import { TripSettingsTab } from "@/components/trips/TripSettingsTab";
+import { type UiAiError } from "@/components/ai/AiErrorCallout";
+import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { useOfflineWalletSync } from "@/components/pwa/use-offline-wallet-sync";
 
-type DetailTab = "wallet" | "hotels" | "map" | "travelers" | "ai" | "settings";
+type DetailTab =
+  | "summary"
+  | "wallet"
+  | "hotels"
+  | "map"
+  | "travelers"
+  | "ai"
+  | "settings";
 
 const VALID_DETAIL_TABS: readonly DetailTab[] = [
+  "summary",
   "wallet",
   "hotels",
   "map",
@@ -51,6 +63,7 @@ interface TripDetailClientProps {
   allTravelers: TravelerProfile[];
   alerts: TripAlert[];
   documents: TripDocument[];
+  initialSummary?: TripEditorialSummary | null;
   phase2Warning?: string | null;
 }
 
@@ -61,13 +74,33 @@ export function TripDetailClient({
   allTravelers,
   alerts,
   documents,
+  initialSummary = null,
   phase2Warning,
 }: TripDetailClientProps) {
+  const router = useRouter();
+  const { recordAiOutcome } = useAiStatus();
   const mapHotel = getSelectedHotelMapPoint(trip.hotelOptions);
   useOfflineWalletSync(trip);
-  const [tab, setTabState] = useState<DetailTab>("wallet");
+  const [tab, setTabState] = useState<DetailTab>("summary");
+  const [liveDays, setLiveDays] = useState<ItineraryDay[]>(itineraryDays);
+  const [summary, setSummary] = useState<TripEditorialSummary | null>(
+    initialSummary
+  );
+  const [selectedMapDay, setSelectedMapDay] = useState<number>(
+    itineraryDays[0]?.dayNumber ?? 1
+  );
+  const [generatingFromSummary, setGeneratingFromSummary] = useState(false);
+  const [summaryGenerateError, setSummaryGenerateError] =
+    useState<UiAiError | null>(null);
+  const [summaryGenerateNote, setSummaryGenerateNote] = useState<string | null>(
+    null
+  );
+  const summaryGenLockRef = useRef(false);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const [focusPdfSignal, setFocusPdfSignal] = useState(0);
+
+  const effectiveDays =
+    liveDays.length >= itineraryDays.length ? liveDays : itineraryDays;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -139,6 +172,59 @@ export function TripDetailClient({
   function openQuickPdfUpload() {
     setTab("ai");
     setFocusPdfSignal((n) => n + 1);
+  }
+
+  async function handleGenerateFromSummary() {
+    if (summaryGenLockRef.current) return;
+    summaryGenLockRef.current = true;
+    setGeneratingFromSummary(true);
+    setSummaryGenerateError(null);
+    setSummaryGenerateNote(null);
+
+    try {
+      const idempotencyKey = `gen-sum-${trip.id}-${Date.now()}`;
+      const res = await fetch(`/api/trips/${trip.id}/generate-itinerary`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-idempotency-key": idempotencyKey,
+        },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        recordAiOutcome({ ok: false, code: json.code });
+        setSummaryGenerateError({
+          message:
+            json.error ?? "Não foi possível gerar o roteiro e resumo agora.",
+          actionHint: json.actionHint,
+          needsSettings: Boolean(json.needsSettings),
+        });
+        return;
+      }
+
+      recordAiOutcome({ ok: true, usedMockAi: Boolean(json.usedMockAi) });
+      const updatedDays = (json.days ?? []) as ItineraryDay[];
+      const generatedSummary = (json.summary ??
+        null) as TripEditorialSummary | null;
+      setLiveDays(updatedDays);
+      if (generatedSummary) setSummary(generatedSummary);
+      if (updatedDays[0]) setSelectedMapDay(updatedDays[0].dayNumber);
+      setSummaryGenerateNote(
+        json.createdDaysCount > 0
+          ? `Roteiro (${json.createdDaysCount} dia(s)) e resumo editorial gerados com sucesso.`
+          : "Roteiro já estava completo."
+      );
+      router.refresh();
+    } catch {
+      recordAiOutcome({ ok: false, code: "network" });
+      setSummaryGenerateError({
+        message: "Falha de rede ao gerar roteiro e resumo.",
+        actionHint: "Verifique sua conexão e tente novamente.",
+      });
+    } finally {
+      setGeneratingFromSummary(false);
+      summaryGenLockRef.current = false;
+    }
   }
 
   return (
@@ -231,9 +317,10 @@ export function TripDetailClient({
       >
         {(
           [
+            { id: "summary", label: "Resumo", count: null },
             { id: "wallet", label: "Carteira", count: null },
             { id: "hotels", label: "Hotéis", count: trip.hotelOptions.length },
-            { id: "map", label: "Mapa & Roteiro", count: itineraryDays.length },
+            { id: "map", label: "Mapa & Roteiro", count: effectiveDays.length },
             { id: "travelers", label: "Viajantes", count: linkedTravelers.length },
             { id: "ai", label: "IA & Docs", count: documents.length + alerts.length },
             { id: "settings", label: "Editar", count: null },
@@ -293,6 +380,27 @@ export function TripDetailClient({
       ) : null}
 
       <div className="mt-6">
+        {tab === "summary" ? (
+          <TripSummaryTab
+            destination={trip.destination}
+            country={trip.country}
+            startDate={trip.startDate}
+            endDate={trip.endDate}
+            hasHotel={trip.hotelOptions.length > 0}
+            days={effectiveDays}
+            summary={summary}
+            generating={generatingFromSummary}
+            generateError={summaryGenerateError}
+            generateNote={summaryGenerateNote}
+            onGenerate={handleGenerateFromSummary}
+            onOpenMapDay={(dayNum) => {
+              setSelectedMapDay(dayNum);
+              setTab("map");
+            }}
+            onAddHotel={() => setTab("hotels")}
+          />
+        ) : null}
+
         {tab === "wallet" ? (
           <div className="space-y-4">
             <TravelWalletSection
@@ -477,7 +585,14 @@ export function TripDetailClient({
             tripId={trip.id}
             destinationHint={trip.country || trip.destination}
             hotel={mapHotel}
-            days={itineraryDays}
+            days={effectiveDays}
+            selectedDayNumber={selectedMapDay}
+            onSelectDayNumber={setSelectedMapDay}
+            onAddHotelClick={() => setTab("hotels")}
+            onItineraryGenerated={({ days: nextDays, summary: nextSummary }) => {
+              setLiveDays(nextDays);
+              if (nextSummary) setSummary(nextSummary);
+            }}
           />
         ) : null}
 

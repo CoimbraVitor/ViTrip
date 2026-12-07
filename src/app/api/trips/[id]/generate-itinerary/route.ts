@@ -70,7 +70,7 @@ export async function POST(
         const hotel = getSelectedHotel(trip.hotelOptions);
 
         return generateAndPersistItinerary(
-          { aiProvider, itineraryRepo },
+          { aiProvider, itineraryRepo, aiRepo },
           {
             userId: user.id,
             tripId,
@@ -84,8 +84,18 @@ export async function POST(
                 ? {
                     name: hotel.hotelName,
                     address: hotel.address,
-                    latitude: hotel.latitude,
-                    longitude: hotel.longitude,
+                    latitude:
+                      hotel.latitude !== null &&
+                      hotel.longitude !== null &&
+                      !(hotel.latitude === 0 && hotel.longitude === 0)
+                        ? hotel.latitude
+                        : null,
+                    longitude:
+                      hotel.latitude !== null &&
+                      hotel.longitude !== null &&
+                      !(hotel.latitude === 0 && hotel.longitude === 0)
+                        ? hotel.longitude
+                        : null,
                   }
                 : null,
               travelers: travelers.map((t) => ({

@@ -5,6 +5,14 @@ import type { DemoTripBundle } from "@/domain/demo";
  * Real Lisbon & Sintra coordinates are used for authentic Leaflet mapping.
  */
 export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
+  summary: {
+    aboutDestination:
+      "Lisboa e Sintra reúnem luz atlântica, azulejos centenários, cafés literários e palácios na serra — tudo em uma escala acolhedora onde caminhar devagar e observar os bairros faz parte da experiência.",
+    whatYouWillDo:
+      "Em 4 dias, você percorre a Baixa e o Chiado em ritmo plano, explora a história marítima em Belém, sobe de trem até os jardins e palácios de Sintra e fecha com Alfama e cafés tradicionais, sempre com almoços, cafés e jantares autênticos perto de cada parada.",
+    whyDoIt:
+      "A ordem dos bairros evita subidas cansativas e zigue-zague entre regiões distantes, reserva Belém e Sintra para os horários de menor fila e equilibra arquitetura fotogênica com gastronomia portuguesa fora das armadilhas turísticas.",
+  },
   trip: {
     id: "demo-lisboa-4d",
     userId: "demo-user",

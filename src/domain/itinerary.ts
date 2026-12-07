@@ -185,8 +185,9 @@ export function resolveRouteOrigin(params: {
         origin: hotelOrigin,
         mode: hotelOrigin ? "hotel" : "none",
         distanceToDestinationKm: Number(distance.toFixed(1)),
-        fallbackNotice:
-          "Você está longe do destino; usando o hotel como origem.",
+        fallbackNotice: hotelOrigin
+          ? "Você está longe do destino; usando o hotel como referência."
+          : "Você está longe do destino; centralizando nas atrações do dia.",
       };
     }
 
@@ -202,11 +203,12 @@ export function resolveRouteOrigin(params: {
     };
   }
 
-  const notice =
-    params.gpsStatus === "denied"
-      ? "Localização não autorizada; usando o hotel como origem."
+  const notice = !hotelOrigin
+    ? null
+    : params.gpsStatus === "denied"
+      ? "Localização não autorizada; usando o hotel como referência."
       : params.gpsStatus === "unavailable"
-        ? "GPS indisponível; usando o hotel como origem."
+        ? "GPS indisponível; usando o hotel como referência."
         : null;
 
   return {

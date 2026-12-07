@@ -6,7 +6,7 @@ import {
   type AuditContextInput,
   type ExtractedTripPdfData,
   type GenerateItineraryInput,
-  type GeneratedItineraryDayDraft,
+  type GeneratedItineraryBundle,
   type MatchedChunk,
 } from "@/domain/ai";
 
@@ -199,7 +199,7 @@ export class MockAiAdapter implements AiProviderPort {
 
   async generateItinerary(
     input: GenerateItineraryInput
-  ): Promise<GeneratedItineraryDayDraft[]> {
+  ): Promise<GeneratedItineraryBundle> {
     const baseLat = input.selectedHotel?.latitude ?? 38.7117;
     const baseLng = input.selectedHotel?.longitude ?? -9.1369;
     const hasLowEffort = input.travelers.some(
@@ -208,32 +208,26 @@ export class MockAiAdapter implements AiProviderPort {
 
     const templates = [
       {
-        title: `Centro Histórico & Arquitetura em ${input.destination}`,
-        summary: "Passeio plano pelas praças icônicas, ruas históricas e cafés tradicionais.",
+        title: `Centro Histórico, Bairros & Pôr do Sol em ${input.destination}`,
+        summary:
+          "Manhã pelas praças históricas, pausa em café centenário, tarde em mirante panorâmico e jantar tradicional.",
         attractions: [
           {
             orderIndex: 1,
-            name: `Praça Central de ${input.destination}`,
+            name: `Praça Central & Calçadão Histórico de ${input.destination}`,
             description:
-              "Ponto de encontro clássico cercado por edifícios históricos e calçadão plano.",
-            bestTimeToVisit: "09h30 às 11h30 (luz suave e menos filas)",
+              "Ponto de partida plano cercado por fachadas históricas, galerias e cafés locais.",
+            bestTimeToVisit: "Manhã · 09h00 às 11h00 (luz suave e menos filas)",
             curiosities:
-              "O traçado atual da praça foi planejado após grandes reformas urbanas do século XVIII, com galerias pensadas para abrigar viajantes do sol e da chuva.",
+              "O traçado geométrico da praça foi redesenhado no século XVIII com pórticos planejados para proteger pedestres do sol e da chuva.",
             physicalEffortWarning: null,
-            latOffset: 0.0022,
-            lngOffset: 0.0026,
+            latOffset: 0.0018,
+            lngOffset: 0.0021,
             dining: [
               {
-                name: "Taberna da Esquina Local",
-                category: "cost_benefit" as const,
-                specialty: "Prato do dia caseiro e vinho da região",
-                priceRange: "€€",
-                walkingMinutes: 4,
-              },
-              {
-                name: "Café & Confeitaria Centenária",
+                name: "Confeitaria & Café Centenário",
                 category: "must_try" as const,
-                specialty: "Doces artesanais recém-assados e café espresso",
+                specialty: "Café da manhã artesanal, doces recém-assados e espresso",
                 priceRange: "€",
                 walkingMinutes: 3,
               },
@@ -241,70 +235,146 @@ export class MockAiAdapter implements AiProviderPort {
           },
           {
             orderIndex: 2,
-            name: `Mirante & Bairro Antigo de ${input.destination}`,
+            name: `Catedral & Bairro Comercial Antigo de ${input.destination}`,
             description:
-              "Vista panorâmica sobre os telhados históricos com ruelas fotogênicas.",
-            bestTimeToVisit: "16h30 às 18h30 (pôr do sol)",
+              "Caminhada curta entre igrejas históricas, livrarias tradicionais e ateliês locais.",
+            bestTimeToVisit: "Manhã · 11h15 às 13h00",
             curiosities:
-              "As fachadas revestidas de pedra e azulejos originais serviam originalmente para isolar a umidade e refletir a luz natural para dentro das vielas.",
+              "A nave principal preserva colunas medievais originais que resistiram a grandes reformas urbanas ao longo dos séculos.",
+            physicalEffortWarning: null,
+            latOffset: 0.0031,
+            lngOffset: 0.0034,
+            dining: [
+              {
+                name: "Taberna da Esquina Local",
+                category: "cost_benefit" as const,
+                specialty: "Almoço com prato do dia caseiro e ingredientes frescos da região",
+                priceRange: "€€",
+                walkingMinutes: 4,
+              },
+            ],
+          },
+          {
+            orderIndex: 3,
+            name: `Mirante & Bairro Alto de ${input.destination}`,
+            description:
+              "Vista panorâmica sobre os telhados históricos com ruelas fotogênicas ao entardecer.",
+            bestTimeToVisit: "Tarde · 16h00 às 18h15 (pôr do sol)",
+            curiosities:
+              "As fachadas revestidas de pedra e azulejos originais ajudavam a isolar a umidade e refletir a luz natural para dentro das vielas.",
             physicalEffortWarning: hasLowEffort
-              ? "Subida íngreme no trecho final: prefira chegar de Uber ou elevador público."
+              ? "Trecho final em subida íngreme: prefira chegar de Uber ou elevador público."
               : null,
-            latOffset: 0.0046,
+            latOffset: 0.0049,
             lngOffset: 0.0052,
             dining: [
               {
-                name: "Bistrô do Bairro Alto",
+                name: "Quisque do Mirante (Parada Rápida)",
+                category: "fast_food" as const,
+                specialty: "Sanduíches artesanais e bebidas frescas para recarregar à tarde",
+                priceRange: "€",
+                walkingMinutes: 2,
+              },
+            ],
+          },
+          {
+            orderIndex: 4,
+            name: `Passeio Noturno & Largo Cultural de ${input.destination}`,
+            description:
+              "Encerramento descontraído em região iluminada com música ao vivo e bistrôs de bairro.",
+            bestTimeToVisit: "Noite · 19h30 às 21h30",
+            curiosities:
+              "O largo reúne teatros e casas de música frequentados por moradores desde o início do século XX.",
+            physicalEffortWarning: null,
+            latOffset: 0.0038,
+            lngOffset: 0.0014,
+            dining: [
+              {
+                name: "Bistrô do Largo Histórico",
                 category: "must_try" as const,
-                specialty: "Peixe grelhado na brasa e petiscos autorais",
+                specialty: "Jantar autoral com peixes grelhados e vinhos locais",
                 priceRange: "€€€",
-                walkingMinutes: 5,
+                walkingMinutes: 4,
               },
             ],
           },
         ],
       },
       {
-        title: `Cultura, Museus & Mercado Local em ${input.destination}`,
-        summary: "Dia coberto ideal para alternar em caso de chuva, unindo museus e gastronomia.",
+        title: `Museus, Mercado Gastronômico & Beira-Rio em ${input.destination}`,
+        summary:
+          "Dia equilibrado unindo acervo cultural pela manhã, almoço no mercado coberto, parque à tarde e jantar acolhedor.",
         attractions: [
           {
             orderIndex: 1,
             name: `Museu Nacional de Arte de ${input.destination}`,
             description:
-              "Acervo permanente completo em edifício acessível com elevadores e audioguia.",
-            bestTimeToVisit: "10h00 às 12h30 (entrada com horário marcado)",
+              "Acervo permanente completo em edifício acessível com elevadores, audioguia e jardim interno.",
+            bestTimeToVisit: "Manhã · 09h30 às 11h45 (horário com menor fila)",
             curiosities:
-              "O prédio abrigou um antigo palácio real antes de virar museu, e seu jardim interno preserva árvores trazidas de expedições marítimas.",
+              "O prédio abrigou um antigo palácio antes de virar museu e mantém um jardim botânico silencioso nos fundos.",
             physicalEffortWarning: null,
-            latOffset: -0.0031,
-            lngOffset: -0.0042,
+            latOffset: -0.0024,
+            lngOffset: -0.0036,
+            dining: [],
+          },
+          {
+            orderIndex: 2,
+            name: `Mercado Municipal Coberto de ${input.destination}`,
+            description:
+              "Bancas tradicionais de produtores locais, queijos, padarias e cozinha regional.",
+            bestTimeToVisit: "Tarde · 12h15 às 14h00 (almoço e degustação)",
+            curiosities:
+              "A estrutura metálica com claraboia de vidro do século XIX foi projetada para manter ventilação natural o ano inteiro.",
+            physicalEffortWarning: null,
+            latOffset: -0.0036,
+            lngOffset: -0.0021,
             dining: [
               {
-                name: "Mercado Municipal Coberto",
+                name: "Balcão do Mercado Central",
+                category: "cost_benefit" as const,
+                specialty: "Almoço com frutos do mar frescos e petiscos típicos sem armadilha turística",
+                priceRange: "€€",
+                walkingMinutes: 1,
+              },
+              {
+                name: "Torrefação & Café do Pátio",
                 category: "fast_food" as const,
-                specialty: "Bancas locais de sanduíches artesanais e frutos do mar",
+                specialty: "Café especial coado na hora e bolos caseiros",
                 priceRange: "€",
-                walkingMinutes: 4,
+                walkingMinutes: 3,
               },
             ],
           },
           {
-            orderIndex: 2,
-            name: `Livraria Histórica & Passeio Beira-Rio`,
+            orderIndex: 3,
+            name: `Livraria Histórica & Orla Beira-Rio`,
             description:
-              "Caminhada plana ao longo da água encerrando em livraria e café literário.",
-            bestTimeToVisit: "15h00 às 17h30",
+              "Caminhada plana à beira d'água passando por livraria centenária e jardins abertos.",
+            bestTimeToVisit: "Tarde · 15h00 às 17h30",
             curiosities:
-              "Fundada há mais de dois séculos, a livraria ainda mantém prateleiras de madeira entalhada à mão e já foi ponto de encontro de escritores clássicos.",
+              "Fundada há mais de dois séculos, a livraria ainda preserva estantes entalhadas à mão e já foi ponto de encontro de escritores clássicos.",
             physicalEffortWarning: null,
-            latOffset: -0.0052,
-            lngOffset: 0.0018,
+            latOffset: -0.0051,
+            lngOffset: 0.0014,
+            dining: [],
+          },
+          {
+            orderIndex: 4,
+            name: `Bairro Boêmio & Praça das Lanternas`,
+            description:
+              "Região plana com arquitetura iluminada, galerias independentes e restaurantes familiares.",
+            bestTimeToVisit: "Noite · 19h30 às 21h30",
+            curiosities:
+              "Antigas oficinas de artesãos foram restauradas mantendo fachadas originais e hoje abrigam cozinhas autorais.",
+            physicalEffortWarning: null,
+            latOffset: -0.0042,
+            lngOffset: 0.0032,
             dining: [
               {
-                name: "Casa de Massas & Caldos",
-                category: "cost_benefit" as const,
-                specialty: "Pratos leves quentes e saladas frescas",
+                name: "Casa de Massas & Caldos da Vila",
+                category: "must_try" as const,
+                specialty: "Jantar de cozinha local contemporânea com menu sazonal",
                 priceRange: "€€",
                 walkingMinutes: 3,
               },
@@ -314,7 +384,7 @@ export class MockAiAdapter implements AiProviderPort {
       },
     ];
 
-    return input.targetDayNumbers.map((dayNumber, idx) => {
+    const days = input.targetDayNumbers.map((dayNumber, idx) => {
       const tpl = templates[idx % templates.length];
       const jitter = Math.floor(idx / templates.length) * 0.0018;
       return {
@@ -331,7 +401,7 @@ export class MockAiAdapter implements AiProviderPort {
           physicalEffortWarning: a.physicalEffortWarning,
           latitude: Number((baseLat + a.latOffset + jitter).toFixed(5)),
           longitude: Number((baseLng + a.lngOffset - jitter).toFixed(5)),
-          address: `Centro, ${input.destination}`,
+          address: `Região Central, ${input.destination}`,
           diningOptions: a.dining.map((d, dIdx) => ({
             ...d,
             latitude: Number(
@@ -345,6 +415,19 @@ export class MockAiAdapter implements AiProviderPort {
         })),
       };
     });
+
+    const hotelContext = input.selectedHotel
+      ? `com deslocamentos otimizados a partir do ${input.selectedHotel.name}`
+      : `organizado por regiões centrais de ${input.destination} sem depender de hospedagem fixa`;
+
+    return {
+      summary: {
+        aboutDestination: `${input.destination}${input.country ? `, em ${input.country},` : ""} combina arquitetura histórica preservada, bairros caminháveis e uma cena gastronômica vibrante onde cafés tradicionais convivem com mercados locais autênticos.`,
+        whatYouWillDo: `Em ${days.length} dia(s) (${hotelContext}), você percorre o centro histórico, museus e mirantes divididos em manhã, tarde e noite — sempre com paradas próximas para almoço, café e jantar fora do circuito turístico genérico.`,
+        whyDoIt: `A sequência evita deslocamentos em zigue-zague, encaixa cada parada na melhor luz e horário de menor fila e garante equilíbrio entre cultura, descanso e gastronomia local memorável.`,
+      },
+      days,
+    };
   }
 
   async answerRagQuestion(

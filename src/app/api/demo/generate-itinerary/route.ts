@@ -16,7 +16,7 @@ export async function POST(request: Request) {
 
   const mockAi = new MockAiAdapter();
   const trip = DEMO_TRIP_BUNDLE.trip;
-  const drafts = await mockAi.generateItinerary({
+  const bundle = await mockAi.generateItinerary({
     tripTitle: trip.title,
     destination: trip.destination,
     country: trip.country,
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     agencyItineraryExcerpt: null,
   });
 
-  const generatedDays = drafts.map((d) => ({
+  const generatedDays = bundle.days.map((d) => ({
     id: `demo-ai-day-${d.dayNumber}`,
     dayNumber: d.dayNumber,
     date: d.date,
@@ -58,6 +58,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     days: generatedDays,
+    summary: bundle.summary,
     usedMockAi: true,
   });
 }

@@ -13,6 +13,7 @@ import {
   type RagAnswerResult,
   type TripAlert,
   type TripDocument,
+  type TripEditorialSummary,
 } from "@/domain/ai";
 import { classifyAiError } from "@/domain/ai-errors";
 import type { ItineraryDay, ItineraryRepository } from "@/domain/itinerary";
@@ -252,6 +253,7 @@ export async function generateAndPersistItinerary(
   deps: {
     aiProvider: AiProviderPort;
     itineraryRepo: ItineraryRepository;
+    aiRepo?: Pick<AiRepositoryPort, "getEditorialSummary" | "saveEditorialSummary">;
   },
   params: {
     userId: string;
@@ -260,6 +262,7 @@ export async function generateAndPersistItinerary(
   }
 ): Promise<{
   days: ItineraryDay[];
+  summary: TripEditorialSummary | null;
   createdDaysCount: number;
   usedMockAi: boolean;
 }> {
@@ -285,19 +288,36 @@ export async function generateAndPersistItinerary(
 
   // Idempotent no-op if all planned days already have attractions
   if (targetDayNumbers.length === 0) {
+    const savedSummary = deps.aiRepo
+      ? await deps.aiRepo.getEditorialSummary(params.userId, params.tripId)
+      : null;
     return {
       days: existingDays,
+      summary: savedSummary,
       createdDaysCount: 0,
       usedMockAi: deps.aiProvider.isMock,
     };
   }
 
-  const rawDrafts = await deps.aiProvider.generateItinerary({
+  const rawBundle = await deps.aiProvider.generateItinerary({
     ...params.input,
     targetDayNumbers,
   });
 
-  const validated = generatedItineraryResponseSchema.parse({ days: rawDrafts });
+  const validated = generatedItineraryResponseSchema.parse(rawBundle);
+
+  const hasSummaryContent = Boolean(
+    validated.summary.aboutDestination ||
+      validated.summary.whatYouWillDo ||
+      validated.summary.whyDoIt
+  );
+  if (hasSummaryContent && deps.aiRepo) {
+    await deps.aiRepo.saveEditorialSummary(
+      params.userId,
+      params.tripId,
+      validated.summary
+    );
+  }
 
   let createdDaysCount = 0;
 
@@ -367,6 +387,7 @@ export async function generateAndPersistItinerary(
 
   return {
     days: updatedDays,
+    summary: hasSummaryContent ? validated.summary : null,
     createdDaysCount,
     usedMockAi: deps.aiProvider.isMock,
   };

@@ -64,6 +64,7 @@ interface DayItineraryMapViewProps {
   onSelectDayNumber?: (dayNumber: number) => void;
   onDeleteAttraction?: (attractionId: string) => void;
   onDeleteDining?: (diningId: string) => void;
+  onAddHotelClick?: () => void;
   renderAttractionExtra?: (attraction: ItineraryAttractionView) => React.ReactNode;
 }
 
@@ -74,6 +75,7 @@ export function DayItineraryMapView({
   onSelectDayNumber,
   onDeleteAttraction,
   onDeleteDining,
+  onAddHotelClick,
   renderAttractionExtra,
 }: DayItineraryMapViewProps) {
   const [internalDay, setInternalDay] = useState<number>(
@@ -165,13 +167,14 @@ export function DayItineraryMapView({
         </div>
       </div>
 
-      {/* Interactive Apple Maps-style Leaflet Map */}
+      {/* Interactive Apple Maps-style Leaflet Map (pins only, no connecting lines) */}
       <TripDayMap
         hotel={hotel}
         attractions={currentDay.attractions}
         diningPins={allDayDiningPins}
         selectedAttractionId={selectedAttractionId}
         onSelectAttraction={setSelectedAttractionId}
+        onAddHotelClick={onAddHotelClick}
       />
 
       {/* Clean Day Title */}

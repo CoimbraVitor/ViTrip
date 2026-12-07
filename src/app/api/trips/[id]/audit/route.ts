@@ -112,6 +112,8 @@ export async function POST(
               itinerarySummary,
               agencyItineraryExcerpt: agencyExcerpt,
               weatherForecast,
+              hasSelectedHotel: Boolean(selectedHotel),
+              selectedHotelName: selectedHotel?.hotelName ?? null,
             },
           }
         );

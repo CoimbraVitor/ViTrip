@@ -1,15 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type {
-  AiRepositoryPort,
-  AlertCategory,
-  AlertSeverity,
-  AlertSource,
-  AuditAlertDraft,
-  DocumentType,
-  ExtractionMode,
-  MatchedChunk,
-  TripAlert,
-  TripDocument,
+import {
+  EDITORIAL_SUMMARY_MARKER,
+  type AiRepositoryPort,
+  type AlertCategory,
+  type AlertSeverity,
+  type AlertSource,
+  type AuditAlertDraft,
+  type DocumentType,
+  type ExtractionMode,
+  type MatchedChunk,
+  type TripAlert,
+  type TripDocument,
+  type TripEditorialSummary,
 } from "@/domain/ai";
 
 interface AlertRow {
@@ -83,6 +85,7 @@ export class SupabaseAiRepository implements AiRepositoryPort {
       .select("*")
       .eq("trip_id", tripId)
       .eq("user_id", userId)
+      .neq("title", EDITORIAL_SUMMARY_MARKER)
       .order("created_at", { ascending: false });
 
     if (error) throw new Error(`Erro ao carregar alertas: ${error.message}`);
@@ -98,7 +101,8 @@ export class SupabaseAiRepository implements AiRepositoryPort {
       .from("trip_alerts")
       .delete()
       .eq("trip_id", tripId)
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .neq("title", EDITORIAL_SUMMARY_MARKER);
 
     if (delError) {
       throw new Error(`Erro ao atualizar alertas antigos: ${delError.message}`);
@@ -122,6 +126,85 @@ export class SupabaseAiRepository implements AiRepositoryPort {
 
     if (error) throw new Error(`Erro ao salvar alertas da IA: ${error.message}`);
     return (data ?? []).map((row) => mapAlert(row as AlertRow));
+  }
+
+  async getEditorialSummary(
+    userId: string,
+    tripId: string
+  ): Promise<TripEditorialSummary | null> {
+    const { data, error } = await this.supabase
+      .from("trip_alerts")
+      .select("description, recommendation, sources")
+      .eq("trip_id", tripId)
+      .eq("user_id", userId)
+      .eq("title", EDITORIAL_SUMMARY_MARKER)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data) return null;
+
+    const sources = Array.isArray(data.sources)
+      ? (data.sources as AlertSource[])
+      : [];
+    const encoded = sources[0]?.url;
+    if (encoded) {
+      try {
+        const parsed = JSON.parse(encoded) as Partial<TripEditorialSummary>;
+        if (
+          parsed.aboutDestination ||
+          parsed.whatYouWillDo ||
+          parsed.whyDoIt
+        ) {
+          return {
+            aboutDestination: parsed.aboutDestination ?? "",
+            whatYouWillDo: parsed.whatYouWillDo ?? "",
+            whyDoIt: parsed.whyDoIt ?? "",
+          };
+        }
+      } catch {
+        // Fallback to description/recommendation columns below
+      }
+    }
+
+    return {
+      aboutDestination: data.description ?? "",
+      whatYouWillDo: "",
+      whyDoIt: data.recommendation ?? "",
+    };
+  }
+
+  async saveEditorialSummary(
+    userId: string,
+    tripId: string,
+    summary: TripEditorialSummary
+  ): Promise<void> {
+    await this.supabase
+      .from("trip_alerts")
+      .delete()
+      .eq("trip_id", tripId)
+      .eq("user_id", userId)
+      .eq("title", EDITORIAL_SUMMARY_MARKER);
+
+    const { error } = await this.supabase.from("trip_alerts").insert({
+      trip_id: tripId,
+      user_id: userId,
+      category: "persona",
+      severity: "info",
+      title: EDITORIAL_SUMMARY_MARKER,
+      description: summary.aboutDestination,
+      recommendation: summary.whyDoIt,
+      sources: [
+        {
+          title: EDITORIAL_SUMMARY_MARKER,
+          url: JSON.stringify(summary),
+        },
+      ],
+    });
+
+    if (error) {
+      throw new Error(`Erro ao salvar resumo editorial da viagem: ${error.message}`);
+    }
   }
 
   async listDocuments(userId: string, tripId: string): Promise<TripDocument[]> {
