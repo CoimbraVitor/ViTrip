@@ -76,8 +76,15 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     const friendly = classifyAiError(err);
+    const zodPaths =
+      err && typeof err === "object" && "issues" in err && Array.isArray((err as { issues?: unknown[] }).issues)
+        ? (err as { issues: Array<{ path?: unknown[] }> }).issues
+            .slice(0, 5)
+            .map((i) => (i.path ?? []).join("."))
+            .join(",")
+        : "";
     console.warn(
-      `[ViTrip AI Error] route=/api/trips/extract-pdf code=${friendly.code} status=${friendly.status}`
+      `[ViTrip AI Error] route=/api/trips/extract-pdf code=${friendly.code} status=${friendly.status}${zodPaths ? ` zodPaths=${zodPaths}` : ""}`
     );
     return NextResponse.json(
       {

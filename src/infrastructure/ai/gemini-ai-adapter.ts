@@ -23,19 +23,24 @@ const FALLBACK_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.5-flash",
   "gemini-3-flash-preview",
+  "gemini-3.1-flash-lite",
 ] as const;
 const DEFAULT_TIMEOUT_MS = 45_000;
 
-function isModelUnavailableError(err: unknown): boolean {
+function isRetryableModelError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const e = err as { status?: unknown; message?: unknown };
   const msg = typeof e.message === "string" ? e.message.toLowerCase() : "";
   return (
     e.status === 404 ||
+    e.status === 503 ||
     msg.includes("not_found") ||
     msg.includes("is no longer available") ||
     msg.includes("is not found for api version") ||
-    msg.includes("not supported for generatecontent")
+    msg.includes("not supported for generatecontent") ||
+    msg.includes("unavailable") ||
+    msg.includes("high demand") ||
+    msg.includes("overloaded")
   );
 }
 
@@ -129,9 +134,9 @@ export class GeminiAiAdapter implements AiProviderPort {
         );
       } catch (err) {
         lastErr = err;
-        if (isModelUnavailableError(err) && i < candidates.length - 1) {
+        if (isRetryableModelError(err) && i < candidates.length - 1) {
           console.warn(
-            `[ViTrip AI] Model "${candidate}" unavailable (404); falling back to "${candidates[i + 1]}".`
+            `[ViTrip AI] Model "${candidate}" unavailable/busy; falling back to "${candidates[i + 1]}".`
           );
           continue;
         }
@@ -181,7 +186,8 @@ export class GeminiAiAdapter implements AiProviderPort {
       "- hotels: inclua 1 hotel (voucher) ou vários hotéis (se for cotação de agência com opções). Extraia nome, endereço, checkIn/checkOut (YYYY-MM-DD), preço total numérico, moeda (ISO 3 letras como BRL/EUR/USD), regime (mealPlan) e observações curtas.",
       "- flights: extraia trechos com direction ('outbound' para ida, 'return' para volta, 'connection' para conexão), companhia aérea, número do voo, aeroportos (código IATA se houver), horários de saída/chegada, franquia de bagagem e localizador.",
       "- Seguro e agência: extraia seguradora, número da apólice, telefone, nome/contato/telefone da agência quando presentes.",
-      "- notes: resumo curto de observações úteis (políticas de cancelamento, horários de embarque, dicas do voucher).",
+      "- notes: resumo curto e objetivo de observações úteis (máximo 400 caracteres; políticas de cancelamento, horários de embarque, dicas do voucher).",
+      "- Extraia no máximo 6 hotéis e 8 voos; use códigos IATA de 3 letras nos aeroportos (ex.: GRU, LIS) quando identificados.",
       "- detectedDocType: classifique como itinerary_pdf, quote_pdf, voucher, insurance ou other.",
       "",
       "TEXTO DO PDF:",

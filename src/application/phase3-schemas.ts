@@ -101,73 +101,129 @@ export const generatedItineraryResponseSchema = z.object({
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const optionalIsoDateSchema = z
-  .string()
-  .trim()
-  .nullable()
-  .optional()
-  .transform((val) => {
+  .unknown()
+  .transform((raw): string | null => {
+    if (typeof raw !== "string") return null;
+    const val = raw.trim();
     if (!val) return null;
     if (ISO_DATE_RE.test(val)) return val;
-    const brMatch = val.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const isoPrefix = val.match(/^(\d{4}-\d{2}-\d{2})[T\s]/);
+    if (isoPrefix) return isoPrefix[1];
+    const brMatch = val.match(/^(\d{2})[/-](\d{2})[/-](\d{4})$/);
     if (brMatch) return `${brMatch[3]}-${brMatch[2]}-${brMatch[1]}`;
     return null;
   });
 
 const nullableShortString = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullable()
-    .optional()
-    .transform((v) => (v && v.length > 0 ? v : null));
+  z.unknown().transform((raw): string | null => {
+    if (raw === null || raw === undefined) return null;
+    if (typeof raw !== "string" && typeof raw !== "number") return null;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return null;
+    return trimmed.slice(0, max);
+  });
+
+const safeShortString = (max: number) =>
+  z.unknown().transform((raw): string => {
+    if (raw === null || raw === undefined) return "";
+    if (typeof raw !== "string" && typeof raw !== "number") return "";
+    return String(raw).trim().slice(0, max);
+  });
+
+function normalizeAirportCode(raw: unknown): string {
+  if (typeof raw !== "string" && typeof raw !== "number") return "";
+  const trimmed = String(raw).trim();
+  if (!trimmed) return "";
+  // Extract 3-letter IATA code if wrapped like "São Paulo - Guarulhos (GRU)" or "GRU - Guarulhos"
+  const parenIata = trimmed.match(/\(([A-Za-z]{3})\)/);
+  if (parenIata) return parenIata[1].toUpperCase();
+  const leadingIata = trimmed.match(/^([A-Za-z]{3})(?:\s*[-/–]\s*|\s+)/);
+  if (leadingIata) return leadingIata[1].toUpperCase();
+  return trimmed.toUpperCase().slice(0, 12);
+}
+
+function normalizeFlightDirection(
+  raw: unknown
+): "outbound" | "return" | "connection" {
+  const lower = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (lower === "return" || lower === "volta" || lower === "retorno") {
+    return "return";
+  }
+  if (
+    lower === "connection" ||
+    lower === "conexao" ||
+    lower === "conexão" ||
+    lower === "escala"
+  ) {
+    return "connection";
+  }
+  return "outbound";
+}
+
+function normalizeCurrency(raw: unknown): string {
+  if (typeof raw !== "string") return "BRL";
+  const upper = raw.trim().toUpperCase();
+  if (upper.includes("R$") || upper.includes("REAL") || upper.includes("REAIS")) {
+    return "BRL";
+  }
+  if (upper.includes("€") || upper.includes("EURO")) return "EUR";
+  if (upper.includes("US$") || upper.includes("USD") || upper.includes("DOLAR") || upper.includes("DÓLAR")) {
+    return "USD";
+  }
+  if (upper.includes("£") || upper.includes("GBP") || upper.includes("LIBRA")) {
+    return "GBP";
+  }
+  const letters = upper.replace(/[^A-Z]/g, "").slice(0, 3);
+  return letters.length === 3 ? letters : "BRL";
+}
+
+function normalizePrice(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) && raw >= 0 ? raw : null;
+  }
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.replace(/[^\d.,]/g, "").trim();
+  if (!cleaned) return null;
+  // Handle Brazilian format "1.250,50" vs US format "1,250.50"
+  const lastComma = cleaned.lastIndexOf(",");
+  const lastDot = cleaned.lastIndexOf(".");
+  let normalized = cleaned;
+  if (lastComma > lastDot) {
+    normalized = cleaned.replace(/\./g, "").replace(",", ".");
+  } else {
+    normalized = cleaned.replace(/,/g, "");
+  }
+  const n = Number(normalized);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 
 export const extractedTripHotelDraftSchema = z.object({
-  hotelName: z.string().trim().min(1).max(140),
-  address: z.string().trim().max(240).optional().default(""),
+  hotelName: safeShortString(140),
+  address: safeShortString(240),
   checkIn: optionalIsoDateSchema,
   checkOut: optionalIsoDateSchema,
-  priceTotal: z
-    .union([z.number(), z.string(), z.null()])
-    .optional()
-    .transform((v) => {
-      if (v === null || v === undefined || v === "") return null;
-      const n = typeof v === "number" ? v : Number(String(v).replace(/[^\d.,]/g, "").replace(",", "."));
-      return Number.isFinite(n) && n >= 0 ? n : null;
-    }),
-  currency: z
-    .string()
-    .trim()
-    .optional()
-    .default("BRL")
-    .transform((v) => {
-      const upper = v.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
-      return upper.length === 3 ? upper : "BRL";
-    }),
-  mealPlan: z.string().trim().max(120).optional().default(""),
-  notes: z.string().trim().max(600).optional().default(""),
+  priceTotal: z.unknown().transform(normalizePrice),
+  currency: z.unknown().transform(normalizeCurrency),
+  mealPlan: safeShortString(120),
+  notes: safeShortString(600),
 });
 
 export const extractedTripFlightDraftSchema = z.object({
-  direction: z.enum(["outbound", "return", "connection"]).default("outbound"),
-  airline: z.string().trim().min(1).max(80),
-  flightNumber: z.string().trim().min(1).max(24),
-  departureAirport: z
-    .string()
-    .trim()
-    .min(2)
-    .max(12)
-    .transform((v) => v.toUpperCase()),
-  arrivalAirport: z
-    .string()
-    .trim()
-    .min(2)
-    .max(12)
-    .transform((v) => v.toUpperCase()),
-  departureAt: z.string().trim().max(40).optional().default(""),
-  arrivalAt: z.string().trim().max(40).optional().default(""),
-  baggageAllowance: z.string().trim().max(160).optional().default(""),
-  bookingReference: z.string().trim().max(40).optional().default(""),
+  direction: z.unknown().transform(normalizeFlightDirection),
+  airline: safeShortString(80),
+  flightNumber: safeShortString(24),
+  departureAirport: z.unknown().transform(normalizeAirportCode),
+  arrivalAirport: z.unknown().transform(normalizeAirportCode),
+  departureAt: safeShortString(40),
+  arrivalAt: safeShortString(40),
+  baggageAllowance: safeShortString(160),
+  bookingReference: safeShortString(40),
+});
+
+const safeDocumentTypeSchema = z.unknown().transform((raw) => {
+  const parsed = documentTypeSchema.safeParse(raw);
+  return parsed.success ? parsed.data : ("other" as const);
 });
 
 export const extractedTripPdfSchema = z.object({
@@ -183,7 +239,35 @@ export const extractedTripPdfSchema = z.object({
   agencyContact: nullableShortString(120),
   agencyPhone: nullableShortString(40),
   notes: nullableShortString(1200),
-  hotels: z.array(extractedTripHotelDraftSchema).max(6).default([]),
-  flights: z.array(extractedTripFlightDraftSchema).max(10).default([]),
-  detectedDocType: documentTypeSchema.optional().default("itinerary_pdf"),
+  hotels: z.unknown().transform((raw) => {
+    if (!Array.isArray(raw)) return [];
+    const valid = [];
+    for (const item of raw) {
+      const parsed = extractedTripHotelDraftSchema.safeParse(item);
+      if (parsed.success && parsed.data.hotelName.length >= 2) {
+        valid.push(parsed.data);
+      }
+      if (valid.length >= 6) break;
+    }
+    return valid;
+  }),
+  flights: z.unknown().transform((raw) => {
+    if (!Array.isArray(raw)) return [];
+    const valid = [];
+    for (const item of raw) {
+      const parsed = extractedTripFlightDraftSchema.safeParse(item);
+      if (
+        parsed.success &&
+        parsed.data.airline.length >= 2 &&
+        parsed.data.flightNumber.length >= 2 &&
+        parsed.data.departureAirport.length >= 3 &&
+        parsed.data.arrivalAirport.length >= 3
+      ) {
+        valid.push(parsed.data);
+      }
+      if (valid.length >= 10) break;
+    }
+    return valid;
+  }),
+  detectedDocType: safeDocumentTypeSchema,
 });
