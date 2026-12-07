@@ -6,9 +6,11 @@ import { formatTripDateRange, getSelectedHotel } from "@/domain/trip";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
 import { signOutAction } from "@/app/login/actions";
+import { deleteTripAction } from "@/app/trips/actions";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { NewTripForm } from "@/components/trips/NewTripForm";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 
 const STATUS_LABEL: Record<string, string> = {
   planning: "Planejando",
@@ -100,13 +102,16 @@ export default async function TripsPage() {
             {trips.map((trip) => {
               const selectedHotel = getSelectedHotel(trip.hotelOptions);
               return (
-                <Link
+                <article
                   key={trip.id}
-                  href={`/trips/${trip.id}`}
-                  prefetch={true}
-                  className="vitrip-card vitrip-press group flex flex-col justify-between rounded-2xl p-5 hover:border-[var(--vitrip-accent-ink)]"
+                  data-testid={`trip-card-${trip.id}`}
+                  className="vitrip-card flex flex-col justify-between rounded-2xl p-5 transition-[border-color] duration-150 hover:border-[var(--vitrip-accent-ink)]"
                 >
-                  <div>
+                  <Link
+                    href={`/trips/${trip.id}`}
+                    prefetch={true}
+                    className="group block flex-1 focus-visible:rounded-xl"
+                  >
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                         {STATUS_LABEL[trip.status] ?? trip.status}
@@ -124,10 +129,8 @@ export default async function TripsPage() {
                       {trip.destination}
                       {trip.country ? `, ${trip.country}` : ""}
                     </p>
-                  </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] pt-3 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
                       <span className="inline-flex items-center gap-1">
                         <Building2
                           className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
@@ -145,12 +148,28 @@ export default async function TripsPage() {
                         {trip.flights.length} voo(s)
                       </span>
                     </div>
-                    <ChevronRight
-                      className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
-                      aria-hidden="true"
+                  </Link>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] pt-3">
+                    <Link
+                      href={`/trips/${trip.id}`}
+                      prefetch={true}
+                      className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-xl pr-2 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:underline"
+                    >
+                      <span>Abrir viagem</span>
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+
+                    <ConfirmActionButton
+                      label={`Excluir viagem ${trip.title}`}
+                      confirmLabel="Excluir"
+                      ariaLabel={`Excluir viagem ${trip.title}`}
+                      iconOnly
+                      formAction={deleteTripAction.bind(null, trip.id)}
+                      testId={`delete-trip-card-${trip.id}`}
                     />
                   </div>
-                </Link>
+                </article>
               );
             })}
           </div>
