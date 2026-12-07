@@ -327,10 +327,39 @@ export class SupabaseTripRepository implements TripRepository {
   }
 
   async selectHotelOption(
-    _userId: string,
+    userId: string,
     tripId: string,
     optionId: string
   ): Promise<void> {
+    // Backfill legacy pre-migration hotel rows so per-city selection works immediately on existing trips
+    const { data: legacyRows } = await this.supabase
+      .from("trip_hotel_options")
+      .select("id, city, stay_group, address, check_in, check_out")
+      .eq("trip_id", tripId)
+      .eq("user_id", userId)
+      .eq("stay_group", "");
+
+    if (legacyRows && legacyRows.length > 0) {
+      await Promise.all(
+        legacyRows.map((row) => {
+          const stay = computeHotelStayGroup({
+            city: (row.city as string | null) ?? "",
+            address: (row.address as string | null) ?? "",
+            checkIn: (row.check_in as string | null) ?? null,
+            checkOut: (row.check_out as string | null) ?? null,
+          });
+          return this.supabase
+            .from("trip_hotel_options")
+            .update({
+              city: (row.city as string | null)?.trim() || stay.city,
+              stay_group: stay.key,
+            })
+            .eq("id", row.id)
+            .eq("user_id", userId);
+        })
+      );
+    }
+
     const { error } = await this.supabase.rpc("select_trip_hotel_option", {
       p_trip_id: tripId,
       p_option_id: optionId,
