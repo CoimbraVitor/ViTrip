@@ -21,7 +21,7 @@ test("resolveAiKeyDecision matches OWNER_EMAIL ignoring case, whitespace, and ac
       MOCK_AI: "false",
       OWNER_EMAIL: ' "owner.user@example.com" ',
       GEMINI_API_KEY: ' "AIzaSyExampleServerKey1234567890" ',
-      GEMINI_MODEL: " gemini-2.5-flash ",
+      GEMINI_MODEL: " gemini-3.5-flash ",
     },
   });
 
@@ -29,7 +29,7 @@ test("resolveAiKeyDecision matches OWNER_EMAIL ignoring case, whitespace, and ac
   if (decision.mode === "live") {
     assert.equal(decision.source, "server_env");
     assert.equal(decision.apiKey, "AIzaSyExampleServerKey1234567890");
-    assert.equal(decision.model, "gemini-2.5-flash");
+    assert.equal(decision.model, "gemini-3.5-flash");
   }
 });
 
@@ -157,7 +157,15 @@ test("resolveAiKeyDecision enables mock mode regardless of casing/whitespace and
   assert.equal(decision.mode, "mock");
   assert.equal(decision.model, DEFAULT_GEMINI_MODEL);
 
-  assert.equal(resolveGeminiModel({ GEMINI_MODEL: ' "models/gemini-2.5-flash" ' }), "gemini-2.5-flash");
+  assert.equal(
+    resolveGeminiModel({ GEMINI_MODEL: ' "models/gemini-3.5-flash" ' }),
+    "gemini-3.5-flash"
+  );
+  // Retired legacy models automatically upgrade to the active default
+  assert.equal(
+    resolveGeminiModel({ GEMINI_MODEL: "gemini-2.5-flash" }),
+    DEFAULT_GEMINI_MODEL
+  );
   assert.equal(resolveGeminiModel({ GEMINI_MODEL: "   " }), DEFAULT_GEMINI_MODEL);
 });
 

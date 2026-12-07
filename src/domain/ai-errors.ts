@@ -148,7 +148,7 @@ export function classifyAiError(err: unknown): AiFriendlyError {
       message:
         "O modelo configurado em GEMINI_MODEL é inválido ou não está disponível na API do Gemini.",
       actionHint:
-        "Defina GEMINI_MODEL=gemini-2.5-flash (ou remova a variável para usar o padrão) nas configurações do servidor.",
+        "Defina GEMINI_MODEL=gemini-3.5-flash-lite (ou remova a variável para usar o padrão) nas configurações do servidor.",
       needsSettings: false,
     };
   }

@@ -110,15 +110,19 @@ export async function POST(request: Request) {
       );
     }
 
-    // Lightweight 0-token validation against the configured model metadata endpoint
+    // Lightweight 0-generation-token validation via countTokens (catches retired models that still return 200 on GET /models)
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
 
     try {
-      const modelUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(configuredModel)}`;
-      const res = await fetch(modelUrl, {
-        method: "GET",
-        headers: { "x-goog-api-key": keyToTest },
+      const countUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(configuredModel)}:countTokens`;
+      const res = await fetch(countUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": keyToTest,
+        },
+        body: JSON.stringify({ contents: [{ parts: [{ text: "ok" }] }] }),
         signal: controller.signal,
       });
 
@@ -126,7 +130,7 @@ export async function POST(request: Request) {
         return NextResponse.json({
           ok: true,
           model: configuredModel,
-          message: `${sourceLabel} válida e modelo ${configuredModel} disponível no Google Gemini!`,
+          message: `${sourceLabel} válida e modelo ${configuredModel} ativo no Google Gemini!`,
         });
       }
 
@@ -145,7 +149,7 @@ export async function POST(request: Request) {
             model: configuredModel,
             message: `${sourceLabel} autenticou, mas o modelo "${configuredModel}" não está disponível na API do Gemini.`,
             actionHint:
-              "Defina GEMINI_MODEL=gemini-2.5-flash (ou remova GEMINI_MODEL) nas variáveis de ambiente do servidor.",
+              "Defina GEMINI_MODEL=gemini-3.5-flash-lite (ou remova GEMINI_MODEL) nas variáveis de ambiente do servidor.",
           },
           { status: 400 }
         );

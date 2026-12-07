@@ -7,7 +7,22 @@ import { decryptSecret } from "@/infrastructure/security/crypto";
 import { GeminiAiAdapter } from "./gemini-ai-adapter";
 import { MockAiAdapter } from "./mock-ai-adapter";
 
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+export const FALLBACK_GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-3-flash-preview",
+] as const;
+
+const RETIRED_GEMINI_MODELS = new Set([
+  "gemini-1.5-flash",
+  "gemini-1.5-pro",
+  "gemini-2.0-flash",
+  "gemini-2.0-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+]);
 
 export type AiRuntimeEnv = Record<string, string | undefined>;
 
@@ -64,7 +79,11 @@ export function isMockAiEnabled(env: AiRuntimeEnv = process.env): boolean {
 
 export function resolveGeminiModel(env: AiRuntimeEnv = process.env): string {
   const cleaned = cleanEnvValue(env.GEMINI_MODEL).replace(/^models\//i, "");
-  return cleaned || DEFAULT_GEMINI_MODEL;
+  if (!cleaned) return DEFAULT_GEMINI_MODEL;
+  if (RETIRED_GEMINI_MODELS.has(cleaned.toLowerCase())) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return cleaned;
 }
 
 export function parseOwnerEmails(env: AiRuntimeEnv = process.env): string[] {

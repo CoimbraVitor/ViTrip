@@ -18,8 +18,26 @@ import { nextTripAiResponseSchema } from "@/application/phase4-schemas";
 import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
 import { BUDGET_LABELS } from "@/domain/next-trip";
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-3-flash-preview",
+] as const;
 const DEFAULT_TIMEOUT_MS = 45_000;
+
+function isModelUnavailableError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { status?: unknown; message?: unknown };
+  const msg = typeof e.message === "string" ? e.message.toLowerCase() : "";
+  return (
+    e.status === 404 ||
+    msg.includes("not_found") ||
+    msg.includes("is no longer available") ||
+    msg.includes("is not found for api version") ||
+    msg.includes("not supported for generatecontent")
+  );
+}
 
 function sanitizeModelName(raw: string | undefined): string {
   const cleaned = (raw ?? "")
@@ -58,14 +76,8 @@ export class GeminiAiAdapter implements AiProviderPort {
     this.model = sanitizeModelName(model);
   }
 
-  private get fastJsonThinkingConfig():
-    | { thinkingConfig: { thinkingBudget: number } }
-    | Record<string, never> {
-    // Disabling thinking tokens on gemini-2.5-flash cuts structured JSON latency 3-5x
-    // and prevents serverless timeouts (pro models require thinking > 0).
-    return /^gemini-2\.5-flash/i.test(this.model)
-      ? { thinkingConfig: { thinkingBudget: 0 } }
-      : {};
+  private get fastJsonThinkingConfig(): Record<string, never> {
+    return {};
   }
 
   private async withTimeout<T>(
@@ -81,29 +93,74 @@ export class GeminiAiAdapter implements AiProviderPort {
     }
   }
 
+  private getModelCandidates(): string[] {
+    const list: string[] = [this.model];
+    for (const fb of FALLBACK_MODELS) {
+      if (!list.includes(fb)) list.push(fb);
+    }
+    return list;
+  }
+
+  private async generateContentWithFallback(
+    params: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
+    timeoutMs = DEFAULT_TIMEOUT_MS
+  ) {
+    const candidates = this.getModelCandidates();
+    let lastErr: unknown = null;
+
+    for (let i = 0; i < candidates.length; i += 1) {
+      const candidate = candidates[i];
+      const thinkingOverride = /^gemini-2\.5-flash/i.test(candidate)
+        ? { thinkingConfig: { thinkingBudget: 0 } }
+        : {};
+      try {
+        return await this.withTimeout(
+          (abortSignal) =>
+            this.ai.models.generateContent({
+              ...params,
+              model: candidate,
+              config: {
+                ...params.config,
+                ...thinkingOverride,
+                abortSignal,
+              },
+            }),
+          timeoutMs
+        );
+      } catch (err) {
+        lastErr = err;
+        if (isModelUnavailableError(err) && i < candidates.length - 1) {
+          console.warn(
+            `[ViTrip AI] Model "${candidate}" unavailable (404); falling back to "${candidates[i + 1]}".`
+          );
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw lastErr;
+  }
+
   async extractTextViaOcrFallback(
     pdfBuffer: Uint8Array,
     fileName: string
   ): Promise<string> {
     const base64 = Buffer.from(pdfBuffer).toString("base64");
-    const response = await this.withTimeout((abortSignal) =>
-      this.ai.models.generateContent({
-        model: this.model,
-        contents: [
-          {
-            inlineData: {
-              mimeType: "application/pdf",
-              data: base64,
-            },
+    const response = await this.generateContentWithFallback({
+      contents: [
+        {
+          inlineData: {
+            mimeType: "application/pdf",
+            data: base64,
           },
-          `Extraia fielmente todo o texto legível do documento "${fileName}" preservando parágrafos, horários, franquia de bagagem, endereços, apólices e valores. Não invente dados.`,
-        ],
-        config: {
-          abortSignal,
-          ...this.fastJsonThinkingConfig,
         },
-      })
-    );
+        `Extraia fielmente todo o texto legível do documento "${fileName}" preservando parágrafos, horários, franquia de bagagem, endereços, apólices e valores. Não invente dados.`,
+      ],
+      config: {
+        ...this.fastJsonThinkingConfig,
+      },
+    });
     return response.text?.trim() ?? "";
   }
 
@@ -131,18 +188,15 @@ export class GeminiAiAdapter implements AiProviderPort {
       trimmedExcerpt,
     ].join("\n");
 
-    const response = await this.withTimeout((abortSignal) =>
-      this.ai.models.generateContent({
-        model: this.model,
-        contents: prompt,
-        config: {
-          abortSignal,
-          ...this.fastJsonThinkingConfig,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING, nullable: true },
+    const response = await this.generateContentWithFallback({
+      contents: prompt,
+      config: {
+        ...this.fastJsonThinkingConfig,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING, nullable: true },
               destination: { type: Type.STRING, nullable: true },
               country: { type: Type.STRING, nullable: true },
               startDate: { type: Type.STRING, nullable: true },
@@ -213,15 +267,17 @@ export class GeminiAiAdapter implements AiProviderPort {
           },
           temperature: 0.1,
         },
-      })
-    );
+      });
 
     return extractedTripPdfSchema.parse(extractJsonObject(response.text));
   }
 
   async embedText(text: string): Promise<number[]> {
-    // gemini-embedding-001 is the current active embedding model; keep text-embedding-004 as fallback
-    const models = ["gemini-embedding-001", "text-embedding-004"];
+    const models = [
+      "gemini-embedding-001",
+      "gemini-embedding-2",
+      "gemini-embedding-2-preview",
+    ];
     let lastError: unknown = null;
 
     for (const embeddingModel of models) {
@@ -289,18 +345,15 @@ export class GeminiAiAdapter implements AiProviderPort {
       "Responda em português do Brasil claro e prático, sempre com recomendação acionável.",
     ].join("\n");
 
-    const response = await this.withTimeout((abortSignal) =>
-      this.ai.models.generateContent({
-        model: this.model,
-        contents: prompt,
-        config: {
-          abortSignal,
-          ...this.fastJsonThinkingConfig,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              alerts: {
+    const response = await this.generateContentWithFallback({
+      contents: prompt,
+      config: {
+        ...this.fastJsonThinkingConfig,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            alerts: {
                 type: Type.ARRAY,
                 items: {
                   type: Type.OBJECT,
@@ -337,8 +390,7 @@ export class GeminiAiAdapter implements AiProviderPort {
           },
           temperature: 0.2,
         },
-      })
-    );
+      });
 
     const parsed = auditAlertsResponseSchema.parse(
       extractJsonObject(response.text)
@@ -396,18 +448,15 @@ export class GeminiAiAdapter implements AiProviderPort {
       .filter(Boolean)
       .join("\n");
 
-    const response = await this.withTimeout((abortSignal) =>
-      this.ai.models.generateContent({
-        model: this.model,
-        contents: prompt,
-        config: {
-          abortSignal,
-          ...this.fastJsonThinkingConfig,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              days: {
+    const response = await this.generateContentWithFallback({
+      contents: prompt,
+      config: {
+        ...this.fastJsonThinkingConfig,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            days: {
                 type: Type.ARRAY,
                 items: {
                   type: Type.OBJECT,
@@ -487,8 +536,7 @@ export class GeminiAiAdapter implements AiProviderPort {
           },
           temperature: 0.35,
         },
-      })
-    );
+      });
 
     const parsed = generatedItineraryResponseSchema.parse(
       extractJsonObject(response.text)
@@ -507,25 +555,21 @@ export class GeminiAiAdapter implements AiProviderPort {
       )
       .join("\n\n");
 
-    const response = await this.withTimeout((abortSignal) =>
-      this.ai.models.generateContent({
-        model: this.model,
-        contents: [
-          "Você é o assistente RAG do ViTrip. Responda de forma objetiva em português usando APENAS os trechos recuperados abaixo.",
-          "Se a informação não constar explicitamente nos trechos, diga claramente que não consta nos documentos anexados. Nunca invente franquias, valores ou coberturas.",
-          "Cite o nome do arquivo ao responder.",
-          "",
-          contextBlock,
-          "",
-          `Pergunta do viajante: ${question}`,
-        ].join("\n"),
-        config: {
-          abortSignal,
-          ...this.fastJsonThinkingConfig,
-          temperature: 0.1,
-        },
-      })
-    );
+    const response = await this.generateContentWithFallback({
+      contents: [
+        "Você é o assistente RAG do ViTrip. Responda de forma objetiva em português usando APENAS os trechos recuperados abaixo.",
+        "Se a informação não constar explicitamente nos trechos, diga claramente que não consta nos documentos anexados. Nunca invente franquias, valores ou coberturas.",
+        "Cite o nome do arquivo ao responder.",
+        "",
+        contextBlock,
+        "",
+        `Pergunta do viajante: ${question}`,
+      ].join("\n"),
+      config: {
+        ...this.fastJsonThinkingConfig,
+        temperature: 0.1,
+      },
+    });
 
     return (
       response.text?.trim() ||
@@ -562,18 +606,15 @@ export class GeminiAiAdapter implements AiProviderPort {
       "Responda em português do Brasil com justificativa clara, melhores datas e aderência de mobilidade.",
     ].join("\n");
 
-    const response = await this.withTimeout((abortSignal) =>
-      this.ai.models.generateContent({
-        model: this.model,
-        contents: prompt,
-        config: {
-          abortSignal,
-          ...this.fastJsonThinkingConfig,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              suggestions: {
+    const response = await this.generateContentWithFallback({
+      contents: prompt,
+      config: {
+        ...this.fastJsonThinkingConfig,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            suggestions: {
                 type: Type.ARRAY,
                 items: {
                   type: Type.OBJECT,
@@ -602,8 +643,7 @@ export class GeminiAiAdapter implements AiProviderPort {
           },
           temperature: 0.4,
         },
-      })
-    );
+      });
 
     const parsed = nextTripAiResponseSchema.parse(
       extractJsonObject(response.text)
