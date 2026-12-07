@@ -35,6 +35,8 @@ export interface DemoAttraction {
   bestTimeToVisit: string;
   curiosities: string;
   physicalEffortWarning: string | null;
+  transportTip: string;
+  visited: boolean;
   latitude: number;
   longitude: number;
   address: string;

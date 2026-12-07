@@ -8,6 +8,7 @@ import {
   type DocumentType,
   type ExtractedTripPdfData,
   type ExtractionMode,
+  type GeneratedItineraryDayDraft,
   type GenerateItineraryInput,
   type PdfExtractorPort,
   type RagAnswerResult,
@@ -254,6 +255,10 @@ export async function generateAndPersistItinerary(
     aiProvider: AiProviderPort;
     itineraryRepo: ItineraryRepository;
     aiRepo?: Pick<AiRepositoryPort, "getEditorialSummary" | "saveEditorialSummary">;
+    refineCoordinates?: (
+      days: GeneratedItineraryDayDraft[],
+      meta: { destination: string; country: string }
+    ) => Promise<GeneratedItineraryDayDraft[]>;
   },
   params: {
     userId: string;
@@ -305,6 +310,12 @@ export async function generateAndPersistItinerary(
   });
 
   const validated = generatedItineraryResponseSchema.parse(rawBundle);
+  const refinedDays = deps.refineCoordinates
+    ? await deps.refineCoordinates(validated.days, {
+        destination: params.input.destination,
+        country: params.input.country,
+      })
+    : validated.days;
 
   const hasSummaryContent = Boolean(
     validated.summary.aboutDestination ||
@@ -321,8 +332,8 @@ export async function generateAndPersistItinerary(
 
   let createdDaysCount = 0;
 
-  for (let i = 0; i < validated.days.length; i += 1) {
-    const draft = validated.days[i];
+  for (let i = 0; i < refinedDays.length; i += 1) {
+    const draft = refinedDays[i];
     const desiredDayNumber = targetDayNumbers[i] ?? draft.dayNumber;
     const existingDay = existingByNumber.get(desiredDayNumber);
 
@@ -356,6 +367,8 @@ export async function generateAndPersistItinerary(
           bestTimeToVisit: attr.bestTimeToVisit,
           curiosities: attr.curiosities,
           physicalEffortWarning: attr.physicalEffortWarning,
+          transportTip: attr.transportTip,
+          visited: false,
           latitude: attr.latitude,
           longitude: attr.longitude,
           address: attr.address,

@@ -6,6 +6,8 @@ export interface HotelOption {
   tripId: string;
   optionLabel: string;
   hotelName: string;
+  city?: string;
+  stayGroup?: string;
   address: string;
   latitude: number | null;
   longitude: number | null;
@@ -16,6 +18,16 @@ export interface HotelOption {
   mealPlan: string;
   notes: string;
   isSelected: boolean;
+}
+
+export interface HotelStayGroup {
+  key: string;
+  label: string;
+  city: string;
+  checkIn: string | null;
+  checkOut: string | null;
+  options: HotelOption[];
+  selectedHotel: HotelOption | null;
 }
 
 export interface FlightSegment {
@@ -92,6 +104,8 @@ export interface CreateHotelOptionInput {
   tripId: string;
   optionLabel: string;
   hotelName: string;
+  city?: string;
+  stayGroup?: string;
   address: string;
   latitude: number | null;
   longitude: number | null;
@@ -132,18 +146,239 @@ export interface TripRepository {
 
 export const OFFLINE_WALLET_STORAGE_KEY = "vitrip:offline-wallet:v1";
 
-export function getSelectedHotel(options: HotelOption[]): HotelOption | null {
-  return options.find((opt) => opt.isSelected) ?? null;
+function foldForMatch(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-export function getSelectedHotelMapPoint(options: HotelOption[]): {
+function slugifyGroup(value: string): string {
+  return foldForMatch(value).replace(/\s+/g, "-").slice(0, 64);
+}
+
+/**
+ * Infers a clean city name from a hotel record (explicit city first, then address heuristics).
+ */
+export function inferHotelCity(hotel: {
+  city?: string;
+  address?: string;
+}): string {
+  const explicit = (hotel.city ?? "").trim();
+  if (explicit) return explicit;
+
+  const addr = (hotel.address ?? "").trim();
+  if (!addr) return "";
+
+  const segments = addr
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (segments.length >= 2) {
+    // Prefer the penultimate segment if the last looks like a country, otherwise the last segment
+    // Strip postal codes (e.g. "1200-204 Lisboa" -> "Lisboa")
+    const candidates = segments.slice(-2);
+    const cleanedLast = candidates[candidates.length - 1]
+      .replace(/^\d[\d\s-]*\s+/, "")
+      .trim();
+    const cleanedPrev =
+      candidates.length === 2
+        ? candidates[0].replace(/^\d[\d\s-]*\s+/, "").trim()
+        : "";
+
+    const commonCountries = new Set([
+      "brasil",
+      "brazil",
+      "portugal",
+      "uruguai",
+      "uruguay",
+      "argentina",
+      "chile",
+      "espanha",
+      "spain",
+      "italia",
+      "italy",
+      "franca",
+      "france",
+      "estados unidos",
+      "united states",
+      "reino unido",
+      "united kingdom",
+      "alemanha",
+      "germany",
+      "japao",
+      "japan",
+      "suica",
+      "switzerland",
+      "mexico",
+      "peru",
+      "colombia",
+    ]);
+
+    if (commonCountries.has(foldForMatch(cleanedLast)) && cleanedPrev && !/^\d+$/.test(cleanedPrev)) {
+      return cleanedPrev;
+    }
+    if (cleanedLast && !/^\d+$/.test(cleanedLast)) {
+      return cleanedLast;
+    }
+  }
+
+  return "";
+}
+
+/**
+ * Computes a deterministic stay-group key & readable label for a hotel option.
+ * Groups by explicit stayGroup, then city, then check-in/check-out date range.
+ */
+export function computeHotelStayGroup(hotel: {
+  city?: string;
+  stayGroup?: string;
+  address?: string;
+  checkIn?: string | null;
+  checkOut?: string | null;
+}): { key: string; label: string; city: string } {
+  const city = inferHotelCity(hotel);
+  const explicitGroup = (hotel.stayGroup ?? "").trim();
+
+  if (explicitGroup) {
+    const label = city || explicitGroup;
+    return { key: slugifyGroup(explicitGroup), label, city };
+  }
+
+  if (city) {
+    return { key: slugifyGroup(city), label: city, city };
+  }
+
+  if (hotel.checkIn && hotel.checkOut) {
+    return {
+      key: `${hotel.checkIn}_${hotel.checkOut}`,
+      label: formatTripDateRange(hotel.checkIn, hotel.checkOut),
+      city: "",
+    };
+  }
+
+  return { key: "", label: "Hospedagem", city: "" };
+}
+
+/**
+ * Groups hotel options automatically by city / stay period for multi-destination trips.
+ * When all hotels belong to a single destination/period, returns a single group.
+ */
+export function groupHotelsByStay(options: HotelOption[]): HotelStayGroup[] {
+  if (options.length === 0) return [];
+
+  const buckets = new Map<
+    string,
+    {
+      key: string;
+      label: string;
+      city: string;
+      checkIn: string | null;
+      checkOut: string | null;
+      options: HotelOption[];
+    }
+  >();
+
+  for (const opt of options) {
+    const info = computeHotelStayGroup(opt);
+    const existing = buckets.get(info.key);
+    if (existing) {
+      existing.options.push(opt);
+      if (!existing.city && info.city) existing.city = info.city;
+      if (opt.checkIn && (!existing.checkIn || opt.checkIn < existing.checkIn)) {
+        existing.checkIn = opt.checkIn;
+      }
+      if (opt.checkOut && (!existing.checkOut || opt.checkOut > existing.checkOut)) {
+        existing.checkOut = opt.checkOut;
+      }
+    } else {
+      buckets.set(info.key, {
+        key: info.key,
+        label: info.label,
+        city: info.city,
+        checkIn: opt.checkIn,
+        checkOut: opt.checkOut,
+        options: [opt],
+      });
+    }
+  }
+
+  return Array.from(buckets.values())
+    .map((group) => ({
+      ...group,
+      selectedHotel: group.options.find((o) => o.isSelected) ?? null,
+    }))
+    .sort((a, b) => {
+      if (a.checkIn && b.checkIn && a.checkIn !== b.checkIn) {
+        return a.checkIn.localeCompare(b.checkIn);
+      }
+      return a.label.localeCompare(b.label);
+    });
+}
+
+export function getSelectedHotels(options: HotelOption[]): HotelOption[] {
+  return options
+    .filter((opt) => opt.isSelected)
+    .sort((a, b) => {
+      if (a.checkIn && b.checkIn && a.checkIn !== b.checkIn) {
+        return a.checkIn.localeCompare(b.checkIn);
+      }
+      return a.optionLabel.localeCompare(b.optionLabel);
+    });
+}
+
+export function getSelectedHotel(options: HotelOption[]): HotelOption | null {
+  return getSelectedHotels(options)[0] ?? null;
+}
+
+/**
+ * Selects the matching primary hotel for a specific itinerary day (by date range first, then city name in title/summary).
+ */
+export function getSelectedHotelForDay(
+  options: HotelOption[],
+  day: { date?: string | null; title?: string; summary?: string } | null
+): HotelOption | null {
+  const selected = getSelectedHotels(options);
+  if (selected.length === 0) return null;
+  if (selected.length === 1 || !day) return selected[0];
+
+  if (day.date) {
+    // Prefer a hotel where day.date is strictly before checkOut (the night you stay there)
+    const activeNight = selected.find(
+      (h) => h.checkIn && h.checkOut && day.date! >= h.checkIn && day.date! < h.checkOut
+    );
+    if (activeNight) return activeNight;
+
+    // Fallback to checkout day match
+    const checkoutMatch = selected.find(
+      (h) => h.checkIn && h.checkOut && day.date! >= h.checkIn && day.date! <= h.checkOut
+    );
+    if (checkoutMatch) return checkoutMatch;
+  }
+
+  const dayText = foldForMatch(`${day.title ?? ""} ${day.summary ?? ""}`);
+  if (dayText) {
+    const cityMatch = selected.find((h) => {
+      const city = foldForMatch(inferHotelCity(h));
+      return city.length >= 3 && dayText.includes(city);
+    });
+    if (cityMatch) return cityMatch;
+  }
+
+  return selected[0];
+}
+
+function toValidHotelMapPoint(selected: HotelOption | null): {
   name: string;
   optionLabel: string;
   address: string;
   latitude: number;
   longitude: number;
 } | null {
-  const selected = getSelectedHotel(options);
   if (
     !selected ||
     selected.latitude === null ||
@@ -163,16 +398,37 @@ export function getSelectedHotelMapPoint(options: HotelOption[]): {
   };
 }
 
+export function getSelectedHotelMapPoint(options: HotelOption[]) {
+  return toValidHotelMapPoint(getSelectedHotel(options));
+}
+
+export function getSelectedHotelMapPointForDay(
+  options: HotelOption[],
+  day: { date?: string | null; title?: string; summary?: string } | null
+) {
+  return toValidHotelMapPoint(getSelectedHotelForDay(options, day));
+}
+
+/**
+ * Switches hotel selection exclusively within the target option's stay group,
+ * preserving selected hotels in other cities/stays on multi-destination trips.
+ */
 export function selectHotelOptionInList(
   options: HotelOption[],
   optionId: string
 ): HotelOption[] {
-  const exists = options.some((opt) => opt.id === optionId);
-  if (!exists) return options;
-  return options.map((opt) => ({
-    ...opt,
-    isSelected: opt.id === optionId,
-  }));
+  const target = options.find((opt) => opt.id === optionId);
+  if (!target) return options;
+  const targetGroupKey = computeHotelStayGroup(target).key;
+
+  return options.map((opt) => {
+    const sameGroup = computeHotelStayGroup(opt).key === targetGroupKey;
+    if (!sameGroup) return opt;
+    return {
+      ...opt,
+      isSelected: opt.id === optionId,
+    };
+  });
 }
 
 export function nextHotelOptionLabel(options: HotelOption[]): string {
@@ -216,19 +472,46 @@ export function formatCurrencyValue(
   }
 }
 
+/**
+ * Builds a Google Maps search URL prioritizing the official place name + city/country
+ * (opens the official Place card with photos, reviews & correct entrance route).
+ * Falls back to raw coordinates only when no place name/query is provided.
+ */
 export function buildGoogleMapsUrl(params: {
   latitude?: number | null;
   longitude?: number | null;
   query: string;
+  city?: string;
+  country?: string;
 }): string {
-  const target =
+  const baseQuery = params.query.trim();
+  const city = (params.city ?? "").trim();
+  const country = (params.country ?? "").trim();
+
+  if (baseQuery) {
+    const lowerBase = foldForMatch(baseQuery);
+    const parts = [baseQuery];
+    if (city && !lowerBase.includes(foldForMatch(city))) {
+      parts.push(city);
+    }
+    if (country && !lowerBase.includes(foldForMatch(country))) {
+      parts.push(country);
+    }
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parts.join(", "))}`;
+  }
+
+  if (
     params.latitude !== null &&
     params.latitude !== undefined &&
     params.longitude !== null &&
-    params.longitude !== undefined
-      ? `${params.latitude},${params.longitude}`
-      : params.query;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target)}`;
+    params.longitude !== undefined &&
+    Number.isFinite(params.latitude) &&
+    Number.isFinite(params.longitude)
+  ) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${params.latitude},${params.longitude}`)}`;
+  }
+
+  return "https://www.google.com/maps";
 }
 
 export function buildUberUrl(params: {

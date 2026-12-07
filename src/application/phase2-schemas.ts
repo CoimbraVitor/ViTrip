@@ -54,7 +54,7 @@ export const createAttractionSchema = z.object({
   tripId: z.string().uuid("ID de viagem inválido"),
   orderIndex: z.coerce.number().int().min(1).default(1),
   name: z.string().trim().min(2, "Informe o nome da atração").max(160),
-  description: optionalTrimmed(800),
+  description: optionalTrimmed(1200),
   bestTimeToVisit: optionalTrimmed(120),
   curiosities: optionalTrimmed(600),
   physicalEffortWarning: z
@@ -65,6 +65,8 @@ export const createAttractionSchema = z.object({
     .optional()
     .transform((v) => (v && v.length > 0 ? v : null))
     .default(null),
+  transportTip: optionalTrimmed(240),
+  visited: z.boolean().optional().default(false),
   latitude: z.coerce
     .number()
     .min(-90, "Latitude inválida (-90 a 90)")
@@ -75,6 +77,31 @@ export const createAttractionSchema = z.object({
     .max(180, "Longitude inválida (-180 a 180)"),
   address: optionalTrimmed(240),
   source: attractionSourceSchema.default("manual"),
+});
+
+export const updateAttractionSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome da atração").max(160),
+  description: optionalTrimmed(1200),
+  bestTimeToVisit: optionalTrimmed(120),
+  curiosities: optionalTrimmed(600),
+  physicalEffortWarning: z
+    .string()
+    .trim()
+    .max(400)
+    .nullable()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : null))
+    .default(null),
+  transportTip: optionalTrimmed(240),
+  latitude: z.coerce
+    .number()
+    .min(-90, "Latitude inválida (-90 a 90)")
+    .max(90, "Latitude inválida (-90 a 90)"),
+  longitude: z.coerce
+    .number()
+    .min(-180, "Longitude inválida (-180 a 180)")
+    .max(180, "Longitude inválida (-180 a 180)"),
+  address: optionalTrimmed(240),
 });
 
 export const createDiningSchema = z.object({

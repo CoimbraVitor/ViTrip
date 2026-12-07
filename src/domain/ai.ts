@@ -54,6 +54,7 @@ export interface GeneratedAttractionDraft {
   bestTimeToVisit: string;
   curiosities: string;
   physicalEffortWarning: string | null;
+  transportTip: string;
   latitude: number;
   longitude: number;
   address: string;
@@ -94,6 +95,15 @@ export interface GenerateItineraryInput {
     latitude: number | null;
     longitude: number | null;
   } | null;
+  selectedHotels?: Array<{
+    name: string;
+    city: string;
+    address: string;
+    checkIn: string | null;
+    checkOut: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  }>;
   travelers: Array<{
     name: string;
     age: number;
@@ -206,6 +216,7 @@ export interface UserAiKeyStatus {
 
 export interface ExtractedTripHotelDraft {
   hotelName: string;
+  city?: string;
   address: string;
   checkIn: string | null;
   checkOut: string | null;

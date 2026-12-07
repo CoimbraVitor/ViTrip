@@ -14,7 +14,8 @@ import {
   buildGoogleMapsUrl,
   formatCurrencyValue,
   formatTripDateRange,
-  getSelectedHotel,
+  getSelectedHotels,
+  inferHotelCity,
   type TripWithDetails,
 } from "@/domain/trip";
 
@@ -38,7 +39,8 @@ export function TravelWalletSection({
   deletingFlightId,
 }: TravelWalletSectionProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const selectedHotel = getSelectedHotel(trip.hotelOptions);
+  const selectedHotels = getSelectedHotels(trip.hotelOptions);
+  const selectedHotel = selectedHotels[0] ?? null;
 
   async function copyValue(key: string, value: string) {
     if (!value) return;
@@ -66,16 +68,96 @@ export function TravelWalletSection({
             id="wallet-hotel-heading"
             className="text-xs font-semibold text-[var(--vitrip-muted)]"
           >
-            Hotel principal
+            {selectedHotels.length > 1 ? "Hotéis principais" : "Hotel principal"}
           </h2>
-          {selectedHotel && trip.hotelOptions.length > 1 ? (
+          {selectedHotels.length === 1 &&
+          selectedHotel &&
+          trip.hotelOptions.length > 1 ? (
             <span className="rounded-full bg-[var(--vitrip-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
               Opção {selectedHotel.optionLabel}
+            </span>
+          ) : selectedHotels.length > 1 ? (
+            <span className="text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
+              {selectedHotels.length} estadias
             </span>
           ) : null}
         </div>
 
-        {selectedHotel ? (
+        {selectedHotels.length > 1 ? (
+          <ul className="mt-3 divide-y divide-[var(--vitrip-divider)]">
+            {selectedHotels.map((hotel) => {
+              const cityLabel = inferHotelCity(hotel) || trip.destination;
+              return (
+                <li key={hotel.id} className="py-3.5 first:pt-1 last:pb-0">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      {cityLabel ? (
+                        <p className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
+                          {cityLabel}
+                        </p>
+                      ) : null}
+                      <p className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
+                        {hotel.hotelName}
+                      </p>
+                      {hotel.checkIn && hotel.checkOut ? (
+                        <p className="mt-0.5 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
+                          {formatTripDateRange(hotel.checkIn, hotel.checkOut)}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {hotel.address ||
+                      (hotel.latitude !== null && hotel.longitude !== null) ? (
+                        <a
+                          href={buildGoogleMapsUrl({
+                            query: hotel.hotelName,
+                            city: cityLabel,
+                            country: trip.country,
+                            latitude: hotel.latitude,
+                            longitude: hotel.longitude,
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0066CC] px-3.5 text-xs font-semibold text-white hover:bg-[#004FA3]"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          Maps
+                        </a>
+                      ) : null}
+                      {hotel.address ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyValue(`hotel-addr-${hotel.id}`, hotel.address)
+                          }
+                          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+                        >
+                          {copiedKey === `hotel-addr-${hotel.id}` ? (
+                            <>
+                              <Check
+                                className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
+                                aria-hidden="true"
+                              />
+                              Copiado
+                            </>
+                          ) : (
+                            <>
+                              <Copy
+                                className="h-3.5 w-3.5 text-[var(--vitrip-muted)]"
+                                aria-hidden="true"
+                              />
+                              Copiar
+                            </>
+                          )}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : selectedHotel ? (
           <div className="mt-2.5 space-y-3">
             <div>
               <p className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
@@ -111,9 +193,11 @@ export function TravelWalletSection({
                 selectedHotel.longitude !== null) ? (
                 <a
                   href={buildGoogleMapsUrl({
+                    query: selectedHotel.hotelName,
+                    city: inferHotelCity(selectedHotel) || trip.destination,
+                    country: trip.country,
                     latitude: selectedHotel.latitude,
                     longitude: selectedHotel.longitude,
-                    query: `${selectedHotel.hotelName} ${selectedHotel.address}`,
                   })}
                   target="_blank"
                   rel="noopener noreferrer"

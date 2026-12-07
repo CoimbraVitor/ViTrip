@@ -76,14 +76,17 @@ export const generatedDiningDraftSchema = z.object({
 export const generatedAttractionDraftSchema = z.object({
   orderIndex: z.coerce.number().int().min(1).max(20),
   name: z.string().trim().min(2).max(140),
-  description: z.string().trim().max(600).default(""),
+  description: z.string().trim().max(1200).default(""),
   bestTimeToVisit: z.string().trim().max(180).default(""),
   curiosities: z.string().trim().max(600).default(""),
   physicalEffortWarning: z.string().trim().max(300).nullable().default(null),
+  transportTip: z
+    .unknown()
+    .transform((v) => (typeof v === "string" ? v.trim().slice(0, 240) : "")),
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),
   address: z.string().trim().max(240).default(""),
-  diningOptions: z.array(generatedDiningDraftSchema).max(4).default([]),
+  diningOptions: z.array(generatedDiningDraftSchema).max(5).default([]),
 });
 
 export const generatedItineraryDayDraftSchema = z.object({
@@ -221,6 +224,7 @@ function normalizePrice(raw: unknown): number | null {
 
 export const extractedTripHotelDraftSchema = z.object({
   hotelName: safeShortString(140),
+  city: safeShortString(80),
   address: safeShortString(240),
   checkIn: optionalIsoDateSchema,
   checkOut: optionalIsoDateSchema,

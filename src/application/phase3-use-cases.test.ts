@@ -168,6 +168,7 @@ test("extractTripMetadataFromPdf uses local text first without OCR when >= 80 us
       hotels: [
         {
           hotelName: "Hotel Avenida Palace",
+          city: "Lisboa",
           address: "Rua 1º de Dezembro, 123",
           checkIn: "2026-09-12",
           checkOut: "2026-09-16",
@@ -238,10 +239,11 @@ test("generateAndPersistItinerary persists editorial summary alongside dense day
             attractions: [1, 2, 3, 4].map((idx) => ({
               orderIndex: idx,
               name: `Parada ${idx}`,
-              description: "Descrição",
+              description: "Descrição detalhada com tempo médio de 1h30 e dica prática.",
               bestTimeToVisit: idx <= 2 ? "Manhã" : idx === 3 ? "Tarde" : "Noite",
               curiosities: "Curiosidade local.",
               physicalEffortWarning: null,
+              transportTip: "A pé · ~8 min",
               latitude: 41.9 + idx * 0.002,
               longitude: 12.49 + idx * 0.002,
               address: "Roma",
@@ -277,8 +279,27 @@ test("generateAndPersistItinerary persists editorial summary alongside dense day
         removeDay: async () => {},
         createAttraction: async (_u, a) => {
           createdAttractions.push(a.name);
-          return { id: `a-${createdAttractions.length}`, ...a, diningOptions: [] };
+          return {
+            id: `a-${createdAttractions.length}`,
+            ...a,
+            transportTip: a.transportTip ?? "",
+            visited: Boolean(a.visited),
+            diningOptions: [],
+          };
         },
+        updateAttraction: async (_u, id, a) => ({
+          id,
+          itineraryDayId: "day-1",
+          tripId: "t1",
+          orderIndex: 1,
+          ...a,
+          transportTip: a.transportTip ?? "",
+          visited: false,
+          source: "manual",
+          diningOptions: [],
+        }),
+        toggleAttractionVisited: async () => {},
+        moveAttractionToDay: async () => {},
         removeAttraction: async () => {},
         createDining: async (_u, f) => {
           createdDining.push(f.name);

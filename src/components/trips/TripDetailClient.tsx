@@ -9,7 +9,7 @@ import type { ItineraryDay } from "@/domain/itinerary";
 import type { TravelerProfile } from "@/domain/traveler";
 import {
   formatTripDateRange,
-  getSelectedHotelMapPoint,
+  getSelectedHotelMapPointForDay,
   type TripWithDetails,
 } from "@/domain/trip";
 import {
@@ -79,10 +79,12 @@ export function TripDetailClient({
 }: TripDetailClientProps) {
   const router = useRouter();
   const { recordAiOutcome } = useAiStatus();
-  const mapHotel = getSelectedHotelMapPoint(trip.hotelOptions);
   useOfflineWalletSync(trip);
   const [tab, setTabState] = useState<DetailTab>("summary");
   const [liveDays, setLiveDays] = useState<ItineraryDay[]>(itineraryDays);
+  useEffect(() => {
+    setLiveDays(itineraryDays);
+  }, [itineraryDays]);
   const [summary, setSummary] = useState<TripEditorialSummary | null>(
     initialSummary
   );
@@ -99,8 +101,21 @@ export function TripDetailClient({
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const [focusPdfSignal, setFocusPdfSignal] = useState(0);
 
-  const effectiveDays =
-    liveDays.length >= itineraryDays.length ? liveDays : itineraryDays;
+  const effectiveDays = liveDays;
+  const activeMapDayObj =
+    effectiveDays.find((d) => d.dayNumber === selectedMapDay) ??
+    effectiveDays[0] ??
+    null;
+  const mapHotel = getSelectedHotelMapPointForDay(
+    trip.hotelOptions,
+    activeMapDayObj
+      ? {
+          date: activeMapDayObj.date,
+          title: activeMapDayObj.title,
+          summary: activeMapDayObj.summary,
+        }
+      : null
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -583,6 +598,8 @@ export function TripDetailClient({
         {tab === "map" ? (
           <TripItineraryTab
             tripId={trip.id}
+            destination={trip.destination}
+            country={trip.country}
             destinationHint={trip.country || trip.destination}
             hotel={mapHotel}
             days={effectiveDays}

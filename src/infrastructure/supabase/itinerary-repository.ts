@@ -9,7 +9,15 @@ import type {
   DiningRecommendation,
   ItineraryDay,
   ItineraryRepository,
+  UpdateAttractionInput,
 } from "@/domain/itinerary";
+
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  const msg = (error.message ?? "").toLowerCase();
+  return msg.includes("column") && (msg.includes("does not exist") || msg.includes("schema cache"));
+}
 
 interface DiningRow {
   id: string;
@@ -35,6 +43,8 @@ interface AttractionRow {
   best_time_to_visit: string;
   curiosities: string;
   physical_effort_warning: string | null;
+  transport_tip?: string | null;
+  visited?: boolean | null;
   latitude: number;
   longitude: number;
   address: string;
@@ -79,6 +89,8 @@ function mapAttraction(row: AttractionRow): Attraction {
     bestTimeToVisit: row.best_time_to_visit,
     curiosities: row.curiosities,
     physicalEffortWarning: row.physical_effort_warning,
+    transportTip: row.transport_tip ?? "",
+    visited: Boolean(row.visited),
     latitude: row.latitude,
     longitude: row.longitude,
     address: row.address,
@@ -154,28 +166,157 @@ export class SupabaseItineraryRepository implements ItineraryRepository {
     userId: string,
     input: CreateAttractionInput
   ): Promise<Attraction> {
+    const basePayload = {
+      itinerary_day_id: input.itineraryDayId,
+      trip_id: input.tripId,
+      user_id: userId,
+      order_index: input.orderIndex,
+      name: input.name,
+      description: input.description,
+      best_time_to_visit: input.bestTimeToVisit,
+      curiosities: input.curiosities,
+      physical_effort_warning: input.physicalEffortWarning,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      address: input.address,
+      source: input.source,
+    };
+
     const { data, error } = await this.supabase
       .from("attractions")
       .insert({
-        itinerary_day_id: input.itineraryDayId,
-        trip_id: input.tripId,
-        user_id: userId,
-        order_index: input.orderIndex,
-        name: input.name,
-        description: input.description,
-        best_time_to_visit: input.bestTimeToVisit,
-        curiosities: input.curiosities,
-        physical_effort_warning: input.physicalEffortWarning,
-        latitude: input.latitude,
-        longitude: input.longitude,
-        address: input.address,
-        source: input.source,
+        ...basePayload,
+        transport_tip: input.transportTip ?? "",
+        visited: Boolean(input.visited),
       })
       .select("*")
       .single();
 
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("attractions")
+        .insert(basePayload)
+        .select("*")
+        .single();
+      if (retry.error) {
+        throw new Error(`Erro ao adicionar atração: ${retry.error.message}`);
+      }
+      return mapAttraction(retry.data as AttractionRow);
+    }
+
     if (error) throw new Error(`Erro ao adicionar atração: ${error.message}`);
     return mapAttraction(data as AttractionRow);
+  }
+
+  async updateAttraction(
+    userId: string,
+    attractionId: string,
+    input: UpdateAttractionInput
+  ): Promise<Attraction> {
+    const basePayload = {
+      name: input.name,
+      description: input.description,
+      best_time_to_visit: input.bestTimeToVisit,
+      curiosities: input.curiosities,
+      physical_effort_warning: input.physicalEffortWarning,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      address: input.address,
+    };
+
+    const { data, error } = await this.supabase
+      .from("attractions")
+      .update({
+        ...basePayload,
+        transport_tip: input.transportTip ?? "",
+      })
+      .eq("id", attractionId)
+      .eq("user_id", userId)
+      .select("*, dining_recommendations(*)")
+      .single();
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("attractions")
+        .update(basePayload)
+        .eq("id", attractionId)
+        .eq("user_id", userId)
+        .select("*, dining_recommendations(*)")
+        .single();
+      if (retry.error) {
+        throw new Error(`Erro ao atualizar atração: ${retry.error.message}`);
+      }
+      return mapAttraction(retry.data as AttractionRow);
+    }
+
+    if (error) throw new Error(`Erro ao atualizar atração: ${error.message}`);
+    return mapAttraction(data as AttractionRow);
+  }
+
+  async toggleAttractionVisited(
+    userId: string,
+    attractionId: string,
+    visited: boolean
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from("attractions")
+      .update({ visited })
+      .eq("id", attractionId)
+      .eq("user_id", userId);
+
+    if (error && isMissingColumnError(error)) {
+      throw new Error(
+        "A coluna de status visitado ainda não foi aplicada no banco de dados. Aplique a migration pendente."
+      );
+    }
+
+    if (error) {
+      throw new Error(`Erro ao atualizar status da atração: ${error.message}`);
+    }
+  }
+
+  async moveAttractionToDay(
+    userId: string,
+    attractionId: string,
+    targetDayId: string
+  ): Promise<void> {
+    const { data: targetDay, error: dayErr } = await this.supabase
+      .from("itinerary_days")
+      .select("id, trip_id")
+      .eq("id", targetDayId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (dayErr || !targetDay) {
+      throw new Error("Dia de destino não encontrado ou sem permissão.");
+    }
+
+    const { data: existingInTarget } = await this.supabase
+      .from("attractions")
+      .select("order_index")
+      .eq("itinerary_day_id", targetDayId)
+      .eq("user_id", userId)
+      .order("order_index", { ascending: false })
+      .limit(1);
+
+    const nextOrder =
+      existingInTarget && existingInTarget.length > 0
+        ? Number(existingInTarget[0].order_index) + 1
+        : 1;
+
+    const { error } = await this.supabase
+      .from("attractions")
+      .update({
+        itinerary_day_id: targetDayId,
+        order_index: nextOrder,
+      })
+      .eq("id", attractionId)
+      .eq("trip_id", targetDay.trip_id)
+      .eq("user_id", userId);
+
+    if (error) {
+      throw new Error(`Erro ao mover atração para outro dia: ${error.message}`);
+    }
   }
 
   async removeAttraction(userId: string, attractionId: string): Promise<void> {

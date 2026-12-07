@@ -54,28 +54,42 @@ export class MockAiAdapter implements AiProviderPort {
         ? [
             {
               hotelName: "Hotel Avenida Palace",
+              city: "Lisboa",
               address: "Rua 1º de Dezembro, 123, Lisboa",
               checkIn: "2026-09-12",
-              checkOut: "2026-09-16",
-              priceTotal: 1180,
+              checkOut: "2026-09-14",
+              priceTotal: 680,
               currency: "EUR",
               mealPlan: "Café da manhã incluído",
               notes: "Localização central na Baixa, terreno plano e metrô na porta.",
             },
             {
               hotelName: "Tivoli Avenida Liberdade",
+              city: "Lisboa",
               address: "Av. da Liberdade, 185, Lisboa",
               checkIn: "2026-09-12",
-              checkOut: "2026-09-16",
-              priceTotal: 1450,
+              checkOut: "2026-09-14",
+              priceTotal: 840,
               currency: "EUR",
               mealPlan: "Café da manhã incluído",
-              notes: "Opção alternativa com rooftop e quartos amplos.",
+              notes: "Opção alternativa em Lisboa com rooftop e quartos amplos.",
+            },
+            {
+              hotelName: "Tivoli Palácio de Seteais",
+              city: "Sintra",
+              address: "Rua Barbosa du Bocage, 8, Sintra",
+              checkIn: "2026-09-14",
+              checkOut: "2026-09-16",
+              priceTotal: 790,
+              currency: "EUR",
+              mealPlan: "Café da manhã incluído",
+              notes: "Estadia na segunda cidade com vista panorâmica da serra.",
             },
           ]
         : [
             {
               hotelName: "Hotel Avenida Palace",
+              city: "Lisboa",
               address: "Rua 1º de Dezembro, 123, Lisboa",
               checkIn: "2026-09-12",
               checkOut: "2026-09-16",
@@ -200,8 +214,10 @@ export class MockAiAdapter implements AiProviderPort {
   async generateItinerary(
     input: GenerateItineraryInput
   ): Promise<GeneratedItineraryBundle> {
-    const baseLat = input.selectedHotel?.latitude ?? 38.7117;
-    const baseLng = input.selectedHotel?.longitude ?? -9.1369;
+    const primaryHotel =
+      input.selectedHotels?.[0] ?? input.selectedHotel ?? null;
+    const baseLat = primaryHotel?.latitude ?? 38.7117;
+    const baseLng = primaryHotel?.longitude ?? -9.1369;
     const hasLowEffort = input.travelers.some(
       (t) => t.mobilityLevel === "low_effort"
     );
@@ -210,17 +226,20 @@ export class MockAiAdapter implements AiProviderPort {
       {
         title: `Centro Histórico, Bairros & Pôr do Sol em ${input.destination}`,
         summary:
-          "Manhã pelas praças históricas, pausa em café centenário, tarde em mirante panorâmico e jantar tradicional.",
+          "Manhã pelas praças históricas, almoço de bairro, galeria cultural à tarde, mirante no pôr do sol e jantar tradicional.",
         attractions: [
           {
             orderIndex: 1,
             name: `Praça Central & Calçadão Histórico de ${input.destination}`,
             description:
-              "Ponto de partida plano cercado por fachadas históricas, galerias e cafés locais.",
-            bestTimeToVisit: "Manhã · 09h00 às 11h00 (luz suave e menos filas)",
+              "Comece pelo coração arquitetônico da cidade em um percurso 100% plano cercado por fachadas históricas, galerias e cafés clássicos. Reserve cerca de 1h30 para caminhar sem pressa e observar os detalhes dos pórticos. Dica prática: chegue antes das 10h para fotografar a praça com luz suave e menos grupos turísticos.",
+            bestTimeToVisit: "Manhã · 09h00 às 10h30 (luz suave e menos filas)",
             curiosities:
               "O traçado geométrico da praça foi redesenhado no século XVIII com pórticos planejados para proteger pedestres do sol e da chuva.",
             physicalEffortWarning: null,
+            transportTip: primaryHotel
+              ? `A pé · ~8 min saindo do ${primaryHotel.name}`
+              : "A pé ou metrô até a estação central",
             latOffset: 0.0018,
             lngOffset: 0.0021,
             dining: [
@@ -237,11 +256,12 @@ export class MockAiAdapter implements AiProviderPort {
             orderIndex: 2,
             name: `Catedral & Bairro Comercial Antigo de ${input.destination}`,
             description:
-              "Caminhada curta entre igrejas históricas, livrarias tradicionais e ateliês locais.",
-            bestTimeToVisit: "Manhã · 11h15 às 13h00",
+              "Explore a nave histórica da catedral e siga pelas ruas de pedestres com livrarias tradicionais, ateliês de cerâmica e vitrines centenárias. Reserve cerca de 1h45 para combinar a visita interna com o passeio pelas galerias vizinhas. Dica prática: visite o claustro interno no fim da manhã quando o silêncio contrasta com o movimento da rua.",
+            bestTimeToVisit: "Manhã · 10h45 às 12h30",
             curiosities:
               "A nave principal preserva colunas medievais originais que resistiram a grandes reformas urbanas ao longo dos séculos.",
             physicalEffortWarning: null,
+            transportTip: "A pé · ~7 min em trecho plano pelo calçadão",
             latOffset: 0.0031,
             lngOffset: 0.0034,
             dining: [
@@ -256,36 +276,54 @@ export class MockAiAdapter implements AiProviderPort {
           },
           {
             orderIndex: 3,
+            name: `Centro Cultural & Jardim Botânico Urbano`,
+            description:
+              "Ótima parada para o começo da tarde unindo salas de exposição temporária, pátio sombreado e bancos tranquilos para recuperar o fôlego após o almoço. Separe cerca de 1h30 para percorrer o acervo principal e o jardim interno. Dica prática: a entrada do pátio costuma ser gratuita e oferece banheiros e água filtrada.",
+            bestTimeToVisit: "Tarde · 14h15 às 15h45",
+            curiosities:
+              "O casarão funcionou como escola de artes no século XIX e mantém claraboias originais que iluminam as salas sem luz artificial.",
+            physicalEffortWarning: null,
+            transportTip: "A pé · ~9 min ou Uber/Táxi (~5 min)",
+            latOffset: 0.0041,
+            lngOffset: 0.0042,
+            dining: [],
+          },
+          {
+            orderIndex: 4,
             name: `Mirante & Bairro Alto de ${input.destination}`,
             description:
-              "Vista panorâmica sobre os telhados históricos com ruelas fotogênicas ao entardecer.",
-            bestTimeToVisit: "Tarde · 16h00 às 18h15 (pôr do sol)",
+              "Ponto panorâmico perfeito para acompanhar a mudança de luz sobre os telhados históricos e o horizonte da cidade no fim da tarde. Reserve cerca de 1h15 para curtir a vista, caminhar pelas ruelas fotogênicas e fazer uma pausa no quiosque. Dica prática: chegue 40 minutos antes do pôr do sol para garantir lugar na mureta.",
+            bestTimeToVisit: "Tarde · 16h15 às 17h45 (pôr do sol)",
             curiosities:
               "As fachadas revestidas de pedra e azulejos originais ajudavam a isolar a umidade e refletir a luz natural para dentro das vielas.",
             physicalEffortWarning: hasLowEffort
               ? "Trecho final em subida íngreme: prefira chegar de Uber ou elevador público."
               : null,
+            transportTip: hasLowEffort
+              ? "Uber/Táxi · ~8 min evitando a ladeira"
+              : "A pé · ~12 min (subida moderada) ou elevador público",
             latOffset: 0.0049,
             lngOffset: 0.0052,
             dining: [
               {
-                name: "Quisque do Mirante (Parada Rápida)",
+                name: "Quiosque do Mirante (Parada Rápida)",
                 category: "fast_food" as const,
-                specialty: "Sanduíches artesanais e bebidas frescas para recarregar à tarde",
+                specialty: "Sanduíches artesanais, café e bebidas frescas no pôr do sol",
                 priceRange: "€",
                 walkingMinutes: 2,
               },
             ],
           },
           {
-            orderIndex: 4,
+            orderIndex: 5,
             name: `Passeio Noturno & Largo Cultural de ${input.destination}`,
             description:
-              "Encerramento descontraído em região iluminada com música ao vivo e bistrôs de bairro.",
+              "Encerre o dia em uma praça arborizada e bem iluminada cercada por teatros, música ao vivo discreta e cozinhas autorais frequentadas por moradores. Reserve cerca de 2h incluindo o jantar sem pressa. Dica prática: reserve mesa no bistrô com um dia de antecedência nos fins de semana.",
             bestTimeToVisit: "Noite · 19h30 às 21h30",
             curiosities:
               "O largo reúne teatros e casas de música frequentados por moradores desde o início do século XX.",
             physicalEffortWarning: null,
+            transportTip: "A pé · ~10 min em descida suave ou Uber (~6 min)",
             latOffset: 0.0038,
             lngOffset: 0.0014,
             dining: [
@@ -301,19 +339,22 @@ export class MockAiAdapter implements AiProviderPort {
         ],
       },
       {
-        title: `Museus, Mercado Gastronômico & Beira-Rio em ${input.destination}`,
+        title: `Museus, Mercado Gastronômico & Orla em ${input.destination}`,
         summary:
-          "Dia equilibrado unindo acervo cultural pela manhã, almoço no mercado coberto, parque à tarde e jantar acolhedor.",
+          "Dia equilibrado unindo acervo cultural pela manhã, almoço no mercado coberto, caminhada plana na orla e jantar acolhedor.",
         attractions: [
           {
             orderIndex: 1,
             name: `Museu Nacional de Arte de ${input.destination}`,
             description:
-              "Acervo permanente completo em edifício acessível com elevadores, audioguia e jardim interno.",
-            bestTimeToVisit: "Manhã · 09h30 às 11h45 (horário com menor fila)",
+              "Acervo permanente muito bem curado em edifício totalmente acessível com elevadores, audioguia em português e jardim interno tranquilo. Reserve cerca de 2h para ver as alas clássicas e contemporâneas sem fadiga. Dica prática: compre o ingresso online na véspera para entrar direto pela fila expressa.",
+            bestTimeToVisit: "Manhã · 09h30 às 11h30 (horário com menor fila)",
             curiosities:
               "O prédio abrigou um antigo palácio antes de virar museu e mantém um jardim botânico silencioso nos fundos.",
             physicalEffortWarning: null,
+            transportTip: primaryHotel
+              ? `Uber/Táxi · ~10 min a partir do ${primaryHotel.name}`
+              : "Metrô ou Uber · ~10 min do centro",
             latOffset: -0.0024,
             lngOffset: -0.0036,
             dining: [],
@@ -322,11 +363,12 @@ export class MockAiAdapter implements AiProviderPort {
             orderIndex: 2,
             name: `Mercado Municipal Coberto de ${input.destination}`,
             description:
-              "Bancas tradicionais de produtores locais, queijos, padarias e cozinha regional.",
-            bestTimeToVisit: "Tarde · 12h15 às 14h00 (almoço e degustação)",
+              "Bancas tradicionais de produtores locais, queijos artesanais, padarias e balcões de cozinha regional perfeitos para almoçar bem pagando preço justo. Separe cerca de 1h30 para circular pelas alas históricas antes de escolher onde sentar. Dica prática: evite chegar exatamente às 13h — ir às 12h garante os melhores lugares no balcão.",
+            bestTimeToVisit: "Tarde · 12h00 às 13h45 (almoço e degustação)",
             curiosities:
               "A estrutura metálica com claraboia de vidro do século XIX foi projetada para manter ventilação natural o ano inteiro.",
             physicalEffortWarning: null,
+            transportTip: "A pé · ~8 min em calçada plana",
             latOffset: -0.0036,
             lngOffset: -0.0021,
             dining: [
@@ -348,26 +390,42 @@ export class MockAiAdapter implements AiProviderPort {
           },
           {
             orderIndex: 3,
-            name: `Livraria Histórica & Orla Beira-Rio`,
+            name: `Livraria Histórica & Calçadão da Orla`,
             description:
-              "Caminhada plana à beira d'água passando por livraria centenária e jardins abertos.",
-            bestTimeToVisit: "Tarde · 15h00 às 17h30",
+              "Caminhada plana pelo calçadão em terra firme combinando uma livraria centenária, bancos voltados para a água e pequenos cafés de bairro. Reserve cerca de 1h45 para passear com calma e aproveitar a brisa do fim de tarde. Dica prática: o melhor trecho para caminhar fica entre o píer principal e os jardins da orla.",
+            bestTimeToVisit: "Tarde · 14h45 às 16h30",
             curiosities:
               "Fundada há mais de dois séculos, a livraria ainda preserva estantes entalhadas à mão e já foi ponto de encontro de escritores clássicos.",
             physicalEffortWarning: null,
+            transportTip: "A pé · ~11 min em direção à orla",
             latOffset: -0.0051,
             lngOffset: 0.0014,
             dining: [],
           },
           {
             orderIndex: 4,
+            name: `Parque das Palmeiras & Galeria Contemporânea`,
+            description:
+              "Área verde arborizada com esculturas ao ar livre e uma galeria independente de fotografia urbana de entrada rápida. Reserve cerca de 1h15 para desacelerar antes da noite. Dica prática: ótimo ponto para uma foto de fim de tarde com luz dourada atravessando as árvores.",
+            bestTimeToVisit: "Tarde · 16h45 às 18h00",
+            curiosities:
+              "Os jardins foram desenhados no início do século XX usando espécies trazidas de diferentes expedições botânicas.",
+            physicalEffortWarning: null,
+            transportTip: "A pé · ~9 min pelo calçadão arborizado",
+            latOffset: -0.0046,
+            lngOffset: 0.0025,
+            dining: [],
+          },
+          {
+            orderIndex: 5,
             name: `Bairro Boêmio & Praça das Lanternas`,
             description:
-              "Região plana com arquitetura iluminada, galerias independentes e restaurantes familiares.",
+              "Região plana com arquitetura iluminada, galerias independentes e restaurantes familiares que servem cozinha autoral sem formalidade excessiva. Reserve cerca de 2h para caminhar pelas ruas iluminadas e jantar com tranquilidade. Dica prática: prefira mesas internas se ventar à noite.",
             bestTimeToVisit: "Noite · 19h30 às 21h30",
             curiosities:
               "Antigas oficinas de artesãos foram restauradas mantendo fachadas originais e hoje abrigam cozinhas autorais.",
             physicalEffortWarning: null,
+            transportTip: "Uber/Táxi · ~8 min ou caminhada plana de 14 min",
             latOffset: -0.0042,
             lngOffset: 0.0032,
             dining: [
@@ -399,6 +457,7 @@ export class MockAiAdapter implements AiProviderPort {
           bestTimeToVisit: a.bestTimeToVisit,
           curiosities: a.curiosities,
           physicalEffortWarning: a.physicalEffortWarning,
+          transportTip: a.transportTip,
           latitude: Number((baseLat + a.latOffset + jitter).toFixed(5)),
           longitude: Number((baseLng + a.lngOffset - jitter).toFixed(5)),
           address: `Região Central, ${input.destination}`,
@@ -416,9 +475,12 @@ export class MockAiAdapter implements AiProviderPort {
       };
     });
 
-    const hotelContext = input.selectedHotel
-      ? `com deslocamentos otimizados a partir do ${input.selectedHotel.name}`
-      : `organizado por regiões centrais de ${input.destination} sem depender de hospedagem fixa`;
+    const hotelContext =
+      input.selectedHotels && input.selectedHotels.length > 1
+        ? `com deslocamentos adaptados aos ${input.selectedHotels.length} hotéis selecionados por cidade`
+        : primaryHotel
+          ? `com deslocamentos otimizados a partir do ${primaryHotel.name}`
+          : `organizado por regiões centrais de ${input.destination} sem depender de hospedagem fixa`;
 
     return {
       summary: {

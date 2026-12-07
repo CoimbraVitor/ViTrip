@@ -49,6 +49,7 @@ export async function POST(request: Request) {
     attractions: d.attractions.map((a, aIdx) => ({
       id: `demo-ai-attr-${d.dayNumber}-${aIdx + 1}`,
       ...a,
+      visited: false,
       diningOptions: a.diningOptions.map((food, fIdx) => ({
         id: `demo-ai-food-${d.dayNumber}-${aIdx + 1}-${fIdx + 1}`,
         ...food,

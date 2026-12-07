@@ -26,6 +26,8 @@ export interface Attraction {
   bestTimeToVisit: string;
   curiosities: string;
   physicalEffortWarning: string | null;
+  transportTip: string;
+  visited: boolean;
   latitude: number;
   longitude: number;
   address: string;
@@ -60,10 +62,24 @@ export interface CreateAttractionInput {
   bestTimeToVisit: string;
   curiosities: string;
   physicalEffortWarning: string | null;
+  transportTip?: string;
+  visited?: boolean;
   latitude: number;
   longitude: number;
   address: string;
   source: AttractionSource;
+}
+
+export interface UpdateAttractionInput {
+  name: string;
+  description: string;
+  bestTimeToVisit: string;
+  curiosities: string;
+  physicalEffortWarning: string | null;
+  transportTip: string;
+  latitude: number;
+  longitude: number;
+  address: string;
 }
 
 export interface CreateDiningInput {
@@ -84,6 +100,21 @@ export interface ItineraryRepository {
   createDay(userId: string, input: CreateItineraryDayInput): Promise<ItineraryDay>;
   removeDay(userId: string, dayId: string): Promise<void>;
   createAttraction(userId: string, input: CreateAttractionInput): Promise<Attraction>;
+  updateAttraction(
+    userId: string,
+    attractionId: string,
+    input: UpdateAttractionInput
+  ): Promise<Attraction>;
+  toggleAttractionVisited(
+    userId: string,
+    attractionId: string,
+    visited: boolean
+  ): Promise<void>;
+  moveAttractionToDay(
+    userId: string,
+    attractionId: string,
+    targetDayId: string
+  ): Promise<void>;
   removeAttraction(userId: string, attractionId: string): Promise<void>;
   createDining(
     userId: string,

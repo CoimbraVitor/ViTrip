@@ -3,11 +3,15 @@
 import { useState } from "react";
 import {
   AlertTriangle,
+  ArrowRightLeft,
   BookOpen,
   Car,
+  Check,
   ChevronDown,
   Clock,
   MapPin,
+  Navigation,
+  Pencil,
   Utensils,
 } from "lucide-react";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
@@ -42,6 +46,8 @@ export interface ItineraryAttractionView {
   bestTimeToVisit: string;
   curiosities: string;
   physicalEffortWarning: string | null;
+  transportTip?: string;
+  visited?: boolean;
   latitude: number;
   longitude: number;
   address: string;
@@ -60,8 +66,16 @@ export interface ItineraryDayView {
 interface DayItineraryMapViewProps {
   hotel: MapHotelPoint | null;
   days: ItineraryDayView[];
+  destinationContext?: { city?: string; country?: string };
   selectedDayNumber?: number;
   onSelectDayNumber?: (dayNumber: number) => void;
+  onToggleVisited?: (attractionId: string, visited: boolean) => void;
+  onEditAttraction?: (attraction: ItineraryAttractionView) => void;
+  onMoveAttraction?: (
+    attractionId: string,
+    targetDayNumber: number,
+    targetDayId?: string
+  ) => void;
   onDeleteAttraction?: (attractionId: string) => void;
   onDeleteDining?: (diningId: string) => void;
   onAddHotelClick?: () => void;
@@ -71,8 +85,12 @@ interface DayItineraryMapViewProps {
 export function DayItineraryMapView({
   hotel,
   days,
+  destinationContext,
   selectedDayNumber,
   onSelectDayNumber,
+  onToggleVisited,
+  onEditAttraction,
+  onMoveAttraction,
   onDeleteAttraction,
   onDeleteDining,
   onAddHotelClick,
@@ -85,6 +103,9 @@ export function DayItineraryMapView({
   const [selectedAttractionId, setSelectedAttractionId] = useState<
     string | null
   >(null);
+  const [expandedDescriptions, setExpandedDescriptions] = useState<
+    Record<string, boolean>
+  >({});
 
   const activeDayNumber = selectedDayNumber ?? internalDay;
   const currentDay =
@@ -173,23 +194,35 @@ export function DayItineraryMapView({
         attractions={currentDay.attractions}
         diningPins={allDayDiningPins}
         selectedAttractionId={selectedAttractionId}
+        destinationContext={destinationContext}
         onSelectAttraction={setSelectedAttractionId}
         onAddHotelClick={onAddHotelClick}
       />
 
-      {/* Clean Day Title */}
-      <div className="pt-1">
-        <h2 className="text-xl font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums">
-          Dia {currentDay.dayNumber}: {currentDay.title}
-        </h2>
-        {currentDay.summary ? (
-          <p className="mt-1 text-sm text-[var(--vitrip-muted)]">
-            {currentDay.summary}
-          </p>
+      {/* Clean Day Title + subtle visited counter */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums">
+            Dia {currentDay.dayNumber}: {currentDay.title}
+          </h2>
+          {currentDay.summary ? (
+            <p className="mt-1 text-sm text-[var(--vitrip-muted)]">
+              {currentDay.summary}
+            </p>
+          ) : null}
+        </div>
+        {onToggleVisited && currentDay.attractions.length > 0 ? (
+          <span
+            data-testid="day-visited-counter"
+            className="text-xs font-semibold text-[var(--vitrip-muted)] tabular-nums"
+          >
+            {currentDay.attractions.filter((a) => a.visited).length}/
+            {currentDay.attractions.length} visitadas
+          </span>
         ) : null}
       </div>
 
-      {/* Attractions — clean visual hierarchy + dedicated Curiosidades highlight + progressive disclosure */}
+      {/* Attractions — clean visual hierarchy + visited checkbox + transport tip + progressive disclosure */}
       {currentDay.attractions.length === 0 ? (
         <div className="vitrip-card rounded-2xl border-dashed p-6 text-center text-sm text-[var(--vitrip-muted)]">
           Nenhuma atração cadastrada neste dia.
@@ -202,18 +235,54 @@ export function DayItineraryMapView({
           foodFilter
         );
         const isSelected = selectedAttractionId === attr.id;
+        const isVisited = Boolean(attr.visited);
+        const otherDays = days.filter(
+          (d) => d.dayNumber !== currentDay.dayNumber
+        );
+        const descExpanded = Boolean(expandedDescriptions[attr.id]);
+        const isLongDesc = attr.description.length > 170;
 
         return (
           <article
             key={attr.id}
+            data-testid={`attraction-card-${attr.id}`}
             data-selected={isSelected ? "true" : "false"}
-            className={`vitrip-card rounded-2xl p-5 transition-[border-color] duration-150 ${
+            data-visited={isVisited ? "true" : "false"}
+            className={`vitrip-card rounded-2xl p-5 transition-[opacity,border-color] duration-150 ${
               isSelected ? "ring-2 ring-[#0066CC]" : ""
-            }`}
+            } ${isVisited ? "opacity-75" : ""}`}
           >
-            {/* Essential header: Stop #, Name, Best Time */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
+            {/* Essential header: Visited Checkbox, Stop #, Name, Best Time, Edit & Delete */}
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                {onToggleVisited ? (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={isVisited}
+                    aria-label={
+                      isVisited
+                        ? `Desmarcar ${attr.name} como visitada`
+                        : `Marcar ${attr.name} como visitada`
+                    }
+                    data-testid={`toggle-visited-${attr.id}`}
+                    onClick={() => onToggleVisited(attr.id, !isVisited)}
+                    className="vitrip-press flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl hover:bg-[var(--vitrip-surface-subtle)]"
+                  >
+                    <span
+                      className={`flex h-5 w-5 items-center justify-center rounded-md border transition-colors ${
+                        isVisited
+                          ? "border-[#0066CC] bg-[#0066CC] text-white"
+                          : "border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)]"
+                      }`}
+                    >
+                      {isVisited ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : null}
+                    </span>
+                  </button>
+                ) : null}
+
                 <button
                   type="button"
                   onClick={() => setSelectedAttractionId(attr.id)}
@@ -221,13 +290,22 @@ export function DayItineraryMapView({
                   className={`vitrip-press flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white tabular-nums ${
                     isSelected
                       ? "bg-[#1D1D1F] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]"
-                      : "bg-[#0066CC]"
+                      : isVisited
+                        ? "bg-[var(--vitrip-muted)]"
+                        : "bg-[#0066CC]"
                   }`}
                 >
                   {attr.orderIndex}
                 </button>
-                <div className="min-w-0">
-                  <h3 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-lg">
+
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <h3
+                    className={`text-base font-semibold tracking-tight sm:text-lg ${
+                      isVisited
+                        ? "text-[var(--vitrip-muted)] line-through decoration-[var(--vitrip-muted)]"
+                        : "text-[var(--vitrip-text)]"
+                    }`}
+                  >
                     {attr.name}
                   </h3>
                   {attr.bestTimeToVisit ? (
@@ -236,25 +314,78 @@ export function DayItineraryMapView({
                       <span>{attr.bestTimeToVisit}</span>
                     </p>
                   ) : null}
+                  {attr.transportTip ? (
+                    <p
+                      data-testid="attraction-transport-tip"
+                      className="mt-1 flex items-start gap-1.5 text-xs font-medium text-[var(--vitrip-muted)]"
+                    >
+                      <Navigation
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--vitrip-accent-ink)]"
+                        aria-hidden="true"
+                      />
+                      <span>Como chegar: {attr.transportTip}</span>
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
-              {onDeleteAttraction ? (
-                <ConfirmActionButton
-                  label={`Remover atração ${attr.name}`}
-                  confirmLabel="Remover"
-                  ariaLabel={`Remover atração ${attr.name}`}
-                  iconOnly
-                  onConfirm={() => onDeleteAttraction(attr.id)}
-                />
-              ) : null}
+              <div className="flex shrink-0 items-center gap-1">
+                {onEditAttraction ? (
+                  <button
+                    type="button"
+                    data-testid={`edit-attraction-${attr.id}`}
+                    onClick={() => onEditAttraction(attr)}
+                    aria-label={`Editar atração ${attr.name}`}
+                    className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--vitrip-border)] text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-text)]"
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+
+                {onDeleteAttraction ? (
+                  <ConfirmActionButton
+                    label={`Remover atração ${attr.name}`}
+                    confirmLabel="Remover"
+                    ariaLabel={`Remover atração ${attr.name}`}
+                    iconOnly
+                    onConfirm={() => onDeleteAttraction(attr.id)}
+                  />
+                ) : null}
+              </div>
             </div>
+
+            {/* Practical Description with progressive disclosure */}
+            {attr.description ? (
+              <div className="mt-3">
+                <p
+                  className={`text-sm leading-relaxed text-[var(--vitrip-muted)] ${
+                    isLongDesc && !descExpanded ? "line-clamp-2" : ""
+                  }`}
+                >
+                  {attr.description}
+                </p>
+                {isLongDesc ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedDescriptions((prev) => ({
+                        ...prev,
+                        [attr.id]: !prev[attr.id],
+                      }))
+                    }
+                    className="mt-1 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:underline"
+                  >
+                    {descExpanded ? "Mostrar menos" : "Ler descrição completa"}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
 
             {/* Dedicated Editorial Highlight for Curiosidades */}
             {attr.curiosities ? (
               <div
                 data-testid="attraction-curiosity-block"
-                className="mt-4 rounded-xl border border-[var(--vitrip-curiosity-border)] bg-[var(--vitrip-curiosity-bg)] p-4"
+                className="mt-3.5 rounded-xl border border-[var(--vitrip-curiosity-border)] bg-[var(--vitrip-curiosity-bg)] p-4"
               >
                 <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                   <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
@@ -282,16 +413,19 @@ export function DayItineraryMapView({
               </div>
             ) : null}
 
-            {/* Primary 1-tap Navigation Actions */}
-            <div className="mt-4 flex flex-wrap gap-2">
+            {/* Primary 1-tap Navigation Actions + Move to Another Day */}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <a
                 href={buildGoogleMapsUrl({
+                  query: attr.name,
+                  city: destinationContext?.city,
+                  country: destinationContext?.country,
                   latitude: attr.latitude,
                   longitude: attr.longitude,
-                  query: attr.name,
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
+                data-testid={`attraction-maps-link-${attr.id}`}
                 className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
               >
                 <MapPin className="h-4 w-4" aria-hidden="true" />
@@ -310,17 +444,45 @@ export function DayItineraryMapView({
                 <Car className="h-4 w-4" aria-hidden="true" />
                 Uber
               </a>
+
+              {onMoveAttraction && otherDays.length > 0 ? (
+                <label className="relative inline-flex min-h-11 items-center">
+                  <ArrowRightLeft
+                    className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--vitrip-muted)]"
+                    aria-hidden="true"
+                  />
+                  <select
+                    aria-label={`Mover ${attr.name} para outro dia`}
+                    data-testid={`move-attraction-${attr.id}`}
+                    value=""
+                    onChange={(e) => {
+                      const targetNum = Number(e.target.value);
+                      if (!targetNum) return;
+                      const targetDay = otherDays.find(
+                        (d) => d.dayNumber === targetNum
+                      );
+                      onMoveAttraction(attr.id, targetNum, targetDay?.id);
+                    }}
+                    className="vitrip-input min-h-11 cursor-pointer rounded-xl py-0 pr-7 pl-8 text-xs font-semibold text-[var(--vitrip-text)]"
+                  >
+                    <option value="">Mover para…</option>
+                    {otherDays.map((d) => (
+                      <option key={d.dayNumber} value={d.dayNumber}>
+                        Dia {d.dayNumber}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
             </div>
 
-            {/* Progressive Disclosure: Description & Nearby Dining */}
-            {attr.description ||
-            filteredDining.length > 0 ||
-            renderAttractionExtra ? (
+            {/* Progressive Disclosure: Nearby Dining & Add Restaurant */}
+            {filteredDining.length > 0 || renderAttractionExtra ? (
               <details className="vitrip-disclosure group mt-4 border-t border-[var(--vitrip-divider)] pt-3">
                 <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
                   <span className="inline-flex items-center gap-1.5 tabular-nums">
                     <Utensils className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
-                    Detalhes e onde comer perto ({filteredDining.length})
+                    Onde comer perto ({filteredDining.length})
                   </span>
                   <ChevronDown
                     className="h-4 w-4 shrink-0 transition-transform duration-200 group-open:rotate-180"
@@ -329,12 +491,6 @@ export function DayItineraryMapView({
                 </summary>
 
                 <div className="mt-3 space-y-3">
-                  {attr.description ? (
-                    <p className="text-sm leading-relaxed text-[var(--vitrip-muted)]">
-                      {attr.description}
-                    </p>
-                  ) : null}
-
                   {filteredDining.length === 0 ? (
                     <p className="text-xs text-[var(--vitrip-muted)]">
                       Nenhuma opção nesta categoria perto desta parada.
@@ -374,9 +530,11 @@ export function DayItineraryMapView({
                           <div className="flex shrink-0 items-center gap-2">
                             <a
                               href={buildGoogleMapsUrl({
+                                query: food.name,
+                                city: destinationContext?.city,
+                                country: destinationContext?.country,
                                 latitude: food.latitude,
                                 longitude: food.longitude,
-                                query: food.name,
                               })}
                               target="_blank"
                               rel="noopener noreferrer"

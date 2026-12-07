@@ -1,17 +1,25 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type {
-  CreateFlightInput,
-  CreateHotelOptionInput,
-  CreateTripInput,
-  FlightDirection,
-  FlightSegment,
-  HotelOption,
-  Trip,
-  TripRepository,
-  TripStatus,
-  TripWithDetails,
-  UpdateTripWalletInput,
+import {
+  computeHotelStayGroup,
+  type CreateFlightInput,
+  type CreateHotelOptionInput,
+  type CreateTripInput,
+  type FlightDirection,
+  type FlightSegment,
+  type HotelOption,
+  type Trip,
+  type TripRepository,
+  type TripStatus,
+  type TripWithDetails,
+  type UpdateTripWalletInput,
 } from "@/domain/trip";
+
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  const msg = (error.message ?? "").toLowerCase();
+  return msg.includes("column") && (msg.includes("does not exist") || msg.includes("schema cache"));
+}
 
 interface TripRow {
   id: string;
@@ -38,6 +46,8 @@ interface HotelOptionRow {
   option_label: string;
   hotel_name: string;
   address: string;
+  city?: string | null;
+  stay_group?: string | null;
   latitude: number | null;
   longitude: number | null;
   check_in: string | null;
@@ -91,6 +101,8 @@ function mapHotelOption(row: HotelOptionRow): HotelOption {
     optionLabel: row.option_label,
     hotelName: row.hotel_name,
     address: row.address,
+    city: row.city ?? "",
+    stayGroup: row.stay_group ?? "",
     latitude: row.latitude,
     longitude: row.longitude,
     checkIn: row.check_in,
@@ -242,35 +254,73 @@ export class SupabaseTripRepository implements TripRepository {
     userId: string,
     input: CreateHotelOptionInput
   ): Promise<HotelOption> {
+    const computedGroup = computeHotelStayGroup({
+      address: input.address,
+      city: input.city,
+      checkIn: input.checkIn,
+      checkOut: input.checkOut,
+    });
+    const city = input.city?.trim() || computedGroup.city;
+    const stayGroup = input.stayGroup?.trim() || computedGroup.key;
+
     if (input.isSelected) {
-      await this.supabase
+      const { error: unselectErr } = await this.supabase
         .from("trip_hotel_options")
         .update({ is_selected: false })
         .eq("trip_id", input.tripId)
         .eq("user_id", userId)
+        .eq("stay_group", stayGroup)
         .eq("is_selected", true);
+
+      // Pre-migration fallback if stay_group column is not applied remotely yet
+      if (isMissingColumnError(unselectErr)) {
+        await this.supabase
+          .from("trip_hotel_options")
+          .update({ is_selected: false })
+          .eq("trip_id", input.tripId)
+          .eq("user_id", userId)
+          .eq("is_selected", true);
+      }
     }
+
+    const basePayload = {
+      trip_id: input.tripId,
+      user_id: userId,
+      option_label: input.optionLabel,
+      hotel_name: input.hotelName,
+      address: input.address,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      check_in: input.checkIn,
+      check_out: input.checkOut,
+      price_total: input.priceTotal,
+      currency: input.currency,
+      meal_plan: input.mealPlan,
+      notes: input.notes,
+      is_selected: input.isSelected,
+    };
 
     const { data, error } = await this.supabase
       .from("trip_hotel_options")
       .insert({
-        trip_id: input.tripId,
-        user_id: userId,
-        option_label: input.optionLabel,
-        hotel_name: input.hotelName,
-        address: input.address,
-        latitude: input.latitude,
-        longitude: input.longitude,
-        check_in: input.checkIn,
-        check_out: input.checkOut,
-        price_total: input.priceTotal,
-        currency: input.currency,
-        meal_plan: input.mealPlan,
-        notes: input.notes,
-        is_selected: input.isSelected,
+        ...basePayload,
+        city,
+        stay_group: stayGroup,
       })
       .select("*")
       .single();
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("trip_hotel_options")
+        .insert(basePayload)
+        .select("*")
+        .single();
+      if (retry.error) {
+        throw new Error(`Erro ao salvar opção de hotel: ${retry.error.message}`);
+      }
+      return mapHotelOption(retry.data as HotelOptionRow);
+    }
 
     if (error) throw new Error(`Erro ao salvar opção de hotel: ${error.message}`);
     return mapHotelOption(data as HotelOptionRow);

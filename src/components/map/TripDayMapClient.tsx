@@ -56,6 +56,7 @@ export interface TripDayMapProps {
   attractions: MapAttractionPin[];
   diningPins: MapDiningPin[];
   selectedAttractionId: string | null;
+  destinationContext?: { city?: string; country?: string };
   onSelectAttraction?: (attractionId: string | null) => void;
   onAddHotelClick?: () => void;
 }
@@ -171,6 +172,7 @@ export default function TripDayMapClient({
   attractions,
   diningPins,
   selectedAttractionId,
+  destinationContext,
   onSelectAttraction,
   onAddHotelClick,
 }: TripDayMapProps) {
@@ -702,7 +704,9 @@ export default function TripDayMapClient({
                     </span>
                   </>
                 ) : resolvedOrigin.fallbackNotice ? (
-                  <span>{resolvedOrigin.fallbackNotice}</span>
+                  <span>
+                    {resolvedOrigin.fallbackNotice} ({safeHotel.name})
+                  </span>
                 ) : (
                   <span>Hotel base: {safeHotel.name}</span>
                 )}
@@ -920,9 +924,11 @@ export default function TripDayMapClient({
                 <div className="mt-3 flex gap-2">
                   <a
                     href={buildGoogleMapsUrl({
+                      query: activeHotel.name,
+                      city: destinationContext?.city,
+                      country: destinationContext?.country,
                       latitude: activeHotel.latitude,
                       longitude: activeHotel.longitude,
-                      query: activeHotel.name,
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -991,9 +997,11 @@ export default function TripDayMapClient({
                 <div className="mt-3 flex gap-2">
                   <a
                     href={buildGoogleMapsUrl({
+                      query: activeAttraction.name,
+                      city: destinationContext?.city,
+                      country: destinationContext?.country,
                       latitude: activeAttraction.latitude,
                       longitude: activeAttraction.longitude,
-                      query: activeAttraction.name,
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1054,9 +1062,11 @@ export default function TripDayMapClient({
                 <div className="mt-3 flex gap-2">
                   <a
                     href={buildGoogleMapsUrl({
+                      query: activeDining.name,
+                      city: destinationContext?.city,
+                      country: destinationContext?.country,
                       latitude: activeDining.latitude,
                       longitude: activeDining.longitude,
-                      query: activeDining.name,
                     })}
                     target="_blank"
                     rel="noopener noreferrer"

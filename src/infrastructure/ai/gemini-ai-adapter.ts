@@ -183,7 +183,7 @@ export class GeminiAiAdapter implements AiProviderPort {
       "- destination: cidade ou região principal (ex.: 'Lisboa').",
       "- country: nome do país em português (ex.: 'Portugal', 'Itália', 'Estados Unidos').",
       "- startDate e endDate: formato ISO YYYY-MM-DD (use null se não houver data clara).",
-      "- hotels: inclua 1 hotel (voucher) ou vários hotéis (se for cotação de agência com opções). Extraia nome, endereço, checkIn/checkOut (YYYY-MM-DD), preço total numérico, moeda (ISO 3 letras como BRL/EUR/USD), regime (mealPlan) e observações curtas.",
+      "- hotels: inclua 1 hotel (voucher) ou vários hotéis (se for cotação de agência com opções, inclusive em múltiplas cidades). Extraia hotelName, city (cidade do hotel — essencial quando houver mais de uma cidade, ex.: 'Montevidéu', 'Punta del Este'), address, checkIn/checkOut (YYYY-MM-DD), preço total numérico, moeda (ISO 3 letras como BRL/EUR/USD), regime (mealPlan) e observações curtas.",
       "- flights: extraia trechos com direction ('outbound' para ida, 'return' para volta, 'connection' para conexão), companhia aérea, número do voo, aeroportos (código IATA se houver), horários de saída/chegada, franquia de bagagem e localizador.",
       "- Seguro e agência: extraia seguradora, número da apólice, telefone, nome/contato/telefone da agência quando presentes.",
       "- notes: resumo curto e objetivo de observações úteis (máximo 400 caracteres; políticas de cancelamento, horários de embarque, dicas do voucher).",
@@ -230,6 +230,7 @@ export class GeminiAiAdapter implements AiProviderPort {
                   type: Type.OBJECT,
                   properties: {
                     hotelName: { type: Type.STRING },
+                    city: { type: Type.STRING },
                     address: { type: Type.STRING },
                     checkIn: { type: Type.STRING, nullable: true },
                     checkOut: { type: Type.STRING, nullable: true },
@@ -435,13 +436,22 @@ export class GeminiAiAdapter implements AiProviderPort {
             .join("\n")
         : "- Viajantes sem restrições específicas informadas.";
 
-    const hotelLine = input.selectedHotel
-      ? `Hotel base cadastrado: ${input.selectedHotel.name} (${input.selectedHotel.address || "endereço não informado"}) — coords: ${input.selectedHotel.latitude ?? "n/d"}, ${input.selectedHotel.longitude ?? "n/d"}`
-      : `Hospedagem: NENHUM hotel cadastrado ainda. NÃO invente, assuma ou mencione nenhum hotel fictício; organize os dias a partir das regiões centrais e bairros principais de ${input.destination}.`;
+    const hotelLine =
+      input.selectedHotels && input.selectedHotels.length > 0
+        ? [
+            "Hotéis selecionados por cidade/estadia (use o hotel correspondente à cidade e datas de cada dia como referência de deslocamento):",
+            ...input.selectedHotels.map(
+              (h) =>
+                `- ${h.city ? `[${h.city}] ` : ""}${h.name} (${h.address || "endereço não informado"})${h.checkIn || h.checkOut ? ` | ${h.checkIn ?? "?"} a ${h.checkOut ?? "?"}` : ""} — coords: ${h.latitude ?? "n/d"}, ${h.longitude ?? "n/d"}`
+            ),
+          ].join("\n")
+        : input.selectedHotel
+          ? `Hotel base cadastrado: ${input.selectedHotel.name} (${input.selectedHotel.address || "endereço não informado"}) — coords: ${input.selectedHotel.latitude ?? "n/d"}, ${input.selectedHotel.longitude ?? "n/d"}`
+          : `Hospedagem: NENHUM hotel cadastrado ainda. NÃO invente, assuma ou mencione nenhum hotel fictício; organize os dias a partir das regiões centrais e bairros principais de ${input.destination}.`;
 
     const prompt = [
       "Você é o arquiteto e editor de roteiros do aplicativo ViTrip.",
-      `Crie um roteiro completo, realista e editorial em português do Brasil para ${input.destination} (${input.country || "destino internacional"}), viagem "${input.tripTitle}", de ${input.startDate} até ${input.endDate}.`,
+      `Crie um roteiro completo, rico, realista e editorial em português do Brasil para ${input.destination} (${input.country || "destino internacional"}), viagem "${input.tripTitle}", de ${input.startDate} até ${input.endDate}.`,
       `Gere EXATAMENTE os seguintes dias: ${input.targetDayNumbers.map((d) => `Dia ${d}`).join(", ")}.`,
       hotelLine,
       `Viajantes:\n${travelersText}`,
@@ -449,10 +459,12 @@ export class GeminiAiAdapter implements AiProviderPort {
         ? `Priorize passeios do PDF da agência:\n${input.agencyItineraryExcerpt}`
         : "",
       "",
-      "Regras obrigatórias de densidade e qualidade:",
-      "- ATRAÇÕES: gere obrigatoriamente entre 3 e 5 atrações por dia, agrupadas por proximidade geográfica e organizadas nos períodos Manhã, Tarde e Noite (indique o período em bestTimeToVisit, ex.: 'Manhã · 09h00–11h00', 'Tarde · 14h30–16h30', 'Noite · 19h30–21h30'), respeitando o ritmo e mobilidade dos viajantes.",
-      "- ALIMENTAÇÃO: gere obrigatoriamente pelo menos 2 a 3 recomendações gastronômicas locais por dia (ex.: almoço, café/parada estratégica e jantar), distribuídas nas atrações mais próximas de cada período e evitando armadilhas turísticas, com categoria fast_food, cost_benefit ou must_try.",
-      "- COORDENADAS: latitude e longitude REAIS e precisas de cada atração e restaurante para o mapa Leaflet (nunca use 0,0).",
+      "Regras obrigatórias de densidade, qualidade editorial e precisão geográfica:",
+      "- ATRAÇÕES (DENSIDADE REAL): gere obrigatoriamente **4 a 5 atrações por dia inteiro** (só reduza para 3 atrações em dias de chegada ou partida). Nunca gere apenas 1 ou 2 atrações num dia inteiro. Agrupe por proximidade geográfica e cubra Manhã, Tarde e Noite (indique o período em bestTimeToVisit, ex.: 'Manhã · 09h00–11h00', 'Tarde · 14h30–16h30', 'Noite · 19h30–21h30'), respeitando o ritmo e mobilidade dos viajantes.",
+      "- DESCRIÇÕES RICAS (CAMPO description): escreva 2 a 4 frases úteis e concretas para cada atração — diga o que ver/fazer lá dentro, tempo médio recomendado de visita (ex.: 'Reserve cerca de 1h30') e 1 dica prática (ex.: melhor ângulo, ingresso ou pausa). PROIBIDO frases genéricas de 1 linha.",
+      "- DESLOCAMENTO (CAMPO transportTip): para TODA atração, informe de forma curta e objetiva como chegar a partir da parada anterior ou do hotel daquele dia (ex.: 'A pé · ~10 min pela Rambla', 'Uber/Táxi · ~15 min saindo do hotel', 'Metrô Linha Azul · 3 estações').",
+      "- ALIMENTAÇÃO: gere obrigatoriamente pelo menos 2 a 3 recomendações gastronômicas locais por dia (almoço, café/parada estratégica e jantar), distribuídas nas atrações mais próximas de cada período e evitando armadilhas turísticas, com categoria fast_food, cost_benefit ou must_try.",
+      "- COORDENADAS EM TERRA FIRME: latitude e longitude REAIS e precisas de cada atração e restaurante (nunca 0,0). ATENÇÃO CRÍTICA PARA PRAIAS, ORLAS, RAMBLAS, PÍERES E COSTA: use SEMPRE as coordenadas do ponto de acesso em TERRA FIRME (calçadão, avenida da orla, mirante ou entrada terrestre) — NUNCA coloque o pino no meio da água/mar.",
       "- CURIOSIDADES: curiosidade rica, verdadeira e envolvente sobre cada atração (2 frases objetivas).",
       "- MOBILIDADE: se houver viajante com baixo esforço físico, preencha physicalEffortWarning onde houver ladeiras ou escadarias.",
       "- RESUMO EDITORIAL (campo summary): escreva em tom editorial calmo e objetivo:",
@@ -491,6 +503,7 @@ export class GeminiAiAdapter implements AiProviderPort {
                   summary: { type: Type.STRING },
                   attractions: {
                     type: Type.ARRAY,
+                    minItems: "3",
                     items: {
                       type: Type.OBJECT,
                       properties: {
@@ -503,6 +516,7 @@ export class GeminiAiAdapter implements AiProviderPort {
                           type: Type.STRING,
                           nullable: true,
                         },
+                        transportTip: { type: Type.STRING },
                         latitude: { type: Type.NUMBER },
                         longitude: { type: Type.NUMBER },
                         address: { type: Type.STRING },
@@ -545,6 +559,7 @@ export class GeminiAiAdapter implements AiProviderPort {
                         "description",
                         "bestTimeToVisit",
                         "curiosities",
+                        "transportTip",
                         "latitude",
                         "longitude",
                         "diningOptions",

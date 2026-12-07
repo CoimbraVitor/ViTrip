@@ -366,6 +366,12 @@ export function TripPdfPrefillPanel({
                     <span className="font-semibold text-[var(--vitrip-text)]">
                       {h.hotelName}
                     </span>
+                    {h.city ? (
+                      <span className="text-[var(--vitrip-accent-ink)]">
+                        {" "}
+                        · {h.city}
+                      </span>
+                    ) : null}
                     {h.address ? (
                       <span className="text-[var(--vitrip-muted)]">
                         {" "}

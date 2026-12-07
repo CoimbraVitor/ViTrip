@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { generateAndPersistItinerary } from "@/application/phase3-use-cases";
 import { classifyAiError } from "@/domain/ai-errors";
-import { getSelectedHotel } from "@/domain/trip";
+import {
+  getSelectedHotel,
+  getSelectedHotels,
+  inferHotelCity,
+} from "@/domain/trip";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
+import { refineCoastalAttractionCoordinates } from "@/infrastructure/places/refine-coordinates";
 import {
   buildIdempotencyKey,
   runIdempotent,
@@ -68,9 +73,33 @@ export async function POST(
         ]);
 
         const hotel = getSelectedHotel(trip.hotelOptions);
+        const selectedHotels = getSelectedHotels(trip.hotelOptions).map((h) => {
+          const hasValidCoords =
+            h.latitude !== null &&
+            h.longitude !== null &&
+            !(h.latitude === 0 && h.longitude === 0);
+          return {
+            name: h.hotelName,
+            city: inferHotelCity(h),
+            address: h.address,
+            checkIn: h.checkIn,
+            checkOut: h.checkOut,
+            latitude: hasValidCoords ? h.latitude : null,
+            longitude: hasValidCoords ? h.longitude : null,
+          };
+        });
 
         return generateAndPersistItinerary(
-          { aiProvider, itineraryRepo, aiRepo },
+          {
+            aiProvider,
+            itineraryRepo,
+            aiRepo,
+            refineCoordinates: (days, meta) =>
+              refineCoastalAttractionCoordinates(days, {
+                ...meta,
+                isMock: aiProvider.isMock,
+              }),
+          },
           {
             userId: user.id,
             tripId,
@@ -98,6 +127,7 @@ export async function POST(
                         : null,
                   }
                 : null,
+              selectedHotels,
               travelers: travelers.map((t) => ({
                 name: t.name,
                 age: t.age,

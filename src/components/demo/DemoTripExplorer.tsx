@@ -16,8 +16,9 @@ import {
 import type { DemoTripBundle } from "@/domain/demo";
 import { MOBILITY_LABELS } from "@/domain/traveler";
 import {
+  computeHotelStayGroup,
   formatTripDateRange,
-  getSelectedHotelMapPoint,
+  getSelectedHotelMapPointForDay,
   nextHotelOptionLabel,
   selectHotelOptionInList,
   type HotelOption,
@@ -37,7 +38,12 @@ import {
   type PlacePick,
 } from "@/components/ui/PlaceAutocomplete";
 import {
+  AttractionEditDrawer,
+  type EditableAttractionValues,
+} from "@/components/itinerary/AttractionEditDrawer";
+import {
   DayItineraryMapView,
+  type ItineraryAttractionView,
   type ItineraryDayView,
 } from "@/components/itinerary/DayItineraryMapView";
 import { DemoRagChatCard } from "@/components/demo/DemoRagChatCard";
@@ -101,14 +107,13 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
       window.history.replaceState(null, "", url.toString());
     }
   }
-  // Start demo with the 1 primary selected hotel so users see the clean 1-hotel default
-  // and can click "+ Adicionar outra opção para comparar" or load options seamlessly
-  const [hotelOptions, setHotelOptions] = useState<HotelOption[]>(() => {
-    const primary = bundle.trip.hotelOptions.find((h) => h.isSelected);
-    return primary ? [primary] : bundle.trip.hotelOptions.slice(0, 1);
-  });
+  // Show multi-city stay groups in demo (Lisboa + Sintra) so users can test per-city hotel selection
+  const [hotelOptions, setHotelOptions] = useState<HotelOption[]>(
+    bundle.trip.hotelOptions
+  );
   const [showDemoAddHotel, setShowDemoAddHotel] = useState(false);
   const [demoHotelName, setDemoHotelName] = useState("");
+  const [demoHotelCity, setDemoHotelCity] = useState("");
   const [demoHotelCountry, setDemoHotelCountry] = useState("Portugal");
   const [demoHotelAddress, setDemoHotelAddress] = useState("");
   const [demoHotelLat, setDemoHotelLat] = useState<number | null>(null);
@@ -124,6 +129,16 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   const [selectedDay, setSelectedDay] = useState<number>(
     bundle.days[0]?.dayNumber ?? 1
   );
+  const [showDemoAddAttr, setShowDemoAddAttr] = useState(false);
+  const [newAttrName, setNewAttrName] = useState("");
+  const [newAttrTime, setNewAttrTime] = useState("");
+  const [newAttrAddress, setNewAttrAddress] = useState("");
+  const [newAttrTransport, setNewAttrTransport] = useState("");
+  const [newAttrDesc, setNewAttrDesc] = useState("");
+  const [newAttrLat, setNewAttrLat] = useState<number | null>(null);
+  const [newAttrLng, setNewAttrLng] = useState<number | null>(null);
+  const [editingDemoAttr, setEditingDemoAttr] =
+    useState<EditableAttractionValues | null>(null);
   const [demoAlerts, setDemoAlerts] = useState<DemoAlertItem[]>(
     bundle.alerts.map((a) => ({
       id: a.id,
@@ -149,7 +164,18 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
   useOfflineWalletSync(liveTrip);
 
-  const mapHotel = getSelectedHotelMapPoint(hotelOptions);
+  const currentDemoDay =
+    demoDays.find((d) => d.dayNumber === selectedDay) ?? demoDays[0] ?? null;
+  const mapHotel = getSelectedHotelMapPointForDay(
+    hotelOptions,
+    currentDemoDay
+      ? {
+          date: currentDemoDay.date,
+          title: currentDemoDay.title,
+          summary: currentDemoDay.summary,
+        }
+      : null
+  );
 
   function handleSelectHotel(optionId: string) {
     setHotelOptions((prev) => selectHotelOptionInList(prev, optionId));
@@ -158,12 +184,22 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   function handleDemoAddHotel(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!demoHotelName.trim()) return;
-    const isFirst = hotelOptions.length === 0;
+    const stay = computeHotelStayGroup({
+      address: demoHotelAddress.trim(),
+      city: demoHotelCity.trim(),
+      checkIn: demoHotelCheckIn || null,
+      checkOut: demoHotelCheckOut || null,
+    });
+    const groupAlreadySelected = hotelOptions.some(
+      (h) => h.isSelected && computeHotelStayGroup(h).key === stay.key
+    );
     const nextHotel: HotelOption = {
       id: `demo-hotel-${Date.now()}`,
       tripId: bundle.trip.id,
       optionLabel: nextHotelOptionLabel(hotelOptions),
       hotelName: demoHotelName.trim(),
+      city: demoHotelCity.trim() || stay.city,
+      stayGroup: stay.key,
       address: demoHotelAddress.trim(),
       latitude: demoHotelLat,
       longitude: demoHotelLng,
@@ -173,19 +209,138 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
       currency: "EUR",
       mealPlan: "",
       notes: demoHotelNotes.trim(),
-      isSelected: isFirst,
+      isSelected: !groupAlreadySelected,
     };
     setHotelOptions((prev) => [...prev, nextHotel]);
     setDemoHotelName("");
+    setDemoHotelCity("");
     setDemoHotelAddress("");
     setDemoHotelLat(null);
     setDemoHotelLng(null);
     setDemoHotelNotes("");
     setShowDemoAddHotel(false);
     setDemoNotice(
-      isFirst
-        ? `Hotel "${nextHotel.hotelName}" definido como principal.`
-        : `Hotel "${nextHotel.hotelName}" adicionado para comparação.`
+      !groupAlreadySelected
+        ? `Hotel "${nextHotel.hotelName}" definido como principal em ${stay.label}.`
+        : `Hotel "${nextHotel.hotelName}" adicionado em ${stay.label} para comparação.`
+    );
+  }
+
+  function handleDemoToggleVisited(attractionId: string, visited: boolean) {
+    setDemoDays((prev) =>
+      prev.map((d) => ({
+        ...d,
+        attractions: d.attractions.map((a) =>
+          a.id === attractionId ? { ...a, visited } : a
+        ),
+      }))
+    );
+  }
+
+  function handleDemoSaveEdit(updated: EditableAttractionValues) {
+    setDemoDays((prev) =>
+      prev.map((d) => ({
+        ...d,
+        attractions: d.attractions.map((a) =>
+          a.id === updated.id ? { ...a, ...updated } : a
+        ),
+      }))
+    );
+    setEditingDemoAttr(null);
+    setDemoNotice(`Atração "${updated.name}" atualizada.`);
+  }
+
+  function handleDemoMoveAttraction(
+    attractionId: string,
+    targetDayNumber: number
+  ) {
+    let movedName = "";
+    setDemoDays((prev) => {
+      let moved: ItineraryAttractionView | null = null;
+      const without = prev.map((d) => {
+        const found = d.attractions.find((a) => a.id === attractionId);
+        if (found) {
+          moved = found;
+          movedName = found.name;
+        }
+        return {
+          ...d,
+          attractions: d.attractions.filter((a) => a.id !== attractionId),
+        };
+      });
+      if (!moved) return prev;
+      return without.map((d) =>
+        d.dayNumber === targetDayNumber
+          ? {
+              ...d,
+              attractions: [
+                ...d.attractions,
+                { ...moved!, orderIndex: d.attractions.length + 1 },
+              ],
+            }
+          : d
+      );
+    });
+    if (movedName) {
+      setDemoNotice(`"${movedName}" movida para o Dia ${targetDayNumber}.`);
+    }
+  }
+
+  function handleDemoDeleteAttraction(attractionId: string) {
+    setDemoDays((prev) =>
+      prev.map((d) => ({
+        ...d,
+        attractions: d.attractions.filter((a) => a.id !== attractionId),
+      }))
+    );
+    setDemoNotice("Atração removida do dia.");
+  }
+
+  function handleDemoAddAttraction(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!newAttrName.trim() || !currentDemoDay) return;
+    const baseLat =
+      newAttrLat ??
+      mapHotel?.latitude ??
+      currentDemoDay.attractions[0]?.latitude ??
+      38.7117;
+    const baseLng =
+      newAttrLng ??
+      mapHotel?.longitude ??
+      currentDemoDay.attractions[0]?.longitude ??
+      -9.1369;
+    const nextAttr: ItineraryAttractionView = {
+      id: `demo-attr-custom-${Date.now()}`,
+      orderIndex: currentDemoDay.attractions.length + 1,
+      name: newAttrName.trim(),
+      description: newAttrDesc.trim(),
+      bestTimeToVisit: newAttrTime.trim() || "Tarde",
+      curiosities: "",
+      physicalEffortWarning: null,
+      transportTip: newAttrTransport.trim(),
+      visited: false,
+      latitude: baseLat,
+      longitude: baseLng,
+      address: newAttrAddress.trim(),
+      diningOptions: [],
+    };
+    setDemoDays((prev) =>
+      prev.map((d) =>
+        d.dayNumber === currentDemoDay.dayNumber
+          ? { ...d, attractions: [...d.attractions, nextAttr] }
+          : d
+      )
+    );
+    setNewAttrName("");
+    setNewAttrTime("");
+    setNewAttrAddress("");
+    setNewAttrTransport("");
+    setNewAttrDesc("");
+    setNewAttrLat(null);
+    setNewAttrLng(null);
+    setShowDemoAddAttr(false);
+    setDemoNotice(
+      `Atração "${nextAttr.name}" adicionada ao Dia ${currentDemoDay.dayNumber}.`
     );
   }
 
@@ -345,6 +500,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
             <div className="space-y-4">
               <HotelOptionsBoard
                 options={hotelOptions}
+                country={liveTrip.country}
                 onSelect={handleSelectHotel}
                 onDelete={handleDemoDeleteHotel}
               />
@@ -360,7 +516,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     {hotelOptions.length === 0
                       ? "Adicionar hotel"
-                      : "+ Adicionar outra opção para comparar"}
+                      : "Adicionar hotel ou outra cidade"}
                   </button>
                 </div>
               ) : (
@@ -400,6 +556,23 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                         value={demoHotelName}
                         onChange={(e) => setDemoHotelName(e.target.value)}
                         placeholder="Ex.: Tivoli Avenida Liberdade…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="demo-hotel-city"
+                        className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                      >
+                        Cidade / Estadia (opcional)
+                      </label>
+                      <input
+                        id="demo-hotel-city"
+                        autoComplete="off"
+                        value={demoHotelCity}
+                        onChange={(e) => setDemoHotelCity(e.target.value)}
+                        placeholder="Ex.: Lisboa, Sintra, Porto…"
                         className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm"
                       />
                     </div>
@@ -446,6 +619,9 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                         onSelect={(place: PlacePick) => {
                           setDemoHotelLat(place.latitude);
                           setDemoHotelLng(place.longitude);
+                          if (place.city && !demoHotelCity.trim()) {
+                            setDemoHotelCity(place.city);
+                          }
                         }}
                         placeholder="Digite a rua ou hotel (ex.: Avenida)…"
                         testId="demo-address-autocomplete"
@@ -540,6 +716,15 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
               <div className="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
+                  data-testid="demo-add-attraction-btn"
+                  onClick={() => setShowDemoAddAttr((v) => !v)}
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+                >
+                  <Plus className="h-4 w-4 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
+                  Nova Atração (Dia {selectedDay})
+                </button>
+                <button
+                  type="button"
                   disabled={generatingDay || demoDays.length >= 6}
                   aria-busy={generatingDay}
                   data-testid="demo-generate-itinerary-btn"
@@ -554,12 +739,153 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                   {generatingDay ? "Gerando dia…" : "Gerar roteiro com IA"}
                 </button>
               </div>
+
+              {showDemoAddAttr ? (
+                <form
+                  onSubmit={handleDemoAddAttraction}
+                  data-testid="demo-add-attraction-form"
+                  className="vitrip-card space-y-3 rounded-2xl p-5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-[var(--vitrip-text)]">
+                      Nova atração no Dia {selectedDay}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowDemoAddAttr(false)}
+                      aria-label="Fechar formulário de atração"
+                      className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--vitrip-border)] text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)]"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="demo-new-attr-name" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Nome da atração *
+                      </label>
+                      <input
+                        id="demo-new-attr-name"
+                        required
+                        autoComplete="off"
+                        value={newAttrName}
+                        onChange={(e) => setNewAttrName(e.target.value)}
+                        placeholder="Ex.: Miradouro da Senhora do Monte…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="demo-new-attr-time" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Horário
+                      </label>
+                      <input
+                        id="demo-new-attr-time"
+                        autoComplete="off"
+                        value={newAttrTime}
+                        onChange={(e) => setNewAttrTime(e.target.value)}
+                        placeholder="Ex.: Tarde · 17h00 às 18h30…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="demo-new-attr-addr" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Endereço (autocomplete)
+                      </label>
+                      <PlaceAutocomplete
+                        id="demo-new-attr-addr"
+                        name="demoAttrAddress"
+                        mode="address"
+                        value={newAttrAddress}
+                        countryHint={liveTrip.country}
+                        hasCoordinates={newAttrLat !== null && newAttrLng !== null}
+                        onChange={setNewAttrAddress}
+                        onSelect={(p) => {
+                          setNewAttrLat(p.latitude);
+                          setNewAttrLng(p.longitude);
+                        }}
+                        placeholder="Digite o local ou rua…"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="demo-new-attr-transport" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Como chegar (deslocamento)
+                      </label>
+                      <input
+                        id="demo-new-attr-transport"
+                        autoComplete="off"
+                        value={newAttrTransport}
+                        onChange={(e) => setNewAttrTransport(e.target.value)}
+                        placeholder="Ex.: Uber/Táxi · ~10 min a partir da Baixa…"
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="demo-new-attr-desc" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                        Descrição
+                      </label>
+                      <textarea
+                        id="demo-new-attr-desc"
+                        rows={2}
+                        value={newAttrDesc}
+                        onChange={(e) => setNewAttrDesc(e.target.value)}
+                        placeholder="O que ver, tempo médio e dica prática…"
+                        className="vitrip-input w-full rounded-xl p-3 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowDemoAddAttr(false)}
+                      className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border-strong)] px-4 text-sm font-semibold text-[var(--vitrip-text)]"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      data-testid="demo-save-attraction-btn"
+                      className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3]"
+                    >
+                      Adicionar atração
+                    </button>
+                  </div>
+                </form>
+              ) : null}
+
               <DayItineraryMapView
                 hotel={mapHotel}
                 days={demoDays}
+                destinationContext={{
+                  city: liveTrip.destination,
+                  country: liveTrip.country,
+                }}
                 selectedDayNumber={selectedDay}
                 onSelectDayNumber={setSelectedDay}
+                onToggleVisited={handleDemoToggleVisited}
+                onEditAttraction={(attr) =>
+                  setEditingDemoAttr({
+                    id: attr.id,
+                    name: attr.name,
+                    description: attr.description,
+                    bestTimeToVisit: attr.bestTimeToVisit,
+                    curiosities: attr.curiosities,
+                    physicalEffortWarning: attr.physicalEffortWarning,
+                    transportTip: attr.transportTip ?? "",
+                    latitude: attr.latitude,
+                    longitude: attr.longitude,
+                    address: attr.address,
+                  })
+                }
+                onMoveAttraction={handleDemoMoveAttraction}
+                onDeleteAttraction={handleDemoDeleteAttraction}
                 onAddHotelClick={() => setActiveTab("hotels")}
+              />
+
+              <AttractionEditDrawer
+                attraction={editingDemoAttr}
+                destinationHint={liveTrip.country || liveTrip.destination}
+                onClose={() => setEditingDemoAttr(null)}
+                onSave={handleDemoSaveEdit}
               />
             </div>
           ) : null}

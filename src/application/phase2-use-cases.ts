@@ -10,6 +10,7 @@ import {
   createDiningSchema,
   createItineraryDaySchema,
   travelerProfileSchema,
+  updateAttractionSchema,
 } from "./phase2-schemas";
 
 export async function listUserTravelers(
@@ -104,6 +105,34 @@ export async function addDayAttraction(
 ): Promise<Attraction> {
   const input = createAttractionSchema.parse(rawInput);
   return repo.createAttraction(userId, input);
+}
+
+export async function updateDayAttraction(
+  repo: ItineraryRepository,
+  userId: string,
+  attractionId: string,
+  rawInput: unknown
+): Promise<Attraction> {
+  const input = updateAttractionSchema.parse(rawInput);
+  return repo.updateAttraction(userId, attractionId, input);
+}
+
+export async function setDayAttractionVisited(
+  repo: ItineraryRepository,
+  userId: string,
+  attractionId: string,
+  visited: boolean
+): Promise<void> {
+  return repo.toggleAttractionVisited(userId, attractionId, visited);
+}
+
+export async function moveDayAttraction(
+  repo: ItineraryRepository,
+  userId: string,
+  attractionId: string,
+  targetDayId: string
+): Promise<void> {
+  return repo.moveAttractionToDay(userId, attractionId, targetDayId);
 }
 
 export async function deleteDayAttraction(

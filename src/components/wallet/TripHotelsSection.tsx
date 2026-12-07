@@ -36,6 +36,7 @@ export function TripHotelsSection({
   const isFirstHotel = options.length === 0;
   const [showForm, setShowForm] = useState(isFirstHotel);
   const [hotelName, setHotelName] = useState("");
+  const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -59,6 +60,7 @@ export function TripHotelsSection({
   useEffect(() => {
     if (hotelFormState.ok) {
       setHotelName("");
+      setCity("");
       setAddress("");
       setLatitude("");
       setLongitude("");
@@ -75,6 +77,9 @@ export function TripHotelsSection({
   function handlePlaceSelect(place: PlacePick) {
     setLatitude(String(place.latitude));
     setLongitude(String(place.longitude));
+    if (place.city && !city.trim()) {
+      setCity(place.city);
+    }
     if (!hotelName.trim() && place.primaryText) {
       setHotelName(place.primaryText.split(" · ")[0] ?? place.primaryText);
     }
@@ -85,6 +90,7 @@ export function TripHotelsSection({
       {options.length > 0 ? (
         <HotelOptionsBoard
           options={options}
+          country={countryHint}
           onSelect={onSelect}
           onDelete={onDelete}
           busyOptionId={busyOptionId}
@@ -105,7 +111,7 @@ export function TripHotelsSection({
             <Plus className="h-4 w-4" aria-hidden="true" />
             {options.length === 0
               ? "Adicionar hotel"
-              : "+ Adicionar outra opção para comparar"}
+              : "Adicionar hotel ou outra cidade"}
           </button>
         </div>
       ) : (
@@ -119,12 +125,12 @@ export function TripHotelsSection({
               <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
                 {isFirstHotel
                   ? "Hotel da viagem"
-                  : "Adicionar outra opção para comparar"}
+                  : "Adicionar hotel ou opção"}
               </h2>
               <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
                 {isFirstHotel
                   ? "Este hotel já será definido como o principal na carteira e no mapa."
-                  : "Compare mais de uma hospedagem lado a lado antes de decidir."}
+                  : "Compare opções na mesma cidade ou cadastre a hospedagem de outra cidade da viagem."}
               </p>
             </div>
             {!isFirstHotel ? (
@@ -140,7 +146,7 @@ export function TripHotelsSection({
           </div>
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <div className="sm:col-span-2">
+            <div>
               <label
                 htmlFor="hotel-name"
                 className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
@@ -155,6 +161,24 @@ export function TripHotelsSection({
                 value={hotelName}
                 onChange={(e) => setHotelName(e.target.value)}
                 placeholder="Ex.: Hotel Avenida Palace…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="hotel-city"
+                className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+              >
+                Cidade / Estadia (opcional)
+              </label>
+              <input
+                id="hotel-city"
+                name="city"
+                autoComplete="off"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Ex.: Montevidéu, Punta del Este…"
                 className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm"
               />
             </div>

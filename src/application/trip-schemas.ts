@@ -45,6 +45,8 @@ export const createHotelOptionSchema = z.object({
     .max(12)
     .transform((v) => v.toUpperCase()),
   hotelName: z.string().trim().min(2, "Informe o nome do hotel").max(140),
+  city: optionalTrimmed(80),
+  stayGroup: optionalTrimmed(80),
   address: optionalTrimmed(240),
   latitude: z.number().min(-90).max(90).nullable().optional().default(null),
   longitude: z.number().min(-180).max(180).nullable().optional().default(null),

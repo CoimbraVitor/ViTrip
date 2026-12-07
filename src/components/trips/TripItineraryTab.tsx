@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Route, Utensils } from "lucide-react";
+import { ChevronDown, Loader2, Plus, Route, Utensils } from "lucide-react";
 import {
   nextDayNumber,
   type ItineraryDay,
@@ -14,8 +14,15 @@ import {
   addItineraryDayAction,
   deleteAttractionAction,
   deleteDiningAction,
+  moveAttractionToDayAction,
+  toggleAttractionVisitedAction,
+  updateAttractionAction,
   type Phase2ActionResult,
 } from "@/app/trips/phase2-actions";
+import {
+  AttractionEditDrawer,
+  type EditableAttractionValues,
+} from "@/components/itinerary/AttractionEditDrawer";
 import {
   DayItineraryMapView,
   type ItineraryAttractionView,
@@ -154,6 +161,8 @@ function AddDiningInlineForm({
 
 export function TripItineraryTab({
   tripId,
+  destination = "",
+  country = "",
   destinationHint = "",
   hotel,
   days,
@@ -163,6 +172,8 @@ export function TripItineraryTab({
   onItineraryGenerated,
 }: {
   tripId: string;
+  destination?: string;
+  country?: string;
   destinationHint?: string;
   hotel: MapHotelPoint | null;
   days: ItineraryDay[];
@@ -178,6 +189,10 @@ export function TripItineraryTab({
   const { recordAiOutcome } = useAiStatus();
 
   const [liveDays, setLiveDays] = useState<ItineraryDay[]>(days);
+  useEffect(() => {
+    setLiveDays(days);
+  }, [days]);
+
   const [internalSelectedDay, setInternalSelectedDay] = useState<number>(
     days[0]?.dayNumber ?? 1
   );
@@ -200,6 +215,10 @@ export function TripItineraryTab({
       ? String(hotel.longitude)
       : ""
   );
+  const [editingAttraction, setEditingAttraction] =
+    useState<EditableAttractionValues | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<UiAiError | null>(null);
@@ -207,7 +226,7 @@ export function TripItineraryTab({
   const generateLockRef = useRef(false);
   const [, startTransition] = useTransition();
 
-  const effectiveDays = liveDays.length >= days.length ? liveDays : days;
+  const effectiveDays = liveDays;
   const totalAttractions = effectiveDays.reduce(
     (sum, d) => sum + d.attractions.length,
     0
@@ -217,6 +236,21 @@ export function TripItineraryTab({
     effectiveDays[0] ??
     null;
 
+  const fallbackLat =
+    attrLat ||
+    (hotel?.latitude !== undefined && hotel?.latitude !== null
+      ? String(hotel.latitude)
+      : currentDay?.attractions[0]
+        ? String(currentDay.attractions[0].latitude)
+        : "");
+  const fallbackLng =
+    attrLng ||
+    (hotel?.longitude !== undefined && hotel?.longitude !== null
+      ? String(hotel.longitude)
+      : currentDay?.attractions[0]
+        ? String(currentDay.attractions[0].longitude)
+        : "");
+
   const [dayState, dayFormAction, dayPending] = useActionState(
     addItineraryDayAction.bind(null, tripId),
     initialResult
@@ -225,6 +259,22 @@ export function TripItineraryTab({
     addAttractionAction.bind(null, tripId, currentDay?.id ?? ""),
     initialResult
   );
+
+  useEffect(() => {
+    if (attrState.ok) {
+      setAttrName("");
+      setAttrAddress("");
+      setShowAddAttraction(false);
+      router.refresh();
+    }
+  }, [attrState, router]);
+
+  useEffect(() => {
+    if (dayState.ok) {
+      setShowAddDay(false);
+      router.refresh();
+    }
+  }, [dayState, router]);
 
   async function handleGenerateItinerary() {
     if (generateLockRef.current) return;
@@ -275,6 +325,122 @@ export function TripItineraryTab({
       setGenerating(false);
       generateLockRef.current = false;
     }
+  }
+
+  function handleToggleVisited(attractionId: string, visited: boolean) {
+    setActionError(null);
+    setLiveDays((prev) =>
+      prev.map((d) => ({
+        ...d,
+        attractions: d.attractions.map((a) =>
+          a.id === attractionId ? { ...a, visited } : a
+        ),
+      }))
+    );
+    startTransition(async () => {
+      const res = await toggleAttractionVisitedAction(
+        tripId,
+        attractionId,
+        visited
+      );
+      if (!res.ok) {
+        setActionError(res.error);
+        // Rollback optimistic update on failure
+        setLiveDays((prev) =>
+          prev.map((d) => ({
+            ...d,
+            attractions: d.attractions.map((a) =>
+              a.id === attractionId ? { ...a, visited: !visited } : a
+            ),
+          }))
+        );
+      }
+    });
+  }
+
+  async function handleSaveEditedAttraction(updated: EditableAttractionValues) {
+    setEditSaving(true);
+    setEditError(null);
+    const fd = new FormData();
+    fd.set("name", updated.name);
+    fd.set("description", updated.description);
+    fd.set("bestTimeToVisit", updated.bestTimeToVisit);
+    fd.set("curiosities", updated.curiosities);
+    fd.set("physicalEffortWarning", updated.physicalEffortWarning ?? "");
+    fd.set("transportTip", updated.transportTip);
+    fd.set("latitude", String(updated.latitude));
+    fd.set("longitude", String(updated.longitude));
+    fd.set("address", updated.address);
+
+    const res = await updateAttractionAction(tripId, updated.id, initialResult, fd);
+    setEditSaving(false);
+    if (!res.ok) {
+      setEditError(res.error ?? "Não foi possível salvar as alterações.");
+      return;
+    }
+
+    setLiveDays((prev) =>
+      prev.map((d) => ({
+        ...d,
+        attractions: d.attractions.map((a) =>
+          a.id === updated.id ? { ...a, ...updated } : a
+        ),
+      }))
+    );
+    setEditingAttraction(null);
+    router.refresh();
+  }
+
+  function handleMoveAttraction(
+    attractionId: string,
+    targetDayNumber: number,
+    targetDayId?: string
+  ) {
+    if (!targetDayId) return;
+    setActionError(null);
+
+    setLiveDays((prev) => {
+      let movedItem: ItineraryDay["attractions"][number] | null = null;
+      const without = prev.map((d) => {
+        const found = d.attractions.find((a) => a.id === attractionId);
+        if (found) movedItem = found;
+        return {
+          ...d,
+          attractions: d.attractions.filter((a) => a.id !== attractionId),
+        };
+      });
+      if (!movedItem) return prev;
+      return without.map((d) =>
+        d.dayNumber === targetDayNumber
+          ? {
+              ...d,
+              attractions: [
+                ...d.attractions,
+                {
+                  ...movedItem!,
+                  itineraryDayId: targetDayId,
+                  orderIndex: d.attractions.length + 1,
+                },
+              ],
+            }
+          : d
+      );
+    });
+
+    startTransition(async () => {
+      const res = await moveAttractionToDayAction(
+        tripId,
+        attractionId,
+        targetDayId
+      );
+      if (!res.ok) {
+        setActionError(res.error);
+        router.refresh();
+      } else {
+        setGenerateNote(`Atração movida para o Dia ${targetDayNumber}.`);
+        router.refresh();
+      }
+    });
   }
 
   function handleDeleteAttraction(attractionId: string) {
@@ -562,59 +728,39 @@ export function TripItineraryTab({
               />
             </div>
             <div>
-              <label htmlFor="attr-lat" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                Latitude *
-              </label>
-              <input
-                id="attr-lat"
-                name="latitude"
-                type="number"
-                step="any"
-                required
-                value={attrLat}
-                onChange={(e) => setAttrLat(e.target.value)}
-                placeholder="Ex.: 38.7139…"
-                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
-              />
-            </div>
-            <div>
-              <label htmlFor="attr-lng" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                Longitude *
-              </label>
-              <input
-                id="attr-lng"
-                name="longitude"
-                type="number"
-                step="any"
-                required
-                value={attrLng}
-                onChange={(e) => setAttrLng(e.target.value)}
-                placeholder="Ex.: -9.1334…"
-                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
-              />
-            </div>
-            <div>
               <label htmlFor="attr-best-time" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                Melhor horário
+                Horário / Período
               </label>
               <input
                 id="attr-best-time"
                 name="bestTimeToVisit"
                 autoComplete="off"
-                placeholder="Ex.: 09:00 – 11:00…"
+                placeholder="Ex.: Manhã · 09:00 – 11:00…"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="attr-transport" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
+                Como chegar (deslocamento)
+              </label>
+              <input
+                id="attr-transport"
+                name="transportTip"
+                autoComplete="off"
+                placeholder="Ex.: A pé · ~10 min pela Rambla ou Uber ~12 min…"
                 className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
               />
             </div>
             <div className="sm:col-span-3">
               <label htmlFor="attr-desc" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                Descrição curta
+                Descrição prática
               </label>
-              <input
+              <textarea
                 id="attr-desc"
                 name="description"
-                autoComplete="off"
-                placeholder="O que ver nesta parada…"
-                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                rows={2}
+                placeholder="O que ver/fazer nesta parada, tempo médio e dicas…"
+                className="vitrip-input w-full rounded-xl p-3 text-sm"
               />
             </div>
             <div className="sm:col-span-2">
@@ -642,6 +788,56 @@ export function TripItineraryTab({
               />
             </div>
           </div>
+
+          <details className="vitrip-disclosure group rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] px-3.5 py-2">
+            <summary className="flex min-h-9 cursor-pointer items-center justify-between text-xs font-semibold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
+              <span>
+                Coordenadas do mapa (
+                {fallbackLat && fallbackLng
+                  ? `${Number(fallbackLat).toFixed(4)}, ${Number(fallbackLng).toFixed(4)}`
+                  : "preenchidas pelo endereço"}
+                )
+              </span>
+              <ChevronDown
+                className="h-4 w-4 transition-transform duration-150 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="mt-2.5 grid grid-cols-2 gap-3 pb-1">
+              <div>
+                <label htmlFor="attr-lat" className="mb-1 block text-xs font-medium text-[var(--vitrip-muted)]">
+                  Latitude *
+                </label>
+                <input
+                  id="attr-lat"
+                  name="latitude"
+                  type="number"
+                  step="any"
+                  required
+                  value={fallbackLat}
+                  onChange={(e) => setAttrLat(e.target.value)}
+                  placeholder="Ex.: 38.7139…"
+                  className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label htmlFor="attr-lng" className="mb-1 block text-xs font-medium text-[var(--vitrip-muted)]">
+                  Longitude *
+                </label>
+                <input
+                  id="attr-lng"
+                  name="longitude"
+                  type="number"
+                  step="any"
+                  required
+                  value={fallbackLng}
+                  onChange={(e) => setAttrLng(e.target.value)}
+                  placeholder="Ex.: -9.1334…"
+                  className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+          </details>
           {attrState.error ? (
             <p role="alert" className="text-sm font-medium text-[var(--vitrip-danger)]">
               {attrState.error}
@@ -661,14 +857,41 @@ export function TripItineraryTab({
       <DayItineraryMapView
         hotel={hotel}
         days={effectiveDays}
+        destinationContext={{ city: destination, country }}
         selectedDayNumber={selectedDayNumber}
         onSelectDayNumber={setSelectedDayNumber}
+        onToggleVisited={handleToggleVisited}
+        onEditAttraction={(attr) => {
+          setEditError(null);
+          setEditingAttraction({
+            id: attr.id,
+            name: attr.name,
+            description: attr.description,
+            bestTimeToVisit: attr.bestTimeToVisit,
+            curiosities: attr.curiosities,
+            physicalEffortWarning: attr.physicalEffortWarning,
+            transportTip: attr.transportTip ?? "",
+            latitude: attr.latitude,
+            longitude: attr.longitude,
+            address: attr.address,
+          });
+        }}
+        onMoveAttraction={handleMoveAttraction}
         onDeleteAttraction={handleDeleteAttraction}
         onDeleteDining={handleDeleteDining}
         onAddHotelClick={onAddHotelClick}
         renderAttractionExtra={(attr) => (
           <AddDiningInlineForm tripId={tripId} attraction={attr} />
         )}
+      />
+
+      <AttractionEditDrawer
+        attraction={editingAttraction}
+        destinationHint={destinationHint || country || destination}
+        saving={editSaving}
+        error={editError}
+        onClose={() => setEditingAttraction(null)}
+        onSave={handleSaveEditedAttraction}
       />
     </div>
   );

@@ -582,6 +582,12 @@ export function NewTripForm() {
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-[var(--vitrip-text)]">
                           {h.hotelName}
+                          {h.city ? (
+                            <span className="font-normal text-[var(--vitrip-accent-ink)]">
+                              {" "}
+                              · {h.city}
+                            </span>
+                          ) : null}
                         </p>
                         <p className="truncate text-[var(--vitrip-muted)] tabular-nums">
                           {[

@@ -6,128 +6,144 @@ import {
   buildGoogleMapsUrl,
   formatCurrencyValue,
   formatTripDateRange,
+  groupHotelsByStay,
+  inferHotelCity,
   type HotelOption,
 } from "@/domain/trip";
 
 interface HotelOptionsBoardProps {
   options: HotelOption[];
+  country?: string;
   onSelect: (optionId: string) => void;
   onDelete?: (optionId: string) => void;
   busyOptionId?: string | null;
 }
 
-export function HotelOptionsBoard({
-  options,
+function SingleHotelCard({
+  hotel,
+  country,
   onSelect,
   onDelete,
-  busyOptionId,
-}: HotelOptionsBoardProps) {
-  if (options.length === 0) {
-    return (
-      <div className="vitrip-card rounded-2xl border-dashed p-6 text-center">
-        <p className="text-sm text-[var(--vitrip-muted)]">
-          Nenhum hotel cadastrado ainda.
-        </p>
-      </div>
-    );
-  }
+  isBusy,
+}: {
+  hotel: HotelOption;
+  country?: string;
+  onSelect: (optionId: string) => void;
+  onDelete?: (optionId: string) => void;
+  isBusy: boolean;
+}) {
+  const hotelCity = inferHotelCity(hotel);
+  return (
+    <article
+      data-selected={hotel.isSelected ? "true" : "false"}
+      data-testid="primary-hotel-card"
+      className="vitrip-card rounded-2xl p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              hotel.isSelected
+                ? "bg-[#0066CC] text-white"
+                : "bg-[var(--vitrip-surface-subtle)] text-[var(--vitrip-text)]"
+            }`}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            {hotel.isSelected ? "Hotel principal" : "Hotel salvo"}
+          </span>
 
-  // Clean focused single-hotel view when there's only 1 hotel (the default happy path!)
-  if (options.length === 1) {
-    const hotel = options[0];
-    const isBusy = busyOptionId === hotel.id;
+          <h3 className="mt-3 text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
+            {hotel.hotelName}
+          </h3>
 
-    return (
-      <article
-        data-selected={hotel.isSelected ? "true" : "false"}
-        data-testid="primary-hotel-card"
-        className="vitrip-card rounded-2xl p-5 sm:p-6"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#0066CC] px-2.5 py-0.5 text-xs font-semibold text-white">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Hotel principal
-            </span>
+          {hotel.checkIn && hotel.checkOut ? (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
+              <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+              Check-in {formatTripDateRange(hotel.checkIn, hotel.checkOut)}
+            </p>
+          ) : null}
 
-            <h3 className="mt-3 text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
-              {hotel.hotelName}
-            </h3>
-
-            {hotel.checkIn && hotel.checkOut ? (
-              <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                Check-in {formatTripDateRange(hotel.checkIn, hotel.checkOut)}
-              </p>
-            ) : null}
-
-            {hotel.priceTotal !== null || hotel.mealPlan ? (
-              <p className="mt-1.5 text-sm font-semibold text-[var(--vitrip-accent-ink)] tabular-nums">
-                {hotel.priceTotal !== null
-                  ? formatCurrencyValue(hotel.priceTotal, hotel.currency)
-                  : ""}
-                {hotel.priceTotal !== null && hotel.mealPlan ? " · " : ""}
-                {hotel.mealPlan}
-              </p>
-            ) : null}
-          </div>
-
-          {onDelete ? (
-            <ConfirmActionButton
-              label={`Remover ${hotel.hotelName}`}
-              confirmLabel="Remover"
-              ariaLabel={`Remover hotel ${hotel.hotelName}`}
-              iconOnly
-              disabled={isBusy}
-              onConfirm={() => onDelete(hotel.id)}
-            />
+          {hotel.priceTotal !== null || hotel.mealPlan ? (
+            <p className="mt-1.5 text-sm font-semibold text-[var(--vitrip-accent-ink)] tabular-nums">
+              {hotel.priceTotal !== null
+                ? formatCurrencyValue(hotel.priceTotal, hotel.currency)
+                : ""}
+              {hotel.priceTotal !== null && hotel.mealPlan ? " · " : ""}
+              {hotel.mealPlan}
+            </p>
           ) : null}
         </div>
 
-        {hotel.address ? (
-          <div className="mt-3 border-t border-[var(--vitrip-divider)] pt-3">
-            <a
-              href={buildGoogleMapsUrl({
-                latitude: hotel.latitude,
-                longitude: hotel.longitude,
-                query: `${hotel.hotelName} ${hotel.address}`,
-              })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-start gap-1.5 text-sm font-medium text-[var(--vitrip-accent-ink)] hover:underline"
-            >
-              <MapPin
-                className="mt-0.5 h-4 w-4 shrink-0"
-                aria-hidden="true"
-              />
-              <span>{hotel.address}</span>
-            </a>
-          </div>
+        {onDelete ? (
+          <ConfirmActionButton
+            label={`Remover ${hotel.hotelName}`}
+            confirmLabel="Remover"
+            ariaLabel={`Remover hotel ${hotel.hotelName}`}
+            iconOnly
+            disabled={isBusy}
+            onConfirm={() => onDelete(hotel.id)}
+          />
         ) : null}
+      </div>
 
-        {hotel.notes ? (
-          <p className="mt-2.5 text-sm leading-relaxed text-[var(--vitrip-muted)]">
-            {hotel.notes}
-          </p>
-        ) : null}
+      {hotel.address ? (
+        <div className="mt-3 border-t border-[var(--vitrip-divider)] pt-3">
+          <a
+            href={buildGoogleMapsUrl({
+              query: hotel.hotelName,
+              city: hotelCity,
+              country,
+              latitude: hotel.latitude,
+              longitude: hotel.longitude,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-start gap-1.5 text-sm font-medium text-[var(--vitrip-accent-ink)] hover:underline"
+          >
+            <MapPin
+              className="mt-0.5 h-4 w-4 shrink-0"
+              aria-hidden="true"
+            />
+            <span>{hotel.address}</span>
+          </a>
+        </div>
+      ) : null}
 
-        {!hotel.isSelected ? (
-          <div className="mt-4">
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onSelect(hotel.id)}
-              className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
-            >
-              {isBusy ? "Definindo…" : "Definir como hotel principal"}
-            </button>
-          </div>
-        ) : null}
-      </article>
-    );
-  }
+      {hotel.notes ? (
+        <p className="mt-2.5 text-sm leading-relaxed text-[var(--vitrip-muted)]">
+          {hotel.notes}
+        </p>
+      ) : null}
 
-  // Comparison mode (2+ hotels — triggered optionally or via multi-hotel agency PDF)
+      {!hotel.isSelected ? (
+        <div className="mt-4">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onSelect(hotel.id)}
+            className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+          >
+            {isBusy ? "Definindo…" : "Definir como hotel principal"}
+          </button>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+function HotelComparisonGrid({
+  options,
+  country,
+  onSelect,
+  onDelete,
+  busyOptionId,
+}: {
+  options: HotelOption[];
+  country?: string;
+  onSelect: (optionId: string) => void;
+  onDelete?: (optionId: string) => void;
+  busyOptionId?: string | null;
+}) {
   return (
     <div
       data-testid="hotel-comparison-grid"
@@ -135,6 +151,7 @@ export function HotelOptionsBoard({
     >
       {options.map((option) => {
         const isBusy = busyOptionId === option.id;
+        const hotelCity = inferHotelCity(option);
         return (
           <article
             key={option.id}
@@ -197,9 +214,11 @@ export function HotelOptionsBoard({
                     {option.address ? (
                       <a
                         href={buildGoogleMapsUrl({
+                          query: option.hotelName,
+                          city: hotelCity,
+                          country,
                           latitude: option.latitude,
                           longitude: option.longitude,
-                          query: `${option.hotelName} ${option.address}`,
                         })}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -254,6 +273,108 @@ export function HotelOptionsBoard({
               ) : null}
             </div>
           </article>
+        );
+      })}
+    </div>
+  );
+}
+
+export function HotelOptionsBoard({
+  options,
+  country,
+  onSelect,
+  onDelete,
+  busyOptionId,
+}: HotelOptionsBoardProps) {
+  if (options.length === 0) {
+    return (
+      <div className="vitrip-card rounded-2xl border-dashed p-6 text-center">
+        <p className="text-sm text-[var(--vitrip-muted)]">
+          Nenhum hotel cadastrado ainda.
+        </p>
+      </div>
+    );
+  }
+
+  const groups = groupHotelsByStay(options);
+
+  // Single-destination trip: keep clean flat presentation without extra group chrome
+  if (groups.length <= 1) {
+    if (options.length === 1) {
+      return (
+        <SingleHotelCard
+          hotel={options[0]}
+          country={country}
+          onSelect={onSelect}
+          onDelete={onDelete}
+          isBusy={busyOptionId === options[0].id}
+        />
+      );
+    }
+
+    return (
+      <HotelComparisonGrid
+        options={options}
+        country={country}
+        onSelect={onSelect}
+        onDelete={onDelete}
+        busyOptionId={busyOptionId}
+      />
+    );
+  }
+
+  // Multi-destination / multi-stay trip: 1 selected hotel independently per city/stay group
+  return (
+    <div data-testid="hotel-stay-groups" className="space-y-6">
+      {groups.map((group) => {
+        const selected = group.options.find((h) => h.isSelected) ?? null;
+        return (
+          <section
+            key={group.key}
+            data-testid={`hotel-stay-group-${group.key}`}
+            aria-label={`Hospedagem em ${group.label}`}
+            className="space-y-3"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--vitrip-divider)] pb-2">
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <h3 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
+                  {group.label}
+                </h3>
+                {group.checkIn && group.checkOut ? (
+                  <span className="text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
+                    {formatTripDateRange(group.checkIn, group.checkOut)}
+                  </span>
+                ) : null}
+              </div>
+              {selected ? (
+                <span className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
+                  Principal: {selected.hotelName}
+                </span>
+              ) : (
+                <span className="text-xs text-[var(--vitrip-muted)]">
+                  Escolha 1 hotel para esta estadia
+                </span>
+              )}
+            </div>
+
+            {group.options.length === 1 ? (
+              <SingleHotelCard
+                hotel={group.options[0]}
+                country={country}
+                onSelect={onSelect}
+                onDelete={onDelete}
+                isBusy={busyOptionId === group.options[0].id}
+              />
+            ) : (
+              <HotelComparisonGrid
+                options={group.options}
+                country={country}
+                onSelect={onSelect}
+                onDelete={onDelete}
+                busyOptionId={busyOptionId}
+              />
+            )}
+          </section>
         );
       })}
     </div>
