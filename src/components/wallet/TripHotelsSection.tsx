@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { ChevronDown, Plus, X } from "lucide-react";
+import type { ExchangeRate } from "@/domain/travel-pulse";
 import type { HotelOption } from "@/domain/trip";
 import { addHotelOptionAction, type ActionResult } from "@/app/trips/actions";
 import {
@@ -18,6 +19,7 @@ interface TripHotelsSectionProps {
   tripEndDate: string;
   countryHint: string;
   options: HotelOption[];
+  exchangeRates?: ExchangeRate[];
   onSelect: (optionId: string) => void;
   onDelete: (optionId: string) => void;
   busyOptionId: string | null;
@@ -29,6 +31,7 @@ export function TripHotelsSection({
   tripEndDate,
   countryHint,
   options,
+  exchangeRates = [],
   onSelect,
   onDelete,
   busyOptionId,
@@ -91,6 +94,7 @@ export function TripHotelsSection({
         <HotelOptionsBoard
           options={options}
           country={countryHint}
+          exchangeRates={exchangeRates}
           onSelect={onSelect}
           onDelete={onDelete}
           busyOptionId={busyOptionId}

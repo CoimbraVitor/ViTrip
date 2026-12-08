@@ -7,10 +7,12 @@ import {
 import { getUserTripDetails } from "@/application/trip-use-cases";
 import type { TripAlert, TripDocument, TripEditorialSummary } from "@/domain/ai";
 import type { ItineraryDay } from "@/domain/itinerary";
+import type { ExchangeRate, TripWeatherSnapshot } from "@/domain/travel-pulse";
 import type { TravelerProfile } from "@/domain/traveler";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseAiRepository } from "@/infrastructure/supabase/ai-repository";
 import { SupabaseItineraryRepository } from "@/infrastructure/supabase/itinerary-repository";
+import { SupabaseTravelPulseReader } from "@/infrastructure/supabase/travel-pulse-repository";
 import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
 import { signOutAction } from "@/app/login/actions";
@@ -43,16 +45,27 @@ export default async function TripDetailPage({
   const itineraryRepo = new SupabaseItineraryRepository(supabase);
   const travelerRepo = new SupabaseTravelerRepository(supabase);
   const aiRepo = new SupabaseAiRepository(supabase);
+  const pulseReader = new SupabaseTravelPulseReader(supabase);
 
-  const [daysRes, linkedRes, allRes, alertsRes, docsRes, summaryRes] =
-    await Promise.allSettled([
-      listTripItinerary(itineraryRepo, user.id, id),
-      listTripTravelers(travelerRepo, user.id, id),
-      listUserTravelers(travelerRepo, user.id),
-      aiRepo.listAlerts(user.id, id),
-      aiRepo.listDocuments(user.id, id),
-      aiRepo.getEditorialSummary(user.id, id),
-    ]);
+  const [
+    daysRes,
+    linkedRes,
+    allRes,
+    alertsRes,
+    docsRes,
+    summaryRes,
+    ratesRes,
+    weatherRes,
+  ] = await Promise.allSettled([
+    listTripItinerary(itineraryRepo, user.id, id),
+    listTripTravelers(travelerRepo, user.id, id),
+    listUserTravelers(travelerRepo, user.id),
+    aiRepo.listAlerts(user.id, id),
+    aiRepo.listDocuments(user.id, id),
+    aiRepo.getEditorialSummary(user.id, id),
+    pulseReader.listExchangeRates(),
+    pulseReader.getTripWeather(user.id, id),
+  ]);
 
   const itineraryDays: ItineraryDay[] =
     daysRes.status === "fulfilled" ? daysRes.value : [];
@@ -66,6 +79,10 @@ export default async function TripDetailPage({
     docsRes.status === "fulfilled" ? docsRes.value : [];
   const editorialSummary: TripEditorialSummary | null =
     summaryRes.status === "fulfilled" ? summaryRes.value : null;
+  const exchangeRates: ExchangeRate[] =
+    ratesRes.status === "fulfilled" ? ratesRes.value : [];
+  const tripWeather: TripWeatherSnapshot | null =
+    weatherRes.status === "fulfilled" ? weatherRes.value : null;
 
   const phase2Warning =
     daysRes.status === "rejected" ||
@@ -90,6 +107,8 @@ export default async function TripDetailPage({
         alerts={alerts}
         documents={documents}
         initialSummary={editorialSummary}
+        exchangeRates={exchangeRates}
+        tripWeather={tripWeather}
         phase2Warning={phase2Warning}
       />
       <MobileBottomNav />

@@ -3,12 +3,15 @@ import { redirect } from "next/navigation";
 import { Building2, CalendarDays, ChevronRight, Plane } from "lucide-react";
 import { listUserTrips } from "@/application/trip-use-cases";
 import { formatTripDateRange, getSelectedHotel } from "@/domain/trip";
+import type { ExchangeRate } from "@/domain/travel-pulse";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
+import { SupabaseTravelPulseReader } from "@/infrastructure/supabase/travel-pulse-repository";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
 import { signOutAction } from "@/app/login/actions";
 import { deleteTripAction } from "@/app/trips/actions";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { ExchangeRatesStrip } from "@/components/pulse/ExchangeRatesStrip";
 import { NewTripForm } from "@/components/trips/NewTripForm";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 
@@ -29,11 +32,24 @@ export default async function TripsPage() {
   }
 
   let trips: Awaited<ReturnType<typeof listUserTrips>> = [];
+  let exchangeRates: ExchangeRate[] = [];
   let loadError: string | null = null;
 
   try {
     const repo = new SupabaseTripRepository(supabase);
-    trips = await listUserTrips(repo, user.id);
+    const pulseReader = new SupabaseTravelPulseReader(supabase);
+    const [tripsResult, ratesResult] = await Promise.allSettled([
+      listUserTrips(repo, user.id),
+      pulseReader.listExchangeRates(),
+    ]);
+    if (tripsResult.status === "fulfilled") {
+      trips = tripsResult.value;
+    } else {
+      throw tripsResult.reason;
+    }
+    if (ratesResult.status === "fulfilled") {
+      exchangeRates = ratesResult.value;
+    }
   } catch (err) {
     loadError =
       err instanceof Error
@@ -59,6 +75,12 @@ export default async function TripsPage() {
           </h1>
           <NewTripForm />
         </div>
+
+        {exchangeRates.length > 0 ? (
+          <div className="mt-5">
+            <ExchangeRatesStrip rates={exchangeRates} />
+          </div>
+        ) : null}
 
         {loadError ? (
           <div

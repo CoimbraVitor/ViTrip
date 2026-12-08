@@ -2,6 +2,7 @@
 
 import { CalendarDays, CheckCircle2, ChevronDown, MapPin } from "lucide-react";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
+import { convertToBrl, type ExchangeRate } from "@/domain/travel-pulse";
 import {
   buildGoogleMapsUrl,
   formatCurrencyValue,
@@ -14,6 +15,7 @@ import {
 interface HotelOptionsBoardProps {
   options: HotelOption[];
   country?: string;
+  exchangeRates?: ExchangeRate[];
   onSelect: (optionId: string) => void;
   onDelete?: (optionId: string) => void;
   busyOptionId?: string | null;
@@ -22,17 +24,20 @@ interface HotelOptionsBoardProps {
 function SingleHotelCard({
   hotel,
   country,
+  exchangeRates = [],
   onSelect,
   onDelete,
   isBusy,
 }: {
   hotel: HotelOption;
   country?: string;
+  exchangeRates?: ExchangeRate[];
   onSelect: (optionId: string) => void;
   onDelete?: (optionId: string) => void;
   isBusy: boolean;
 }) {
   const hotelCity = inferHotelCity(hotel);
+  const approxBrl = convertToBrl(hotel.priceTotal, hotel.currency, exchangeRates);
   return (
     <article
       data-selected={hotel.isSelected ? "true" : "false"}
@@ -68,6 +73,11 @@ function SingleHotelCard({
               {hotel.priceTotal !== null
                 ? formatCurrencyValue(hotel.priceTotal, hotel.currency)
                 : ""}
+              {approxBrl !== null ? (
+                <span className="ml-1.5 text-xs font-medium text-[var(--vitrip-muted)]">
+                  (≈ {formatCurrencyValue(approxBrl, "BRL")})
+                </span>
+              ) : null}
               {hotel.priceTotal !== null && hotel.mealPlan ? " · " : ""}
               {hotel.mealPlan}
             </p>
@@ -134,12 +144,14 @@ function SingleHotelCard({
 function HotelComparisonGrid({
   options,
   country,
+  exchangeRates = [],
   onSelect,
   onDelete,
   busyOptionId,
 }: {
   options: HotelOption[];
   country?: string;
+  exchangeRates?: ExchangeRate[];
   onSelect: (optionId: string) => void;
   onDelete?: (optionId: string) => void;
   busyOptionId?: string | null;
@@ -152,6 +164,11 @@ function HotelComparisonGrid({
       {options.map((option) => {
         const isBusy = busyOptionId === option.id;
         const hotelCity = inferHotelCity(option);
+        const approxBrl = convertToBrl(
+          option.priceTotal,
+          option.currency,
+          exchangeRates
+        );
         return (
           <article
             key={option.id}
@@ -189,9 +206,16 @@ function HotelComparisonGrid({
               ) : null}
 
               {option.priceTotal !== null ? (
-                <p className="mt-1.5 text-lg font-semibold text-[var(--vitrip-accent-ink)] tabular-nums">
-                  {formatCurrencyValue(option.priceTotal, option.currency)}
-                </p>
+                <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5 tabular-nums">
+                  <p className="text-lg font-semibold text-[var(--vitrip-accent-ink)]">
+                    {formatCurrencyValue(option.priceTotal, option.currency)}
+                  </p>
+                  {approxBrl !== null ? (
+                    <span className="text-xs font-medium text-[var(--vitrip-muted)]">
+                      ≈ {formatCurrencyValue(approxBrl, "BRL")}
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
 
               {option.mealPlan ? (
@@ -282,6 +306,7 @@ function HotelComparisonGrid({
 export function HotelOptionsBoard({
   options,
   country,
+  exchangeRates = [],
   onSelect,
   onDelete,
   busyOptionId,
@@ -305,6 +330,7 @@ export function HotelOptionsBoard({
         <SingleHotelCard
           hotel={options[0]}
           country={country}
+          exchangeRates={exchangeRates}
           onSelect={onSelect}
           onDelete={onDelete}
           isBusy={busyOptionId === options[0].id}
@@ -316,6 +342,7 @@ export function HotelOptionsBoard({
       <HotelComparisonGrid
         options={options}
         country={country}
+        exchangeRates={exchangeRates}
         onSelect={onSelect}
         onDelete={onDelete}
         busyOptionId={busyOptionId}
@@ -361,6 +388,7 @@ export function HotelOptionsBoard({
               <SingleHotelCard
                 hotel={group.options[0]}
                 country={country}
+                exchangeRates={exchangeRates}
                 onSelect={onSelect}
                 onDelete={onDelete}
                 isBusy={busyOptionId === group.options[0].id}
@@ -369,6 +397,7 @@ export function HotelOptionsBoard({
               <HotelComparisonGrid
                 options={group.options}
                 country={country}
+                exchangeRates={exchangeRates}
                 onSelect={onSelect}
                 onDelete={onDelete}
                 busyOptionId={busyOptionId}

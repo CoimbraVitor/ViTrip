@@ -109,6 +109,11 @@ erDiagram
 #### Fase 4 (`v0.4.0`) — Próxima Viagem & PWA
 - **`next_trip_suggestions`**: `id`, `user_id`, `traveler_ids` (`uuid[]`), `constraints` (JSONB: orçamento, sem carro, duração, etc.), `suggestions` (JSONB validado por Zod com 3 destinos, melhores datas e justificativa), `created_at`.
 
+#### Fase 6 — Daily Pulse (Keep-Alive Supabase, Câmbio & Cache Climático)
+- **`exchange_rates`**: `code` (`USD`, `EUR`, `GBP`, `UYU`, `ARS`, `CLP`, `JPY`), `base_currency` (`BRL`), `rate_to_brl`, `source` (`awesomeapi`, `open_er_api`, `mock`), `fetched_at`, `updated_at` — leitura autenticada via RLS (`auth.role() = 'authenticated'`), escrita exclusiva pelo cron server-side (`service_role`).
+- **`trip_weather_cache`**: `trip_id`, `user_id`, `destination`, `latitude`, `longitude`, `source`, `summary_text`, `has_severe_weather`, `daily_forecast` (JSONB), `fetched_at`, `updated_at` — RLS estrito por `auth.uid() = user_id`, atualizado diariamente para viagens ativas ou iniciando em até 15 dias via Open-Meteo (zero API key, zero tokens de IA).
+- **Agendamento (`vercel.json`)**: Cron diário (`0 11 * * *`) chamando `GET /api/cron/daily-pulse` autenticado via `Authorization: Bearer <CRON_SECRET>` (`netlify.toml` preservado como fallback de hospedagem).
+
 ---
 
 ## 4. Fluxos Críticos de Engenharia

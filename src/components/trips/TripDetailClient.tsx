@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronDown, FileUp, Plus, Upload } from "lucide-react";
 import type { TripAlert, TripDocument, TripEditorialSummary } from "@/domain/ai";
 import type { ItineraryDay } from "@/domain/itinerary";
+import type { ExchangeRate, TripWeatherSnapshot } from "@/domain/travel-pulse";
 import type { TravelerProfile } from "@/domain/traveler";
 import {
   formatTripDateRange,
@@ -64,6 +65,8 @@ interface TripDetailClientProps {
   alerts: TripAlert[];
   documents: TripDocument[];
   initialSummary?: TripEditorialSummary | null;
+  exchangeRates?: ExchangeRate[];
+  tripWeather?: TripWeatherSnapshot | null;
   phase2Warning?: string | null;
 }
 
@@ -75,6 +78,8 @@ export function TripDetailClient({
   alerts,
   documents,
   initialSummary = null,
+  exchangeRates = [],
+  tripWeather = null,
   phase2Warning,
 }: TripDetailClientProps) {
   const router = useRouter();
@@ -404,6 +409,7 @@ export function TripDetailClient({
             hasHotel={trip.hotelOptions.length > 0}
             days={effectiveDays}
             summary={summary}
+            weather={tripWeather}
             generating={generatingFromSummary}
             generateError={summaryGenerateError}
             generateNote={summaryGenerateNote}
@@ -589,6 +595,7 @@ export function TripDetailClient({
             tripEndDate={trip.endDate}
             countryHint={trip.country || trip.destination}
             options={trip.hotelOptions}
+            exchangeRates={exchangeRates}
             onSelect={handleSelectHotel}
             onDelete={handleDeleteHotel}
             busyOptionId={busyOptionId}

@@ -50,7 +50,9 @@ import { DemoRagChatCard } from "@/components/demo/DemoRagChatCard";
 import { NextTripPanel } from "@/components/next-trip/NextTripPanel";
 import { AlertPillarCard } from "@/components/ai/AlertPillarCard";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
+import { ExchangeRatesStrip } from "@/components/pulse/ExchangeRatesStrip";
 import { useOfflineWalletSync } from "@/components/pwa/use-offline-wallet-sync";
+import { DEMO_EXCHANGE_RATES, DEMO_TRIP_WEATHER } from "@/mocks/demo-pulse";
 
 type DemoTab =
   | "summary"
@@ -471,22 +473,29 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         {/* Tab Content */}
         <div className="mt-6">
           {activeTab === "summary" ? (
-            <TripSummaryTab
-              destination={liveTrip.destination}
-              country={liveTrip.country}
-              startDate={liveTrip.startDate}
-              endDate={liveTrip.endDate}
-              hasHotel={hotelOptions.length > 0}
-              days={demoDays}
-              summary={demoSummary}
-              generating={generatingDay}
-              onGenerate={handleDemoGenerateDay}
-              onOpenMapDay={(dayNum) => {
-                setSelectedDay(dayNum);
-                setActiveTab("itinerary");
-              }}
-              onAddHotel={() => setActiveTab("hotels")}
-            />
+            <div className="space-y-4">
+              <ExchangeRatesStrip
+                rates={DEMO_EXCHANGE_RATES}
+                label="Câmbio de referência (demo)"
+              />
+              <TripSummaryTab
+                destination={liveTrip.destination}
+                country={liveTrip.country}
+                startDate={liveTrip.startDate}
+                endDate={liveTrip.endDate}
+                hasHotel={hotelOptions.length > 0}
+                days={demoDays}
+                summary={demoSummary}
+                weather={DEMO_TRIP_WEATHER}
+                generating={generatingDay}
+                onGenerate={handleDemoGenerateDay}
+                onOpenMapDay={(dayNum) => {
+                  setSelectedDay(dayNum);
+                  setActiveTab("itinerary");
+                }}
+                onAddHotel={() => setActiveTab("hotels")}
+              />
+            </div>
           ) : null}
 
           {activeTab === "wallet" ? (
@@ -501,6 +510,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
               <HotelOptionsBoard
                 options={hotelOptions}
                 country={liveTrip.country}
+                exchangeRates={DEMO_EXCHANGE_RATES}
                 onSelect={handleSelectHotel}
                 onDelete={handleDemoDeleteHotel}
               />

@@ -2,12 +2,14 @@
 
 import { ChevronRight, Loader2, Plus, Route } from "lucide-react";
 import type { TripEditorialSummary } from "@/domain/ai";
+import type { TripWeatherSnapshot } from "@/domain/travel-pulse";
 import { formatTripDateRange } from "@/domain/trip";
 import type { ItineraryDayView } from "@/components/itinerary/DayItineraryMapView";
 import {
   AiErrorCallout,
   type UiAiError,
 } from "@/components/ai/AiErrorCallout";
+import { TripWeatherCard } from "@/components/pulse/TripWeatherCard";
 
 interface TripSummaryTabProps {
   destination: string;
@@ -17,6 +19,7 @@ interface TripSummaryTabProps {
   hasHotel: boolean;
   days: ItineraryDayView[];
   summary: TripEditorialSummary | null;
+  weather?: TripWeatherSnapshot | null;
   generating?: boolean;
   generateError?: UiAiError | null;
   generateNote?: string | null;
@@ -57,6 +60,7 @@ export function TripSummaryTab({
   hasHotel,
   days,
   summary,
+  weather = null,
   generating = false,
   generateError = null,
   generateNote = null,
@@ -80,6 +84,7 @@ export function TripSummaryTab({
   if (!hasPersistedSummary && totalAttractions === 0) {
     return (
       <div className="space-y-4">
+        {weather ? <TripWeatherCard weather={weather} /> : null}
         <section
           aria-labelledby="summary-empty-heading"
           data-testid="trip-summary-empty"
@@ -182,6 +187,8 @@ export function TripSummaryTab({
           retrying={generating}
         />
       ) : null}
+
+      {weather ? <TripWeatherCard weather={weather} /> : null}
 
       {/* Single cohesive editorial surface with hairline dividers (no nested cards, 68ch reading measure) */}
       <article
