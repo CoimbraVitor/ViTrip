@@ -1,3 +1,5 @@
+import { inferHotelCity } from "./trip";
+
 export const TRACKED_CURRENCIES = [
   { code: "USD", label: "Dólar", symbol: "US$" },
   { code: "EUR", label: "Euro", symbol: "€" },
@@ -140,14 +142,17 @@ export interface TripWeatherSourceCandidate {
   endDate: string;
   status: string;
   hotelOptions: ReadonlyArray<{
+    city?: string;
+    address?: string;
+    checkIn?: string | null;
     latitude: number | null;
     longitude: number | null;
     isSelected: boolean;
   }>;
 }
 
-function normalizeDestinationKey(destination: string, country: string): string {
-  return `${destination}|${country}`
+function normalizeCityKey(value: string): string {
+  return value
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -156,65 +161,234 @@ function normalizeDestinationKey(destination: string, country: string): string {
 }
 
 /**
- * Selects up to `maxTargets` unique trip destinations for the dashboard weather pulse.
- * Prioritizes active/upcoming trips (planning/confirmed) sorted by nearest start date,
- * falling back to recent completed trips if none are active.
+ * Splits composite destination strings like "Montevidéu e Punta del Este",
+ * "Lisboa & Sintra", or "Montevideo/Punta" into individual city names.
+ */
+export function splitCompositeDestinations(destination: string): string[] {
+  const cleaned = destination.trim();
+  if (!cleaned) return [];
+  const parts = cleaned
+    .split(/\s*(?:\/|&|\+|;|–|—|,)\s*|\s+(?:e|and|y)\s+/i)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 2);
+  return parts.length > 0 ? parts : [cleaned];
+}
+
+function extractCityCoordsFromHotels(
+  hotels: TripWeatherSourceCandidate["hotelOptions"],
+  cityKey: string
+): { latitude: number | null; longitude: number | null } {
+  const matching = hotels.filter((h) => {
+    const inferred = inferHotelCity(h);
+    return inferred && normalizeCityKey(inferred) === cityKey;
+  });
+  const pool = matching.length > 0 ? matching : [];
+  const selected = pool.find(
+    (h) =>
+      h.isSelected &&
+      h.latitude !== null &&
+      h.longitude !== null &&
+      Number.isFinite(h.latitude) &&
+      Number.isFinite(h.longitude)
+  );
+  const any = pool.find(
+    (h) =>
+      h.latitude !== null &&
+      h.longitude !== null &&
+      Number.isFinite(h.latitude) &&
+      Number.isFinite(h.longitude)
+  );
+  return {
+    latitude: selected?.latitude ?? any?.latitude ?? null,
+    longitude: selected?.longitude ?? any?.longitude ?? null,
+  };
+}
+
+function extractCitiesForTrip(
+  trip: TripWeatherSourceCandidate
+): Array<{ name: string; latitude: number | null; longitude: number | null }> {
+  // 1. Prefer distinct stay cities inferred from hotel options (ordered chronologically by check-in)
+  const hotelCityMap = new Map<
+    string,
+    {
+      name: string;
+      earliestCheckIn: string;
+      latitude: number | null;
+      longitude: number | null;
+    }
+  >();
+
+  for (const hotel of trip.hotelOptions) {
+    const cityName = inferHotelCity(hotel);
+    if (!cityName) continue;
+    const key = normalizeCityKey(cityName);
+    const hasCoords =
+      hotel.latitude !== null &&
+      hotel.longitude !== null &&
+      Number.isFinite(hotel.latitude) &&
+      Number.isFinite(hotel.longitude);
+    const checkIn = hotel.checkIn ?? "9999-12-31";
+    const existing = hotelCityMap.get(key);
+    if (!existing) {
+      hotelCityMap.set(key, {
+        name: cityName,
+        earliestCheckIn: checkIn,
+        latitude: hasCoords ? hotel.latitude : null,
+        longitude: hasCoords ? hotel.longitude : null,
+      });
+    } else {
+      if (checkIn < existing.earliestCheckIn) {
+        existing.earliestCheckIn = checkIn;
+      }
+      if (hasCoords && (hotel.isSelected || existing.latitude === null)) {
+        existing.latitude = hotel.latitude;
+        existing.longitude = hotel.longitude;
+      }
+    }
+  }
+
+  if (hotelCityMap.size >= 2) {
+    return Array.from(hotelCityMap.values())
+      .sort((a, b) => a.earliestCheckIn.localeCompare(b.earliestCheckIn))
+      .map(({ name, latitude, longitude }) => ({ name, latitude, longitude }));
+  }
+
+  // 2. Otherwise split composite destination strings ("Montevidéu e Punta del Este", "Lisboa & Sintra")
+  const splitParts = splitCompositeDestinations(trip.destination);
+  return splitParts.map((part) => {
+    const key = normalizeCityKey(part);
+    const matchedCoords = extractCityCoordsFromHotels(trip.hotelOptions, key);
+    if (
+      matchedCoords.latitude !== null &&
+      matchedCoords.longitude !== null
+    ) {
+      return { name: part, ...matchedCoords };
+    }
+    // Single-destination trip: use selected/any hotel coords even if hotel city text differs slightly
+    if (splitParts.length === 1) {
+      const selected = trip.hotelOptions.find(
+        (h) =>
+          h.isSelected &&
+          h.latitude !== null &&
+          h.longitude !== null &&
+          Number.isFinite(h.latitude) &&
+          Number.isFinite(h.longitude)
+      );
+      const any = trip.hotelOptions.find(
+        (h) =>
+          h.latitude !== null &&
+          h.longitude !== null &&
+          Number.isFinite(h.latitude) &&
+          Number.isFinite(h.longitude)
+      );
+      return {
+        name: part,
+        latitude: selected?.latitude ?? any?.latitude ?? null,
+        longitude: selected?.longitude ?? any?.longitude ?? null,
+      };
+    }
+    return { name: part, latitude: null, longitude: null };
+  });
+}
+
+/**
+ * Selects up to `maxTargets` unique trip destinations prioritized by proximity to `todayIso`:
+ * 1) Ongoing trips (startDate <= today <= endDate)
+ * 2) Upcoming trips (startDate > today, nearest startDate first)
+ * 3) Recently completed/past trips (most recent endDate first)
+ * Automatically extracts individual cities from multi-city stays and composite destinations.
  */
 export function selectWeatherTargetsFromTrips(
   trips: readonly TripWeatherSourceCandidate[],
-  maxTargets = 4
+  maxTargets = 4,
+  todayIso = new Date().toISOString().slice(0, 10)
 ): WeatherLocationTarget[] {
   if (trips.length === 0) return [];
 
-  const active = trips
-    .filter((t) => t.status !== "completed")
-    .sort((a, b) => a.startDate.localeCompare(b.startDate));
-  const completed = trips
-    .filter((t) => t.status === "completed")
+  const upcomingOrActive = trips
+    .filter((t) => t.status !== "completed" && t.endDate >= todayIso)
+    .sort((a, b) => {
+      const aOngoing = a.startDate <= todayIso ? 0 : 1;
+      const bOngoing = b.startDate <= todayIso ? 0 : 1;
+      if (aOngoing !== bOngoing) return aOngoing - bOngoing;
+      return a.startDate.localeCompare(b.startDate);
+    });
+
+  const pastOrCompleted = trips
+    .filter((t) => t.status === "completed" || t.endDate < todayIso)
     .sort((a, b) => b.endDate.localeCompare(a.endDate));
 
-  const ordered = active.length > 0 ? [...active, ...completed] : completed;
+  const ordered = [...upcomingOrActive, ...pastOrCompleted];
   const seen = new Set<string>();
   const targets: WeatherLocationTarget[] = [];
 
   for (const trip of ordered) {
-    const name = trip.destination.trim();
-    if (!name) continue;
     const country = trip.country.trim();
-    const key = normalizeDestinationKey(name, country);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const cities = extractCitiesForTrip(trip);
 
-    const selectedHotel = trip.hotelOptions.find(
-      (h) =>
-        h.isSelected &&
-        h.latitude !== null &&
-        h.longitude !== null &&
-        Number.isFinite(h.latitude) &&
-        Number.isFinite(h.longitude)
-    );
-    const anyHotel = trip.hotelOptions.find(
-      (h) =>
-        h.latitude !== null &&
-        h.longitude !== null &&
-        Number.isFinite(h.latitude) &&
-        Number.isFinite(h.longitude)
-    );
+    for (const city of cities) {
+      const key = normalizeCityKey(city.name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
 
-    targets.push({
-      id: `trip-${trip.id}`,
-      name,
-      country,
-      latitude: selectedHotel?.latitude ?? anyHotel?.latitude ?? null,
-      longitude: selectedHotel?.longitude ?? anyHotel?.longitude ?? null,
-      kind: "trip",
-      tripId: trip.id,
-    });
+      targets.push({
+        id: `trip-${trip.id}-${key.replace(/[^a-z0-9]+/g, "-")}`,
+        name: city.name,
+        country,
+        latitude: city.latitude,
+        longitude: city.longitude,
+        kind: "trip",
+        tripId: trip.id,
+      });
 
-    if (targets.length >= maxTargets) break;
+      if (targets.length >= maxTargets) return targets;
+    }
   }
 
   return targets;
+}
+
+/**
+ * Fills any remaining slots up to `maxSlots` with featured world cities,
+ * avoiding duplicates with destinations already covered by the user's trips.
+ */
+export function backfillWorldWeatherTargets(
+  tripTargets: readonly WeatherLocationTarget[],
+  maxSlots = 4
+): WeatherLocationTarget[] {
+  const result = tripTargets.slice(0, maxSlots);
+  if (result.length >= maxSlots) return result;
+
+  const seen = new Set(result.map((t) => normalizeCityKey(t.name)));
+  for (const worldCity of FEATURED_WORLD_CITIES) {
+    const key = normalizeCityKey(worldCity.name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(worldCity);
+    if (result.length >= maxSlots) break;
+  }
+
+  return result;
+}
+
+export function backfillWorldWeatherSpots(
+  spots: readonly LiveWeatherSpot[],
+  worldFallbackSpots: readonly LiveWeatherSpot[],
+  maxSlots = 4
+): LiveWeatherSpot[] {
+  const result = spots.slice(0, maxSlots);
+  if (result.length >= maxSlots) return result;
+
+  const seen = new Set(result.map((s) => normalizeCityKey(s.name)));
+  for (const candidate of worldFallbackSpots) {
+    const key = normalizeCityKey(candidate.name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(candidate);
+    if (result.length >= maxSlots) break;
+  }
+
+  return result;
 }
 
 export interface TripWeatherSnapshot {

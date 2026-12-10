@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import {
   FEATURED_WORLD_CITIES,
   addUtcDays,
+  backfillWorldWeatherTargets,
   convertToBrl,
   formatExchangeRateBrl,
   isTripWithinWeatherHorizon,
   selectWeatherTargetsFromTrips,
+  splitCompositeDestinations,
   type ExchangeRate,
 } from "./travel-pulse";
 
@@ -71,56 +73,143 @@ test("isTripWithinWeatherHorizon selects active and next-15-days trips only", ()
   );
 });
 
-test("selectWeatherTargetsFromTrips prioritizes upcoming trips, deduplicates destinations, and picks selected hotel coords", () => {
-  assert.equal(FEATURED_WORLD_CITIES.length, 4);
-  assert.deepEqual(selectWeatherTargetsFromTrips([]), []);
-
-  const targets = selectWeatherTargetsFromTrips([
-    {
-      id: "t-old",
-      destination: "Roma",
-      country: "Itália",
-      startDate: "2025-05-01",
-      endDate: "2025-05-08",
-      status: "completed",
-      hotelOptions: [],
-    },
-    {
-      id: "t-later",
-      destination: "Montevidéu",
-      country: "Uruguai",
-      startDate: "2027-03-10",
-      endDate: "2027-03-15",
-      status: "planning",
-      hotelOptions: [
-        { latitude: -34.9011, longitude: -56.1645, isSelected: false },
-        { latitude: -34.918, longitude: -56.152, isSelected: true },
-      ],
-    },
-    {
-      id: "t-soon",
-      destination: "Lisboa",
-      country: "Portugal",
-      startDate: "2026-12-20",
-      endDate: "2026-12-26",
-      status: "confirmed",
-      hotelOptions: [],
-    },
-    {
-      id: "t-dup",
-      destination: "lisboa",
-      country: "Portugal",
-      startDate: "2027-04-01",
-      endDate: "2027-04-05",
-      status: "planning",
-      hotelOptions: [],
-    },
+test("splitCompositeDestinations splits multi-city strings without breaking single multi-word cities", () => {
+  assert.deepEqual(splitCompositeDestinations("Montevidéu e Punta del Este"), [
+    "Montevidéu",
+    "Punta del Este",
   ]);
+  assert.deepEqual(splitCompositeDestinations("Montevideo/Punta del Este"), [
+    "Montevideo",
+    "Punta del Este",
+  ]);
+  assert.deepEqual(splitCompositeDestinations("Lisboa & Sintra"), [
+    "Lisboa",
+    "Sintra",
+  ]);
+  assert.deepEqual(splitCompositeDestinations("Rio de Janeiro"), [
+    "Rio de Janeiro",
+  ]);
+});
 
-  assert.equal(targets.length, 3);
-  assert.equal(targets[0].name, "Lisboa");
-  assert.equal(targets[0].tripId, "t-soon");
-  assert.equal(targets[1].name, "Montevidéu");
-  assert.equal(targets[1].latitude, -34.918);
-  assert.equal(targets[2].name, "Roma");
+test("selectWeatherTargetsFromTrips extracts multi-city stays, prioritizes nearest upcoming trips (>4 destinations), and backfills world cities to 4 slots", () => {
+  assert.equal(FEATURED_WORLD_CITIES.length, 4);
+  assert.deepEqual(selectWeatherTargetsFromTrips([], 4, "2026-12-09"), []);
+
+  // Case 1: 1 multi-city trip (Montevidéu + Punta del Este) -> 2 trip targets + 2 world backfill = 4
+  const uyTripTargets = selectWeatherTargetsFromTrips(
+    [
+      {
+        id: "t-uy",
+        destination: "Montevidéu e Punta del Este",
+        country: "Uruguai",
+        startDate: "2027-01-15",
+        endDate: "2027-01-22",
+        status: "planning",
+        hotelOptions: [
+          {
+            city: "Punta del Este",
+            checkIn: "2027-01-19",
+            latitude: null,
+            longitude: null,
+            isSelected: true,
+          },
+          {
+            city: "Montevidéu",
+            checkIn: "2027-01-15",
+            latitude: null,
+            longitude: null,
+            isSelected: true,
+          },
+        ],
+      },
+    ],
+    4,
+    "2026-12-09"
+  );
+
+  assert.deepEqual(
+    uyTripTargets.map((t) => t.name),
+    ["Montevidéu", "Punta del Este"]
+  );
+
+  const filled = backfillWorldWeatherTargets(uyTripTargets, 4);
+  assert.deepEqual(
+    filled.map((t) => `${t.name}:${t.kind}`),
+    [
+      "Montevidéu:trip",
+      "Punta del Este:trip",
+      "Lisboa:world",
+      "Paris:world",
+    ]
+  );
+
+  // Case 2: > 4 destinations across multiple trips -> picks 4 nearest by date (ongoing -> nearest upcoming)
+  const manyTargets = selectWeatherTargetsFromTrips(
+    [
+      {
+        id: "t-far",
+        destination: "Tóquio e Quioto",
+        country: "Japão",
+        startDate: "2027-10-01",
+        endDate: "2027-10-14",
+        status: "planning",
+        hotelOptions: [],
+      },
+      {
+        id: "t-past",
+        destination: "Buenos Aires",
+        country: "Argentina",
+        startDate: "2026-05-01",
+        endDate: "2026-05-06",
+        status: "completed",
+        hotelOptions: [],
+      },
+      {
+        id: "t-soon",
+        destination: "Montevidéu e Punta del Este",
+        country: "Uruguai",
+        startDate: "2026-12-20",
+        endDate: "2026-12-27",
+        status: "confirmed",
+        hotelOptions: [],
+      },
+      {
+        id: "t-next",
+        destination: "Lisboa, Sintra e Porto",
+        country: "Portugal",
+        startDate: "2027-02-10",
+        endDate: "2027-02-20",
+        status: "planning",
+        hotelOptions: [],
+      },
+    ],
+    4,
+    "2026-12-09"
+  );
+
+  assert.deepEqual(
+    manyTargets.map((t) => t.name),
+    ["Montevidéu", "Punta del Este", "Lisboa", "Sintra"]
+  );
+
+  // Case 3: World backfill skips duplicate Lisboa
+  const lisboaOnly = selectWeatherTargetsFromTrips(
+    [
+      {
+        id: "t-pt",
+        destination: "Lisboa",
+        country: "Portugal",
+        startDate: "2027-03-01",
+        endDate: "2027-03-06",
+        status: "planning",
+        hotelOptions: [],
+      },
+    ],
+    4,
+    "2026-12-09"
+  );
+  assert.deepEqual(
+    backfillWorldWeatherTargets(lisboaOnly, 4).map((t) => t.name),
+    ["Lisboa", "Paris", "Nova York", "Tóquio"]
+  );
 });

@@ -5,6 +5,8 @@ import { listUserTrips } from "@/application/trip-use-cases";
 import { formatTripDateRange, getSelectedHotel } from "@/domain/trip";
 import {
   FEATURED_WORLD_CITIES,
+  backfillWorldWeatherSpots,
+  backfillWorldWeatherTargets,
   selectWeatherTargetsFromTrips,
   type ExchangeRate,
   type LiveWeatherSpot,
@@ -62,17 +64,22 @@ export default async function TripsPage() {
     }
 
     const tripTargets = selectWeatherTargetsFromTrips(trips, 4);
+    const combinedTargets = backfillWorldWeatherTargets(tripTargets, 4);
     const isMock = isMockAiEnabled();
-    if (tripTargets.length > 0) {
-      weatherMode = "trip";
-      weatherSpots = await fetchLiveWeatherSpots(tripTargets, { isMock });
-    }
-    if (weatherSpots.length === 0) {
-      weatherMode = "world";
-      weatherSpots = await fetchLiveWeatherSpots(FEATURED_WORLD_CITIES, {
+
+    weatherSpots = await fetchLiveWeatherSpots(combinedTargets, { isMock });
+
+    // If any trip destination couldn't be geocoded, backfill remaining slots with world cities
+    if (weatherSpots.length < 4) {
+      const worldFallback = await fetchLiveWeatherSpots(FEATURED_WORLD_CITIES, {
         isMock,
       });
+      weatherSpots = backfillWorldWeatherSpots(weatherSpots, worldFallback, 4);
     }
+
+    weatherMode = weatherSpots.some((spot) => spot.kind === "trip")
+      ? "trip"
+      : "world";
   } catch (err) {
     loadError =
       err instanceof Error

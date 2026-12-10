@@ -1,7 +1,8 @@
 import { resolvePortugueseCountryName } from "@/domain/countries";
-import type {
-  LiveWeatherSpot,
-  WeatherLocationTarget,
+import {
+  splitCompositeDestinations,
+  type LiveWeatherSpot,
+  type WeatherLocationTarget,
 } from "@/domain/travel-pulse";
 
 interface OpenMeteoCurrentDailyResponse {
@@ -140,15 +141,20 @@ async function resolveTargetCoordinates(
     };
   }
 
-  // Try full "destination, country" first, then destination alone (handles composite names like "Lisboa & Sintra")
+  // Try "city, country", then bare city name, then first segment if still composite
   const primaryQuery = [target.name, target.country].filter(Boolean).join(", ");
-  const fallbackCity = target.name.split(/[&,–-]/)[0]?.trim() || target.name;
+  const bareCity = target.name.trim();
+  const firstPart = splitCompositeDestinations(bareCity)[0] ?? bareCity;
 
-  const geo =
-    (await geocodeCityOpenMeteo(primaryQuery)) ??
-    (fallbackCity !== primaryQuery
-      ? await geocodeCityOpenMeteo(fallbackCity)
-      : null);
+  const candidates = Array.from(
+    new Set([primaryQuery, bareCity, firstPart].filter(Boolean))
+  );
+
+  let geo: Awaited<ReturnType<typeof geocodeCityOpenMeteo>> = null;
+  for (const candidate of candidates) {
+    geo = await geocodeCityOpenMeteo(candidate);
+    if (geo) break;
+  }
 
   if (!geo) return null;
 

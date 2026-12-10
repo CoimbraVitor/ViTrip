@@ -190,14 +190,17 @@ export function WeatherPulseStrip({
     }
   }
 
-  // Merge manual spot first (avoiding exact duplicate with an initial spot)
+  // Merge manual spot first, preserving all trip spots and trimming world backfill to keep a clean 4-card grid
   const visibleSpots: LiveWeatherSpot[] = manualSpot
-    ? [
-        manualSpot,
-        ...initialSpots.filter(
+    ? (() => {
+        const rest = initialSpots.filter(
           (s) => s.name.toLowerCase() !== manualSpot.name.toLowerCase()
-        ),
-      ]
+        );
+        const tripsOnly = rest.filter((s) => s.kind === "trip");
+        const worldOnly = rest.filter((s) => s.kind !== "trip");
+        const neededWorld = Math.max(0, 4 - 1 - tripsOnly.length);
+        return [manualSpot, ...tripsOnly, ...worldOnly.slice(0, neededWorld)];
+      })()
     : initialSpots;
 
   const gridClass =
@@ -344,7 +347,7 @@ export function WeatherPulseStrip({
                           Manual
                         </span>
                       ) : spot.kind === "trip" ? (
-                        <span className="shrink-0 rounded-full bg-[var(--vitrip-surface-subtle)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--vitrip-muted)]">
+                        <span className="shrink-0 rounded-full bg-[var(--vitrip-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--vitrip-accent-ink)]">
                           Viagem
                         </span>
                       ) : null}
