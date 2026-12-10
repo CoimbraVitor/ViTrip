@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  FEATURED_WORLD_CITIES,
   addUtcDays,
   convertToBrl,
   formatExchangeRateBrl,
   isTripWithinWeatherHorizon,
+  selectWeatherTargetsFromTrips,
   type ExchangeRate,
 } from "./travel-pulse";
 
@@ -67,4 +69,58 @@ test("isTripWithinWeatherHorizon selects active and next-15-days trips only", ()
     isTripWithinWeatherHorizon("2026-12-28", "2027-01-03", "2026-12-08"),
     false
   );
+});
+
+test("selectWeatherTargetsFromTrips prioritizes upcoming trips, deduplicates destinations, and picks selected hotel coords", () => {
+  assert.equal(FEATURED_WORLD_CITIES.length, 4);
+  assert.deepEqual(selectWeatherTargetsFromTrips([]), []);
+
+  const targets = selectWeatherTargetsFromTrips([
+    {
+      id: "t-old",
+      destination: "Roma",
+      country: "Itália",
+      startDate: "2025-05-01",
+      endDate: "2025-05-08",
+      status: "completed",
+      hotelOptions: [],
+    },
+    {
+      id: "t-later",
+      destination: "Montevidéu",
+      country: "Uruguai",
+      startDate: "2027-03-10",
+      endDate: "2027-03-15",
+      status: "planning",
+      hotelOptions: [
+        { latitude: -34.9011, longitude: -56.1645, isSelected: false },
+        { latitude: -34.918, longitude: -56.152, isSelected: true },
+      ],
+    },
+    {
+      id: "t-soon",
+      destination: "Lisboa",
+      country: "Portugal",
+      startDate: "2026-12-20",
+      endDate: "2026-12-26",
+      status: "confirmed",
+      hotelOptions: [],
+    },
+    {
+      id: "t-dup",
+      destination: "lisboa",
+      country: "Portugal",
+      startDate: "2027-04-01",
+      endDate: "2027-04-05",
+      status: "planning",
+      hotelOptions: [],
+    },
+  ]);
+
+  assert.equal(targets.length, 3);
+  assert.equal(targets[0].name, "Lisboa");
+  assert.equal(targets[0].tripId, "t-soon");
+  assert.equal(targets[1].name, "Montevidéu");
+  assert.equal(targets[1].latitude, -34.918);
+  assert.equal(targets[2].name, "Roma");
 });

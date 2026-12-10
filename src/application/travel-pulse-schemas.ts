@@ -44,6 +44,26 @@ export const dailyWeatherPointSchema = z.object({
 
 export const dailyForecastArraySchema = z.array(dailyWeatherPointSchema);
 
+export const weatherQueryParamsSchema = z
+  .object({
+    q: z.string().trim().min(2).max(120).optional(),
+    lat: z.coerce.number().min(-90).max(90).optional(),
+    lon: z.coerce.number().min(-180).max(180).optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+    country: z.string().trim().max(80).optional(),
+  })
+  .refine(
+    (v) =>
+      Boolean(v.q) ||
+      (typeof v.lat === "number" &&
+        Number.isFinite(v.lat) &&
+        typeof v.lon === "number" &&
+        Number.isFinite(v.lon)),
+    {
+      message: "Informe uma cidade (q) ou coordenadas válidas (lat/lon).",
+    }
+  );
+
 export function parseAwesomeApiRates(
   payload: unknown,
   fetchedAt: string

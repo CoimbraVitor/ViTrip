@@ -51,8 +51,13 @@ import { NextTripPanel } from "@/components/next-trip/NextTripPanel";
 import { AlertPillarCard } from "@/components/ai/AlertPillarCard";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { ExchangeRatesStrip } from "@/components/pulse/ExchangeRatesStrip";
+import { WeatherPulseStrip } from "@/components/pulse/WeatherPulseStrip";
 import { useOfflineWalletSync } from "@/components/pwa/use-offline-wallet-sync";
-import { DEMO_EXCHANGE_RATES, DEMO_TRIP_WEATHER } from "@/mocks/demo-pulse";
+import {
+  DEMO_EXCHANGE_RATES,
+  DEMO_LIVE_WEATHER_SPOTS,
+  DEMO_TRIP_WEATHER,
+} from "@/mocks/demo-pulse";
 
 type DemoTab =
   | "summary"
@@ -474,10 +479,17 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         <div className="mt-6">
           {activeTab === "summary" ? (
             <div className="space-y-4">
-              <ExchangeRatesStrip
-                rates={DEMO_EXCHANGE_RATES}
-                label="Câmbio de referência (demo)"
-              />
+              <div className="space-y-3">
+                <ExchangeRatesStrip
+                  rates={DEMO_EXCHANGE_RATES}
+                  label="Câmbio de referência (demo)"
+                />
+                <WeatherPulseStrip
+                  initialSpots={DEMO_LIVE_WEATHER_SPOTS}
+                  mode="trip"
+                  title="Clima no destino (demo)"
+                />
+              </div>
               <TripSummaryTab
                 destination={liveTrip.destination}
                 country={liveTrip.country}

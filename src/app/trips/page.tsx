@@ -3,15 +3,23 @@ import { redirect } from "next/navigation";
 import { Building2, CalendarDays, ChevronRight, Plane } from "lucide-react";
 import { listUserTrips } from "@/application/trip-use-cases";
 import { formatTripDateRange, getSelectedHotel } from "@/domain/trip";
-import type { ExchangeRate } from "@/domain/travel-pulse";
+import {
+  FEATURED_WORLD_CITIES,
+  selectWeatherTargetsFromTrips,
+  type ExchangeRate,
+  type LiveWeatherSpot,
+} from "@/domain/travel-pulse";
+import { isMockAiEnabled } from "@/infrastructure/ai/resolve-ai-config";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseTravelPulseReader } from "@/infrastructure/supabase/travel-pulse-repository";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
+import { fetchLiveWeatherSpots } from "@/infrastructure/weather/live-weather-client";
 import { signOutAction } from "@/app/login/actions";
 import { deleteTripAction } from "@/app/trips/actions";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { ExchangeRatesStrip } from "@/components/pulse/ExchangeRatesStrip";
+import { WeatherPulseStrip } from "@/components/pulse/WeatherPulseStrip";
 import { NewTripForm } from "@/components/trips/NewTripForm";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 
@@ -33,6 +41,8 @@ export default async function TripsPage() {
 
   let trips: Awaited<ReturnType<typeof listUserTrips>> = [];
   let exchangeRates: ExchangeRate[] = [];
+  let weatherSpots: LiveWeatherSpot[] = [];
+  let weatherMode: "trip" | "world" = "world";
   let loadError: string | null = null;
 
   try {
@@ -49,6 +59,19 @@ export default async function TripsPage() {
     }
     if (ratesResult.status === "fulfilled") {
       exchangeRates = ratesResult.value;
+    }
+
+    const tripTargets = selectWeatherTargetsFromTrips(trips, 4);
+    const isMock = isMockAiEnabled();
+    if (tripTargets.length > 0) {
+      weatherMode = "trip";
+      weatherSpots = await fetchLiveWeatherSpots(tripTargets, { isMock });
+    }
+    if (weatherSpots.length === 0) {
+      weatherMode = "world";
+      weatherSpots = await fetchLiveWeatherSpots(FEATURED_WORLD_CITIES, {
+        isMock,
+      });
     }
   } catch (err) {
     loadError =
@@ -76,9 +99,15 @@ export default async function TripsPage() {
           <NewTripForm />
         </div>
 
-        {exchangeRates.length > 0 ? (
-          <div className="mt-5">
-            <ExchangeRatesStrip rates={exchangeRates} />
+        {exchangeRates.length > 0 || weatherSpots.length > 0 ? (
+          <div className="mt-5 space-y-3">
+            {exchangeRates.length > 0 ? (
+              <ExchangeRatesStrip rates={exchangeRates} />
+            ) : null}
+            <WeatherPulseStrip
+              initialSpots={weatherSpots}
+              mode={weatherMode}
+            />
           </div>
         ) : null}
 
