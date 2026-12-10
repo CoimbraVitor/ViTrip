@@ -1,15 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import {
-  CalendarDays,
-  ChevronDown,
-  Footprints,
-  Trash2,
-  Wallet,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   BUDGET_LABELS,
+  collectRecentSuggestedDestinations,
   summarizeConstraints,
   type BudgetLevel,
   type NextTripSuggestionRecord,
@@ -20,6 +15,8 @@ import {
   type UiAiError,
 } from "@/components/ai/AiErrorCallout";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
+import { NextTripOptionCard } from "@/components/next-trip/NextTripOptionCard";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 
 export interface NextTripTravelerOption {
   id: string;
@@ -44,9 +41,10 @@ export function NextTripPanel({
   const [selectedIds, setSelectedIds] = useState<string[]>(
     travelers.map((t) => t.id)
   );
-  const [budget, setBudget] = useState<BudgetLevel>("low");
+  const [budget, setBudget] = useState<BudgetLevel>("moderate");
   const [noCar, setNoCar] = useState(true);
   const [durationDays, setDurationDays] = useState(5);
+  const [originCity, setOriginCity] = useState("");
   const [preferredSeason, setPreferredSeason] = useState("");
   const [extraNotes, setExtraNotes] = useState("");
   const [records, setRecords] =
@@ -69,29 +67,29 @@ export function NextTripPanel({
     try {
       const endpoint =
         mode === "demo" ? "/api/demo/next-trip" : "/api/next-trip";
+      const constraints = {
+        budget,
+        noCar,
+        durationDays,
+        originCity,
+        preferredSeason,
+        extraNotes,
+      };
       const payload =
         mode === "demo"
           ? {
               travelerNames: travelers
                 .filter((t) => selectedIds.includes(t.id))
                 .map((t) => t.name),
-              constraints: {
-                budget,
-                noCar,
-                durationDays,
-                preferredSeason,
-                extraNotes,
-              },
+              constraints,
+              excludeDestinations: collectRecentSuggestedDestinations(
+                records,
+                4
+              ),
             }
           : {
               travelerIds: selectedIds,
-              constraints: {
-                budget,
-                noCar,
-                durationDays,
-                preferredSeason,
-                extraNotes,
-              },
+              constraints,
             };
 
       const res = await fetch(endpoint, {
@@ -113,7 +111,10 @@ export function NextTripPanel({
         return;
       }
 
-      recordAiOutcome({ ok: true, usedMockAi: mode === "demo" || Boolean(json.usedMockAi) });
+      recordAiOutcome({
+        ok: true,
+        usedMockAi: mode === "demo" || Boolean(json.usedMockAi),
+      });
       setRecords((prev) => [json.record as NextTripSuggestionRecord, ...prev]);
     } catch {
       recordAiOutcome({ ok: false, code: "network" });
@@ -154,9 +155,16 @@ export function NextTripPanel({
     <div className="space-y-8">
       <section className="vitrip-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--vitrip-text)]">
-            Próxima viagem
-          </h1>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--vitrip-text)]">
+              Próxima viagem
+            </h1>
+            <p className="mt-1 text-xs text-[var(--vitrip-muted)]">
+              Receba 3 destinos distintos com rota de chegada, custo estimado de
+              passagem/transporte, orçamento aproximado e lugares concretos no
+              Google Maps.
+            </p>
+          </div>
           {mode === "demo" ? (
             <span className="text-xs font-medium text-[var(--vitrip-muted)]">
               Simulação local
@@ -193,7 +201,23 @@ export function NextTripPanel({
             </fieldset>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label
+                htmlFor="next-origin"
+                className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+              >
+                Cidade de saída
+              </label>
+              <input
+                id="next-origin"
+                value={originCity}
+                onChange={(e) => setOriginCity(e.target.value)}
+                placeholder="Ex.: Juiz de Fora, MG"
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+              />
+            </div>
+
             <div>
               <label
                 htmlFor="next-budget"
@@ -264,7 +288,8 @@ export function NextTripPanel({
             <input
               value={extraNotes}
               onChange={(e) => setExtraNotes(e.target.value)}
-              placeholder="Outras preferências (ex.: voo curto, museus)"
+              placeholder="Outras preferências (ex.: fácil de chegar, gastronomia, serra)"
+              aria-label="Outras preferências"
               className="vitrip-input min-h-11 flex-1 rounded-xl px-3.5 text-sm"
             />
           </div>
@@ -281,16 +306,20 @@ export function NextTripPanel({
             type="submit"
             disabled={loading}
             aria-busy={loading}
-            className="vitrip-press inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            data-testid="next-trip-generate-btn"
+            className="vitrip-press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
           >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : null}
             {loading
-              ? "Gerando 3 destinos..."
+              ? "Gerando 3 destinos detalhados…"
               : "Gerar 3 sugestões de próxima viagem"}
           </button>
         </form>
       </section>
 
-      {/* Persisted Suggestions — scannable cards with progressive disclosure */}
+      {/* Persisted Suggestions — spacious cards with transport, budget breakdown & Google Maps */}
       {records.map((rec) => (
         <section
           key={rec.id}
@@ -301,76 +330,23 @@ export function NextTripPanel({
             <h2 className="text-sm font-semibold text-[var(--vitrip-accent-ink)]">
               {summarizeConstraints(rec.constraints)}
             </h2>
-            <button
-              type="button"
-              onClick={() => handleDelete(rec.id)}
-              className="vitrip-press inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)]"
-              aria-label="Remover sugestão"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <ConfirmActionButton
+              label="Remover histórico"
+              confirmLabel="Remover"
+              ariaLabel="Remover sugestão do histórico"
+              iconOnly
+              onConfirm={() => handleDelete(rec.id)}
+            />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="space-y-4">
             {rec.suggestions.map((opt, idx) => (
-              <article
+              <NextTripOptionCard
                 key={`${rec.id}-opt-${idx}`}
-                className="vitrip-card flex flex-col justify-between rounded-2xl p-5"
-              >
-                <div>
-                  <h3 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums">
-                    {idx + 1}. {opt.destination}
-                  </h3>
-                  <p className="text-xs font-medium text-[var(--vitrip-muted)]">
-                    {opt.country}
-                  </p>
-
-                  <div className="mt-3 space-y-1.5 text-xs">
-                    <p className="flex items-start gap-1.5 font-semibold text-[var(--vitrip-accent-ink)]">
-                      <CalendarDays
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{opt.bestDates}</span>
-                    </p>
-                    <p className="flex items-start gap-1.5 font-semibold text-[var(--vitrip-text)] tabular-nums">
-                      <Wallet
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--vitrip-muted)]"
-                        aria-hidden="true"
-                      />
-                      <span>{opt.estimatedBudget}</span>
-                    </p>
-                  </div>
-                </div>
-
-                <details className="vitrip-disclosure group mt-3.5 border-t border-[var(--vitrip-divider)] pt-2.5">
-                  <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-semibold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
-                    <span>Por que combina com o grupo</span>
-                    <ChevronDown
-                      className="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
-                      aria-hidden="true"
-                    />
-                  </summary>
-                  <div className="mt-2 space-y-2 text-xs leading-relaxed text-[var(--vitrip-muted)]">
-                    <p className="text-[var(--vitrip-text)]">
-                      {opt.justification}
-                    </p>
-                    <p>
-                      <strong className="text-[var(--vitrip-text)]">
-                        Para o grupo:
-                      </strong>{" "}
-                      {opt.personaHighlights}
-                    </p>
-                    <p className="flex items-start gap-1.5">
-                      <Footprints
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--vitrip-accent-ink)]"
-                        aria-hidden="true"
-                      />
-                      <span>{opt.mobilityFit}</span>
-                    </p>
-                  </div>
-                </details>
-              </article>
+                index={idx}
+                option={opt}
+                noCar={rec.constraints.noCar}
+              />
             ))}
           </div>
         </section>

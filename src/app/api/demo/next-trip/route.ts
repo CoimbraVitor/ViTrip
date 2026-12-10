@@ -30,6 +30,7 @@ export async function POST(request: Request) {
         dietaryPreferences: t.dietaryPreferences,
       })),
       constraints: parsed.constraints,
+      excludeDestinations: parsed.excludeDestinations,
     });
 
     return NextResponse.json({

@@ -45,4 +45,31 @@ test("nextTripAiResponseSchema requires exactly 3 destination suggestions", () =
     }).success,
     true
   );
+
+  const richSample = {
+    ...sample,
+    howToGetThere: "Carro pela BR-040 (~2h45 saindo de Juiz de Fora, MG)",
+    transportEstimate: "Combustível + pedágios ~R$ 190–260 ida e volta",
+    budgetBreakdown: {
+      transport: "R$ 220 (ida e volta)",
+      lodging: "R$ 1.500 (4 noites)",
+      foodAndActivities: "R$ 950 (refeições e ingressos)",
+      totalPerPerson: "~R$ 1.800–2.300/pessoa",
+    },
+    concreteActivities: [
+      {
+        name: "Igreja Matriz de Santo Antônio",
+        description: "Obra barroca com fachada atribuída a Aleijadinho e mirante do adro.",
+        estimatedCost: "~R$ 15/pessoa",
+        mapsQuery: "Igreja Matriz de Santo Antônio, Tiradentes, MG",
+      },
+    ],
+  };
+
+  assert.equal(
+    nextTripAiResponseSchema.safeParse({
+      suggestions: [richSample, richSample, richSample],
+    }).success,
+    true
+  );
 });

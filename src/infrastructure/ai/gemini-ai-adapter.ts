@@ -632,20 +632,49 @@ export class GeminiAiAdapter implements AiProviderPort {
             .join("\n")
         : "- Grupo de viajantes sem restrições específicas cadastradas.";
 
+    const budgetGuidance: Record<typeof input.constraints.budget, string> = {
+      low: "ORÇAMENTO BAIXO (Econômico): priorize excelente custo-benefício, deslocamentos econômicos (ônibus, carro próprio próximo ou voos promocionais curtos), hospedagem simples bem avaliada (pousadas/3★) e muitas atrações gratuitas ou baratas (~R$ 280–520/dia por pessoa + transporte econômico).",
+      moderate:
+        "ORÇAMENTO MODERADO: equilíbrio entre conforto e custo. Considere destinos de médio porte (incluindo voos nacionais curtos saindo do aeroporto mais prático da origem, cidades históricas/gastronômicas, serras ou litoral fora do óbvio), hotéis/pousadas 3★–4★ (~R$ 550–950/dia por pessoa + transporte).",
+      flexible:
+        "ORÇAMENTO FLEXÍVEL / CONFORTO: eleve claramente o nível dos destinos! Considere voos diretos nacionais de destaque (ex.: Serra Gaúcha, Nordeste, Pantanal, Foz do Iguaçu, Florianópolis, Chapadas) ou destinos internacionais curtos de fácil acesso (ex.: Montevidéu, Buenos Aires, Santiago, Mendoza) ou refúgios boutique/enogastronomia premium (~R$ 1.100+/dia por pessoa + voos/hospedagem superior).",
+    };
+
+    const transportGuidance = input.constraints.noCar
+      ? "SEM CARRO (obrigatório): sugira APENAS destinos com chegada simples de ônibus direto ou voo + deslocamento confortável a pé, transporte público ou Uber/táxi no destino. Descarte lugares dependentes de carro próprio."
+      : "COM CARRO (diferencial ativo!): APROVEITE a liberdade de estar de carro (ou alugar carro no destino)! Priorize cidades charmosas, serras, circuitos gastronômicos, vinícolas, rotas panorâmicas, praias ou parques naturais que ficam MUITO melhores com carro — evite desperdiçar essa opção sugerindo apenas grandes metrópoles engarrafadas como São Paulo ou Rio de Janeiro.";
+
+    const originText =
+      input.constraints.originCity?.trim() ||
+      "Veja se há cidade de saída mencionada nas notas extras; caso contrário, assuma saída do Sudeste do Brasil (SP/RJ/MG).";
+
+    const excludeBlock =
+      input.excludeDestinations && input.excludeDestinations.length > 0
+        ? `DESTINOS JÁ SUGERIDOS RECENTEMENTE (PROIBIDO REPETIR QUALQUER UM DESTES): ${input.excludeDestinations.join(", ")}. Escolha 3 destinos COMPLETAMENTE DIFERENTES.`
+        : "Evite clichês óbvios quando houver alternativas melhores e mais aderentes ao orçamento e ao uso/não uso de carro.";
+
     const prompt = [
-      "Você é o curador de destinos do aplicativo ViTrip.",
-      "Sugira EXATAMENTE 3 destinos sob medida para a próxima viagem cruzando as personas e restrições abaixo:",
+      "Você é o curador especialista de viagens do aplicativo ViTrip.",
+      "Sugira EXATAMENTE 3 destinos distintos, concretos e sob medida para a próxima viagem, adaptando FORTEMENTE a escolha ao ORÇAMENTO, à opção COM/SEM CARRO, à CIDADE DE ORIGEM, à DURAÇÃO e às PERSONAS.",
       "",
       `Personas:\n${travelersBlock}`,
       "",
-      "Restrições:",
-      `- Orçamento: ${BUDGET_LABELS[input.constraints.budget]}`,
-      `- Sem carro (apenas transporte público/a pé): ${input.constraints.noCar ? "Sim" : "Não obrigatório"}`,
+      "Parâmetros obrigatórios da busca:",
+      `- Cidade de origem: ${originText}`,
+      `- Faixa de orçamento: ${BUDGET_LABELS[input.constraints.budget]} — ${budgetGuidance[input.constraints.budget]}`,
+      `- Locomoção: ${transportGuidance}`,
       `- Duração desejada: ${input.constraints.durationDays} dias`,
       `- Período/clima preferido: ${input.constraints.preferredSeason || "Qualquer boa janela do ano"}`,
-      `- Notas extras: ${input.constraints.extraNotes || "Nenhuma"}`,
+      `- Observações do viajante: ${input.constraints.extraNotes || "Nenhuma"}`,
+      `- Diversidade obrigatória: ${excludeBlock}`,
       "",
-      "Responda em português do Brasil com justificativa clara, melhores datas e aderência de mobilidade.",
+      "Regras de qualidade obrigatórias para CADA um dos 3 destinos:",
+      "1. Os 3 destinos devem ter perfis diferentes entre si (ex.: não repetir 3 capitais iguais) e refletir de verdade o nível de orçamento e se há carro ou não.",
+      "2. `howToGetThere`: explique o trajeto real a partir da cidade de origem (rodovias/tempo de carro, linha de ônibus ou qual aeroporto usar + tempo de voo).",
+      "3. `transportEstimate`: informe o custo aproximado REALISTA da passagem aérea/rodoviária ida e volta por pessoa OU combustível + pedágios (ida e volta) em R$.",
+      `4. \`budgetBreakdown\`: estime valores aproximados em R$ coerentes com ${input.constraints.durationDays} dias e com o orçamento escolhido (\`transport\`, \`lodging\`, \`foodAndActivities\` e \`totalPerPerson\`).`,
+      "5. `concreteActivities`: liste de 4 a 5 lugares ou experiências REAIS e ESPECÍFICOS para fazer lá (nada genérico como 'passear pelo centro'; cite o nome exato do parque, museu, mirante, vinícola, mercado, igreja, praia ou restaurante tradicional), com `description` prática, `estimatedCost` aproximado (ex.: 'Gratuito', '~R$ 60/pessoa') e `mapsQuery` pesquisável no Google Maps (ex.: 'Museu de Inhotim, Brumadinho, MG').",
+      "6. Responda em português do Brasil claro, direto e útil.",
     ].join("\n");
 
     const response = await this.generateContentWithFallback({
@@ -657,35 +686,78 @@ export class GeminiAiAdapter implements AiProviderPort {
           type: Type.OBJECT,
           properties: {
             suggestions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    destination: { type: Type.STRING },
-                    country: { type: Type.STRING },
-                    bestDates: { type: Type.STRING },
-                    estimatedBudget: { type: Type.STRING },
-                    justification: { type: Type.STRING },
-                    personaHighlights: { type: Type.STRING },
-                    mobilityFit: { type: Type.STRING },
+              type: Type.ARRAY,
+              minItems: 3,
+              maxItems: 3,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  destination: { type: Type.STRING },
+                  country: { type: Type.STRING },
+                  bestDates: { type: Type.STRING },
+                  estimatedBudget: { type: Type.STRING },
+                  howToGetThere: { type: Type.STRING },
+                  transportEstimate: { type: Type.STRING },
+                  budgetBreakdown: {
+                    type: Type.OBJECT,
+                    properties: {
+                      transport: { type: Type.STRING },
+                      lodging: { type: Type.STRING },
+                      foodAndActivities: { type: Type.STRING },
+                      totalPerPerson: { type: Type.STRING },
+                    },
+                    required: [
+                      "transport",
+                      "lodging",
+                      "foodAndActivities",
+                      "totalPerPerson",
+                    ],
                   },
-                  required: [
-                    "destination",
-                    "country",
-                    "bestDates",
-                    "estimatedBudget",
-                    "justification",
-                    "personaHighlights",
-                    "mobilityFit",
-                  ],
+                  concreteActivities: {
+                    type: Type.ARRAY,
+                    minItems: 4,
+                    maxItems: 5,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        name: { type: Type.STRING },
+                        description: { type: Type.STRING },
+                        estimatedCost: { type: Type.STRING },
+                        mapsQuery: { type: Type.STRING },
+                      },
+                      required: [
+                        "name",
+                        "description",
+                        "estimatedCost",
+                        "mapsQuery",
+                      ],
+                    },
+                  },
+                  justification: { type: Type.STRING },
+                  personaHighlights: { type: Type.STRING },
+                  mobilityFit: { type: Type.STRING },
                 },
+                required: [
+                  "destination",
+                  "country",
+                  "bestDates",
+                  "estimatedBudget",
+                  "howToGetThere",
+                  "transportEstimate",
+                  "budgetBreakdown",
+                  "concreteActivities",
+                  "justification",
+                  "personaHighlights",
+                  "mobilityFit",
+                ],
               },
             },
-            required: ["suggestions"],
           },
-          temperature: 0.4,
+          required: ["suggestions"],
         },
-      });
+        temperature: 0.72,
+      },
+    });
 
     const parsed = nextTripAiResponseSchema.parse(
       extractJsonObject(response.text)

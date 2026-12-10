@@ -4,8 +4,23 @@ export interface NextTripConstraints {
   budget: BudgetLevel;
   noCar: boolean;
   durationDays: number;
+  originCity?: string;
   preferredSeason: string;
   extraNotes: string;
+}
+
+export interface NextTripActivity {
+  name: string;
+  description: string;
+  estimatedCost: string;
+  mapsQuery?: string;
+}
+
+export interface NextTripBudgetBreakdown {
+  transport: string;
+  lodging: string;
+  foodAndActivities: string;
+  totalPerPerson: string;
 }
 
 export interface NextTripOption {
@@ -13,6 +28,10 @@ export interface NextTripOption {
   country: string;
   bestDates: string;
   estimatedBudget: string;
+  howToGetThere?: string;
+  transportEstimate?: string;
+  budgetBreakdown?: NextTripBudgetBreakdown;
+  concreteActivities?: NextTripActivity[];
   justification: string;
   personaHighlights: string;
   mobilityFit: string;
@@ -37,6 +56,7 @@ export interface NextTripPromptInput {
     dietaryPreferences: string;
   }>;
   constraints: NextTripConstraints;
+  excludeDestinations?: string[];
 }
 
 export interface NextTripRepositoryPort {
@@ -56,13 +76,37 @@ export const BUDGET_LABELS: Record<BudgetLevel, string> = {
   flexible: "Flexível / Conforto",
 };
 
+export function collectRecentSuggestedDestinations(
+  records: readonly NextTripSuggestionRecord[],
+  maxRecords = 5
+): string[] {
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const rec of records.slice(0, maxRecords)) {
+    for (const opt of rec.suggestions) {
+      const name = opt.destination.trim();
+      const key = name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      list.push(name);
+    }
+  }
+  return list;
+}
+
 export function summarizeConstraints(constraints: NextTripConstraints): string {
   const parts = [
     BUDGET_LABELS[constraints.budget],
     `${constraints.durationDays} dias`,
+    constraints.noCar ? "Sem carro (transporte público/a pé)" : "Com carro",
   ];
-  if (constraints.noCar) parts.push("Sem carro (transporte público/a pé)");
+  if (constraints.originCity?.trim()) {
+    parts.push(`Saindo de ${constraints.originCity.trim()}`);
+  }
   if (constraints.preferredSeason) parts.push(constraints.preferredSeason);
   if (constraints.extraNotes) parts.push(constraints.extraNotes);
-  return parts.join(" • ");
+  return parts.join(" · ");
 }
