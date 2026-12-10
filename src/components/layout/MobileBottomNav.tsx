@@ -30,12 +30,19 @@ export function MobileBottomNav() {
               href={href}
               prefetch={true}
               aria-current={active ? "page" : undefined}
-              className={`vitrip-press flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold ${
+              data-active={active ? "true" : "false"}
+              className={`vitrip-press relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold transition-colors ${
                 active
-                  ? "text-[var(--vitrip-accent-ink)]"
+                  ? "bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)]"
                   : "text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
               }`}
             >
+              {active ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0.5 h-0.5 w-6 rounded-full bg-[var(--vitrip-accent-ink)]"
+                />
+              ) : null}
               <Icon className="h-5 w-5" aria-hidden="true" />
               <span>{label}</span>
             </Link>

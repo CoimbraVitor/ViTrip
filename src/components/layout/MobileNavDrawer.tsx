@@ -29,7 +29,7 @@ const AUTH_LINKS = [
   { href: "/trips", label: "Viagens", Icon: Luggage },
   { href: "/next-trip", label: "Próxima Viagem", Icon: Route },
   { href: "/travelers", label: "Viajantes", Icon: Users },
-  { href: "/settings", label: "Configurações", Icon: SlidersHorizontal },
+  { href: "/settings", label: "Ajustes", Icon: SlidersHorizontal },
   { href: "/demo", label: "Demonstração", Icon: Map },
 ] as const;
 
@@ -90,9 +90,18 @@ export function MobileNavDrawer({
                 className="vitrip-glass-strong vitrip-drawer-enter fixed inset-y-0 right-0 flex w-[84vw] max-w-xs flex-col overscroll-contain border-l border-[var(--vitrip-border)] shadow-[0_12px_36px_rgba(0,0,0,0.28)]"
               >
                 <div className="flex items-center justify-between border-b border-[var(--vitrip-divider)] px-4 py-3.5">
-                  <ViTripWordmark
-                    subtitle={mode === "demo" ? "Demonstração" : undefined}
-                  />
+                  <Link
+                    href={mode === "auth" ? "/trips" : "/"}
+                    prefetch={true}
+                    onClick={() => setOpen(false)}
+                    data-testid="drawer-logo-link"
+                    aria-label="ViTrip — voltar para a página inicial"
+                    className="vitrip-press inline-flex min-h-11 items-center rounded-xl pr-2"
+                  >
+                    <ViTripWordmark
+                      subtitle={mode === "demo" ? "Demonstração" : undefined}
+                    />
+                  </Link>
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
@@ -116,10 +125,12 @@ export function MobileNavDrawer({
                             key={href}
                             href={href}
                             prefetch={true}
+                            aria-current={active ? "page" : undefined}
+                            data-active={active ? "true" : "false"}
                             onClick={() => setOpen(false)}
                             className={`vitrip-press flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${
                               active
-                                ? "bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)]"
+                                ? "bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)] ring-1 ring-inset ring-[var(--vitrip-accent-ink)]/25"
                                 : "text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                             }`}
                           >

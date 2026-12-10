@@ -1,13 +1,8 @@
 import Link from "next/link";
-import {
-  LogOut,
-  Luggage,
-  Route,
-  SlidersHorizontal,
-  Users,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 import { ViTripWordmark } from "@/components/brand/ViTripLogo";
 import { ThemeHeaderButton } from "@/components/theme/ThemeToggle";
+import { DesktopNavLinks } from "@/components/layout/DesktopNavLinks";
 import { MobileNavDrawer } from "@/components/layout/MobileNavDrawer";
 
 interface AppHeaderProps {
@@ -17,12 +12,16 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
+  const homeHref = mode === "auth" ? "/trips" : "/";
+
   return (
     <header className="vitrip-glass sticky top-0 z-30 border-b border-[var(--vitrip-border)]">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5">
         <Link
-          href={mode === "demo" ? "/demo" : "/trips"}
+          href={homeHref}
           prefetch={true}
+          data-testid="header-logo-link"
+          aria-label="ViTrip — voltar para a página inicial"
           className="vitrip-press flex min-h-11 items-center rounded-xl pr-2"
         >
           <ViTripWordmark
@@ -40,6 +39,7 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
         {/* Desktop navigation */}
         <nav
           aria-label="Navegação principal"
+          data-testid="desktop-nav"
           className="hidden items-center gap-1.5 md:flex"
         >
           <ThemeHeaderButton />
@@ -54,50 +54,7 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
             </Link>
           ) : (
             <>
-              <Link
-                href="/trips"
-                prefetch={true}
-                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)]"
-              >
-                <Luggage
-                  className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
-                  aria-hidden="true"
-                />
-                <span>Viagens</span>
-              </Link>
-              <Link
-                href="/next-trip"
-                prefetch={true}
-                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)]"
-              >
-                <Route
-                  className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
-                  aria-hidden="true"
-                />
-                <span>Próxima</span>
-              </Link>
-              <Link
-                href="/travelers"
-                prefetch={true}
-                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)]"
-              >
-                <Users
-                  className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
-                  aria-hidden="true"
-                />
-                <span>Viajantes</span>
-              </Link>
-              <Link
-                href="/settings"
-                prefetch={true}
-                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-accent-ink)]"
-              >
-                <SlidersHorizontal
-                  className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
-                  aria-hidden="true"
-                />
-                <span>Ajustes</span>
-              </Link>
+              <DesktopNavLinks />
               {signOutAction ? (
                 <form
                   action={signOutAction}
