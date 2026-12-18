@@ -41,6 +41,7 @@ import {
   type ItineraryAttractionView,
   type ItineraryDayView,
 } from "@/components/itinerary/DayItineraryMapView";
+import { TripDiningTab } from "@/components/itinerary/TripDiningTab";
 import { DemoRagChatCard } from "@/components/demo/DemoRagChatCard";
 import { NextTripPanel } from "@/components/next-trip/NextTripPanel";
 import { AlertPillarCard } from "@/components/ai/AlertPillarCard";
@@ -58,6 +59,7 @@ type DemoTab =
   | "summary"
   | "wallet"
   | "itinerary"
+  | "dining"
   | "personas"
   | "nextTrip";
 
@@ -65,6 +67,7 @@ const VALID_DEMO_TABS: readonly DemoTab[] = [
   "summary",
   "wallet",
   "itinerary",
+  "dining",
   "personas",
   "nextTrip",
 ];
@@ -315,6 +318,19 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
     setDemoNotice("Atração removida do dia.");
   }
 
+  function handleDemoDeleteDining(diningId: string) {
+    setDemoDays((prev) =>
+      prev.map((d) => ({
+        ...d,
+        attractions: d.attractions.map((a) => ({
+          ...a,
+          diningOptions: a.diningOptions.filter((f) => f.id !== diningId),
+        })),
+      }))
+    );
+    setDemoNotice("Restaurante removido.");
+  }
+
   function handleDemoAddAttraction(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!newAttrName.trim() || !currentDemoDay) return;
@@ -504,6 +520,16 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         onSelect={setActiveTab}
         items={[
           { id: "itinerary", label: "Mapa & Roteiro", count: demoDays.length },
+          {
+            id: "dining",
+            label: "Restaurantes",
+            count: demoDays.reduce(
+              (sum, d) =>
+                sum +
+                d.attractions.reduce((s, a) => s + a.diningOptions.length, 0),
+              0
+            ),
+          },
           { id: "summary", label: "Resumo" },
           { id: "wallet", label: "Carteira" },
           { id: "personas", label: "Viajantes & IA" },
@@ -569,6 +595,21 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                 onAddHotel={openDemoAddHotel}
               />
             </div>
+          ) : null}
+
+          {activeTab === "dining" ? (
+            <TripDiningTab
+              days={demoDays}
+              destinationContext={{
+                city: liveTrip.destination,
+                country: liveTrip.country,
+              }}
+              onOpenDayOnMap={(dayNum) => {
+                setSelectedDay(dayNum);
+                setActiveTab("itinerary");
+              }}
+              onDeleteDining={handleDemoDeleteDining}
+            />
           ) : null}
 
           {activeTab === "wallet" ? (

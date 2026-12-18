@@ -94,7 +94,8 @@ export const EDITORIAL_SUMMARY_MARKER = "__VITRIP_EDITORIAL_SUMMARY__";
 export type ItineraryGenerationMode =
   | "fill_missing"
   | "replace_all"
-  | "replace_day";
+  | "replace_day"
+  | "replace_batch";
 
 export interface GenerateItineraryInput {
   tripTitle: string;
@@ -129,6 +130,9 @@ export interface GenerateItineraryInput {
   agencyItineraryExcerpt: string | null;
   wikivoyageExcerpt?: string | null;
   wikivoyageSources?: AlertSource[];
+  /** Optional real local restaurants & cafes fetched from OpenStreetMap Overpass (0 tokens, free) */
+  osmDiningExcerpt?: string | null;
+  osmDiningSources?: AlertSource[];
   /** Preserved stops (visited or manual) in target day during replace_day */
   lockedDayAttractions?: Array<{
     dayNumber: number;

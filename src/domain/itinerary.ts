@@ -1,4 +1,8 @@
-export type DiningCategory = "fast_food" | "cost_benefit" | "must_try";
+export type DiningCategory =
+  | "fast_food"
+  | "cost_benefit"
+  | "must_try"
+  | "fine_dining";
 export type DiningFilter = DiningCategory | "all";
 export type AttractionSource = "manual" | "agency_pdf" | "ai";
 
@@ -148,9 +152,10 @@ export interface ItineraryRepository {
 }
 
 export const DINING_CATEGORY_LABELS: Record<DiningCategory, string> = {
-  fast_food: "Fast Food",
+  fast_food: "Econômico / Rápido",
   cost_benefit: "Custo-Benefício",
   must_try: "Indispensável",
+  fine_dining: "Famoso / Especial",
 };
 
 export interface MapHotelPoint {

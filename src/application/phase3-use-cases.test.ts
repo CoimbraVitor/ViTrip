@@ -665,3 +665,146 @@ test("generateAndPersistItinerary replace_all leaves existing days untouched if 
 
   assert.equal(removeDayCalled, false);
 });
+
+test("generateAndPersistItinerary replace_batch replaces only target batch days and preserves summary on subsequent batches", async () => {
+  const removedDayIds: string[] = [];
+  let savedSummaryCalls = 0;
+  const insertedAttractions: string[] = [];
+
+  const existingDays = [1, 2, 3, 4].map((n) => ({
+    id: `day-${n}`,
+    tripId: "t1",
+    dayNumber: n,
+    date: `2026-10-1${n}`,
+    title: `Dia ${n} antigo`,
+    summary: "",
+    sources: [],
+    attractions: [],
+  }));
+
+  const fakeProvider: AiProviderPort = {
+    isMock: false,
+    extractTextViaOcrFallback: async () => "",
+    extractTripDetailsFromPdfText: async () => emptyExtractedTrip,
+    embedText: async () => [],
+    auditItinerary: async () => [],
+    answerRagQuestion: async () => "",
+    suggestNextTrips: async () => [],
+    generateItinerary: async () => ({
+      summary: {
+        aboutDestination: "Resumo lote 2",
+        whatYouWillDo: "Dias 3 e 4",
+        whyDoIt: "Bom ritmo",
+      },
+      days: [
+        {
+          dayNumber: 3,
+          date: "2026-10-13",
+          title: "Dia 3 novo",
+          summary: "Resumo 3",
+          sources: [],
+          attractions: [
+            {
+              orderIndex: 1,
+              name: "Teatro Solís", // already in earlier batch (otherDaysAttractionNames) -> must be blocked!
+              description: "Repetido",
+              bestTimeToVisit: "Manhã",
+              curiosities: "",
+              physicalEffortWarning: null,
+              transportTip: "",
+              latitude: -34.907,
+              longitude: -56.201,
+              address: "Montevidéu",
+              diningOptions: [],
+            },
+            {
+              orderIndex: 2,
+              name: "Estádio Centenario",
+              description: "Museu do Futebol e arquibancadas históricas.",
+              bestTimeToVisit: "Manhã · 10h",
+              curiosities: "Sede da primeira Copa do Mundo em 1930.",
+              physicalEffortWarning: null,
+              transportTip: "Uber · 12 min",
+              latitude: -34.894,
+              longitude: -56.152,
+              address: "Parque Batlle",
+              diningOptions: [
+                {
+                  name: "La Pulpería",
+                  category: "fine_dining",
+                  specialty: "Parrilla tradicional e cortes especiais",
+                  whyRecommended: "Clássico famoso de Punta Carretas.",
+                  priceRange: "$$$",
+                  walkingMinutes: 5,
+                  latitude: -34.918,
+                  longitude: -56.16,
+                  address: "Lagunillas 448",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  };
+
+  await generateAndPersistItinerary(
+    {
+      aiProvider: fakeProvider,
+      itineraryRepo: {
+        listDaysByTrip: async () => existingDays,
+        createDay: async (_u, d) => ({ id: `new-day-${d.dayNumber}`, ...d, attractions: [] }),
+        removeDay: async (_u, id) => {
+          removedDayIds.push(id);
+        },
+        createAttraction: async (_u, a) => {
+          insertedAttractions.push(a.name);
+          return {
+            id: `a-${insertedAttractions.length}`,
+            ...a,
+            transportTip: a.transportTip ?? "",
+            visited: false,
+            diningOptions: [],
+          };
+        },
+        updateAttraction: async () => {
+          throw new Error("unused");
+        },
+        toggleAttractionVisited: async () => {},
+        moveAttractionToDay: async () => {},
+        removeAttraction: async () => {},
+        createDining: async (_u, f) => ({ id: "f-1", ...f }),
+        removeDining: async () => {},
+      },
+      aiRepo: {
+        getEditorialSummary: async () => null,
+        saveEditorialSummary: async () => {
+          savedSummaryCalls += 1;
+        },
+      },
+    },
+    {
+      userId: "u1",
+      tripId: "t1",
+      mode: "replace_batch",
+      targetDayNumbers: [3, 4],
+      replaceExisting: true,
+      isFirstBatch: false,
+      otherDaysAttractionNames: ["Teatro Solís"],
+      input: {
+        tripTitle: "Montevidéu",
+        destination: "Montevidéu",
+        country: "Uruguai",
+        startDate: "2026-10-11",
+        endDate: "2026-10-14",
+        selectedHotel: null,
+        travelers: [],
+        agencyItineraryExcerpt: null,
+      },
+    }
+  );
+
+  assert.deepEqual(removedDayIds, ["day-3", "day-4"]);
+  assert.equal(savedSummaryCalls, 0);
+  assert.deepEqual(insertedAttractions, ["Estádio Centenario"]);
+});

@@ -20,9 +20,12 @@ import {
   updateHotelOptionAction,
   type ActionResult,
 } from "@/app/trips/actions";
+import { deleteDiningAction } from "@/app/trips/phase2-actions";
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import type { WalletHotelFormValues } from "@/components/wallet/WalletHotelForm";
+import { TripDiningTab } from "@/components/itinerary/TripDiningTab";
 import { TripItineraryTab } from "@/components/trips/TripItineraryTab";
+import { runChunkedItineraryGeneration } from "@/components/trips/run-chunked-itinerary-generation";
 import { TripPdfPrefillPanel } from "@/components/trips/TripPdfPrefillPanel";
 import { TripSummaryTab } from "@/components/trips/TripSummaryTab";
 import {
@@ -41,6 +44,7 @@ type DetailTab =
   | "summary"
   | "wallet"
   | "map"
+  | "dining"
   | "travelers"
   | "ai"
   | "settings";
@@ -49,6 +53,7 @@ const VALID_DETAIL_TABS: readonly DetailTab[] = [
   "summary",
   "wallet",
   "map",
+  "dining",
   "travelers",
   "ai",
   "settings",
@@ -246,6 +251,26 @@ export function TripDetailClient({
     setFocusPdfSignal((n) => n + 1);
   }
 
+  function handleDeleteDiningFromTab(diningId: string) {
+    setActionError(null);
+    startTransition(async () => {
+      const res = await deleteDiningAction(trip.id, diningId);
+      if (!res.ok) {
+        setActionError(res.error);
+      } else {
+        setLiveDays((prev) =>
+          prev.map((d) => ({
+            ...d,
+            attractions: d.attractions.map((a) => ({
+              ...a,
+              diningOptions: a.diningOptions.filter((f) => f.id !== diningId),
+            })),
+          }))
+        );
+      }
+    });
+  }
+
   async function handleGenerateFromSummary() {
     if (summaryGenLockRef.current) return;
     summaryGenLockRef.current = true;
@@ -254,45 +279,39 @@ export function TripDetailClient({
     setSummaryGenerateNote(null);
 
     try {
-      const idempotencyKey = `gen-sum-${trip.id}-${Date.now()}`;
-      const res = await fetch(`/api/trips/${trip.id}/generate-itinerary`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-idempotency-key": idempotencyKey,
+      const res = await runChunkedItineraryGeneration({
+        tripId: trip.id,
+        startDate: trip.startDate,
+        endDate: trip.endDate,
+        existingDays: liveDays,
+        mode: "fill_missing",
+        onProgress: (label) => setSummaryGenerateNote(label),
+        onBatchComplete: ({ days: partialDays, summary: partialSummary }) => {
+          setLiveDays(partialDays);
+          if (partialSummary) setSummary(partialSummary);
         },
       });
-      const json = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        recordAiOutcome({ ok: false, code: json.code });
-        setSummaryGenerateError({
-          message:
-            json.error ?? "Não foi possível gerar o roteiro e resumo agora.",
-          actionHint: json.actionHint,
-          needsSettings: Boolean(json.needsSettings),
-        });
+        recordAiOutcome({ ok: false, code: res.errorCode });
+        setSummaryGenerateError(
+          res.error ?? {
+            message: "Não foi possível gerar o roteiro e resumo agora.",
+          }
+        );
         return;
       }
 
-      recordAiOutcome({ ok: true, usedMockAi: Boolean(json.usedMockAi) });
-      const updatedDays = (json.days ?? []) as ItineraryDay[];
-      const generatedSummary = (json.summary ??
-        null) as TripEditorialSummary | null;
-      setLiveDays(updatedDays);
-      if (generatedSummary) setSummary(generatedSummary);
-      if (updatedDays[0]) setSelectedMapDay(updatedDays[0].dayNumber);
+      recordAiOutcome({ ok: true, usedMockAi: res.usedMockAi });
+      setLiveDays(res.days);
+      if (res.summary) setSummary(res.summary);
+      if (res.days[0]) setSelectedMapDay(res.days[0].dayNumber);
       setSummaryGenerateNote(
-        json.createdDaysCount > 0
-          ? `Roteiro (${json.createdDaysCount} dia(s)) e resumo editorial gerados com sucesso.`
+        res.createdDaysCount > 0
+          ? `Roteiro (${res.createdDaysCount} dia(s)) e resumo editorial gerados com sucesso.`
           : "Roteiro já estava completo."
       );
       router.refresh();
-    } catch {
-      recordAiOutcome({ ok: false, code: "network" });
-      setSummaryGenerateError({
-        message: "Falha de rede ao gerar roteiro e resumo.",
-        actionHint: "Verifique sua conexão e tente novamente.",
-      });
     } finally {
       setGeneratingFromSummary(false);
       summaryGenLockRef.current = false;
@@ -432,6 +451,16 @@ export function TripDetailClient({
         onSelect={setTab}
         items={[
           { id: "map", label: "Mapa & Roteiro", count: effectiveDays.length },
+          {
+            id: "dining",
+            label: "Restaurantes",
+            count: effectiveDays.reduce(
+              (sum, d) =>
+                sum +
+                d.attractions.reduce((s, a) => s + a.diningOptions.length, 0),
+              0
+            ),
+          },
           { id: "summary", label: "Resumo" },
           { id: "wallet", label: "Carteira" },
           { id: "travelers", label: "Viajantes", count: linkedTravelers.length },
@@ -678,6 +707,8 @@ export function TripDetailClient({
             destination={trip.destination}
             country={trip.country}
             destinationHint={trip.country || trip.destination}
+            tripStartDate={trip.startDate}
+            tripEndDate={trip.endDate}
             hotel={mapHotel}
             days={effectiveDays}
             selectedDayNumber={selectedMapDay}
@@ -687,6 +718,18 @@ export function TripDetailClient({
               setLiveDays(nextDays);
               if (nextSummary) setSummary(nextSummary);
             }}
+          />
+        ) : null}
+
+        {tab === "dining" ? (
+          <TripDiningTab
+            days={effectiveDays}
+            destinationContext={{ city: trip.destination, country: trip.country }}
+            onOpenDayOnMap={(dayNum) => {
+              setSelectedMapDay(dayNum);
+              setTab("map");
+            }}
+            onDeleteDining={handleDeleteDiningFromTab}
           />
         ) : null}
 

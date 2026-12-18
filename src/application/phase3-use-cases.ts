@@ -296,6 +296,10 @@ export async function generateAndPersistItinerary(
     fetchWikivoyage?: (
       destinations: string[]
     ) => Promise<{ excerpt: string | null; sources: PlaceSource[] }>;
+    fetchOsmDining?: () => Promise<{
+      excerpt: string | null;
+      sources: PlaceSource[];
+    }>;
     enrichPhotos?: (
       days: GeneratedItineraryDayDraft[],
       meta: { destination: string }
@@ -310,6 +314,10 @@ export async function generateAndPersistItinerary(
     tripId: string;
     mode?: ItineraryGenerationMode;
     targetDayNumber?: number;
+    targetDayNumbers?: number[];
+    replaceExisting?: boolean;
+    isFirstBatch?: boolean;
+    otherDaysAttractionNames?: string[];
     tripHotelNames?: string[];
     input: Omit<GenerateItineraryInput, "targetDayNumbers">;
   }
@@ -341,6 +349,19 @@ export async function generateAndPersistItinerary(
       throw new Error("Informe um dia válido para refazer.");
     }
     targetDayNumbers = [dayNum];
+  } else if (mode === "replace_batch") {
+    const requested = Array.from(
+      new Set((params.targetDayNumbers ?? []).filter((n) => Number.isInteger(n) && n >= 1))
+    ).sort((a, b) => a - b);
+    if (requested.length === 0) {
+      throw new Error("Informe ao menos um dia válido para o lote.");
+    }
+    targetDayNumbers = params.replaceExisting
+      ? requested
+      : requested.filter((dayNum) => {
+          const ex = existingByNumber.get(dayNum);
+          return !ex || ex.attractions.length === 0;
+        });
   } else if (mode === "replace_all") {
     for (let dayNum = 1; dayNum <= totalTripDays; dayNum += 1) {
       targetDayNumbers.push(dayNum);
@@ -354,7 +375,7 @@ export async function generateAndPersistItinerary(
     }
   }
 
-  // Idempotent no-op for fill_missing if all planned days already have attractions
+  // Idempotent no-op for fill_missing / non-replacing batch if all target days already have attractions
   if (targetDayNumbers.length === 0) {
     const savedSummary = deps.aiRepo
       ? await deps.aiRepo.getEditorialSummary(params.userId, params.tripId)
@@ -369,9 +390,9 @@ export async function generateAndPersistItinerary(
     };
   }
 
-  // Context for replace_day: locked (visited or manual) stops + names from other days
+  // Context for replace_day and replace_batch: locked stops + names from other days to prevent duplicates
   let lockedDayAttractions: GenerateItineraryInput["lockedDayAttractions"] = undefined;
-  let otherDaysAttractionNames: string[] | undefined = undefined;
+  let otherDaysAttractionNames: string[] | undefined = params.otherDaysAttractionNames;
   if (mode === "replace_day") {
     const targetNum = targetDayNumbers[0];
     const existingTarget = existingByNumber.get(targetNum);
@@ -387,28 +408,53 @@ export async function generateAndPersistItinerary(
     otherDaysAttractionNames = existingDays
       .filter((d) => d.dayNumber !== targetNum)
       .flatMap((d) => d.attractions.map((a) => a.name));
+  } else if (mode === "replace_batch") {
+    const targetSet = new Set(targetDayNumbers);
+    const merged = new Set<string>(params.otherDaysAttractionNames ?? []);
+    // Include attractions from days already populated and not being overwritten in a later batch
+    if (!params.replaceExisting) {
+      for (const d of existingDays) {
+        if (!targetSet.has(d.dayNumber)) {
+          for (const a of d.attractions) merged.add(a.name);
+        }
+      }
+    }
+    if (merged.size > 0) {
+      otherDaysAttractionNames = Array.from(merged);
+    }
   }
 
-  // Optional Wikivoyage editorial context (0 tokens, free, fail-safe)
+  // Fetch Wikivoyage + OpenStreetMap dining in parallel (0 tokens, free, fail-safe)
   let wikivoyageExcerpt: string | null = params.input.wikivoyageExcerpt ?? null;
   let wikivoyageSources: PlaceSource[] = params.input.wikivoyageSources ?? [];
-  if (deps.fetchWikivoyage && !wikivoyageExcerpt) {
-    try {
-      const destCandidates = Array.from(
-        new Set(
-          [
-            params.input.destination,
-            ...(params.input.selectedHotels?.map((h) => h.city).filter(Boolean) ?? []),
-          ].filter((s): s is string => Boolean(s && s.trim()))
-        )
-      );
-      const guide = await deps.fetchWikivoyage(destCandidates);
-      wikivoyageExcerpt = guide.excerpt;
-      wikivoyageSources = guide.sources;
-    } catch {
-      wikivoyageExcerpt = null;
-      wikivoyageSources = [];
-    }
+  let osmDiningExcerpt: string | null = params.input.osmDiningExcerpt ?? null;
+  let osmDiningSources: PlaceSource[] = params.input.osmDiningSources ?? [];
+
+  const destCandidates = Array.from(
+    new Set(
+      [
+        params.input.destination,
+        ...(params.input.selectedHotels?.map((h) => h.city).filter(Boolean) ?? []),
+      ].filter((s): s is string => Boolean(s && s.trim()))
+    )
+  );
+
+  const [wikiRes, osmRes] = await Promise.all([
+    deps.fetchWikivoyage && !wikivoyageExcerpt
+      ? deps.fetchWikivoyage(destCandidates).catch(() => ({ excerpt: null, sources: [] }))
+      : Promise.resolve(null),
+    deps.fetchOsmDining && !osmDiningExcerpt
+      ? deps.fetchOsmDining().catch(() => ({ excerpt: null, sources: [] }))
+      : Promise.resolve(null),
+  ]);
+
+  if (wikiRes) {
+    wikivoyageExcerpt = wikiRes.excerpt;
+    wikivoyageSources = wikiRes.sources;
+  }
+  if (osmRes) {
+    osmDiningExcerpt = osmRes.excerpt;
+    osmDiningSources = osmRes.sources;
   }
 
   // Step 1: Generate BEFORE any destructive DB mutation!
@@ -417,6 +463,8 @@ export async function generateAndPersistItinerary(
     targetDayNumbers,
     wikivoyageExcerpt,
     wikivoyageSources,
+    osmDiningExcerpt,
+    osmDiningSources,
     lockedDayAttractions,
     otherDaysAttractionNames,
   });
@@ -433,7 +481,10 @@ export async function generateAndPersistItinerary(
       ].filter((s): s is string => Boolean(s && s.trim()))
     )
   );
-  const sanitizedDays = sanitizeGeneratedDays(validated.days, { hotelNames });
+  const sanitizedDays = sanitizeGeneratedDays(validated.days, {
+    hotelNames,
+    blockedNames: mode === "replace_batch" ? otherDaysAttractionNames : undefined,
+  });
 
   // Step 3: Enrich verified Wikimedia Commons photos & refine coastal coordinates
   const withPhotos = deps.enrichPhotos
@@ -455,7 +506,12 @@ export async function generateAndPersistItinerary(
       validated.summary.whatYouWillDo ||
       validated.summary.whyDoIt
   );
-  if (hasSummaryContent && deps.aiRepo && mode !== "replace_day") {
+  const shouldSaveSummary =
+    hasSummaryContent &&
+    deps.aiRepo &&
+    mode !== "replace_day" &&
+    (mode !== "replace_batch" || params.isFirstBatch !== false);
+  if (shouldSaveSummary && deps.aiRepo) {
     await deps.aiRepo.saveEditorialSummary(
       params.userId,
       params.tripId,
@@ -465,8 +521,8 @@ export async function generateAndPersistItinerary(
 
   let createdDaysCount = 0;
 
-  if (mode === "replace_all") {
-    // Delete only days within 1..totalTripDays (preserve any extra manual days > totalTripDays)
+  if (mode === "replace_all" || (mode === "replace_batch" && params.replaceExisting)) {
+    // Delete only days in the generated batch (preserve extra manual days > totalTripDays)
     for (const dayNum of targetDayNumbers) {
       const existing = existingByNumber.get(dayNum);
       if (existing) {

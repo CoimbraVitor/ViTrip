@@ -64,7 +64,9 @@ export const byokKeySchema = z.object({
 
 export const generatedDiningDraftSchema = z.object({
   name: z.string().trim().min(2).max(120),
-  category: z.enum(["fast_food", "cost_benefit", "must_try"]).default("cost_benefit"),
+  category: z
+    .enum(["fast_food", "cost_benefit", "must_try", "fine_dining"])
+    .default("cost_benefit"),
   specialty: z.string().trim().max(240).default(""),
   whyRecommended: z
     .unknown()
@@ -107,13 +109,41 @@ export const generatedItineraryDayDraftSchema = z.object({
   attractions: z.array(generatedAttractionDraftSchema).min(1).max(8),
 });
 
-export const generateItineraryRequestSchema = z.object({
-  mode: z
-    .enum(["fill_missing", "replace_all", "replace_day"])
-    .optional()
-    .default("fill_missing"),
-  targetDayNumber: z.coerce.number().int().min(1).max(30).optional(),
-});
+export const generateItineraryRequestSchema = z
+  .object({
+    mode: z
+      .enum(["fill_missing", "replace_all", "replace_day", "replace_batch"])
+      .optional()
+      .default("fill_missing"),
+    targetDayNumber: z.coerce.number().int().min(1).max(30).optional(),
+    targetDayNumbers: z
+      .array(z.coerce.number().int().min(1).max(30))
+      .min(1)
+      .max(7)
+      .optional(),
+    replaceExisting: z.boolean().optional(),
+    isFirstBatch: z.boolean().optional(),
+    otherDaysAttractionNames: z
+      .array(z.string().trim().max(160))
+      .max(60)
+      .optional(),
+  })
+  .refine(
+    (data) => data.mode !== "replace_day" || data.targetDayNumber !== undefined,
+    {
+      message: "Informe o número do dia para refazer.",
+      path: ["targetDayNumber"],
+    }
+  )
+  .refine(
+    (data) =>
+      data.mode !== "replace_batch" ||
+      (data.targetDayNumbers !== undefined && data.targetDayNumbers.length > 0),
+    {
+      message: "Informe os dias do lote para gerar.",
+      path: ["targetDayNumbers"],
+    }
+  );
 
 export const tripEditorialSummarySchema = z.object({
   aboutDestination: z

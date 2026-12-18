@@ -45,6 +45,7 @@ import type {
   ItineraryGenerationMode,
   TripEditorialSummary,
 } from "@/domain/ai";
+import { runChunkedItineraryGeneration } from "@/components/trips/run-chunked-itinerary-generation";
 
 const initialResult: Phase2ActionResult = { ok: false, error: null };
 
@@ -94,9 +95,10 @@ function AddDiningInlineForm({
           aria-label="Categoria de alimentação"
           className="vitrip-input min-h-11 rounded-xl px-3 text-xs"
         >
-          <option value="fast_food">Fast Food</option>
+          <option value="fast_food">Econômico / Rápido</option>
           <option value="cost_benefit">Custo-Benefício</option>
           <option value="must_try">Indispensável</option>
+          <option value="fine_dining">Famoso / Especial</option>
         </select>
         <input
           name="specialty"
@@ -175,6 +177,8 @@ export function TripItineraryTab({
   destination = "",
   country = "",
   destinationHint = "",
+  tripStartDate,
+  tripEndDate,
   hotel,
   days,
   selectedDayNumber: controlledDayNumber,
@@ -186,6 +190,8 @@ export function TripItineraryTab({
   destination?: string;
   country?: string;
   destinationHint?: string;
+  tripStartDate?: string;
+  tripEndDate?: string;
   hotel: MapHotelPoint | null;
   days: ItineraryDay[];
   selectedDayNumber?: number;
@@ -232,6 +238,7 @@ export function TripItineraryTab({
   const [editError, setEditError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [generatingLabel, setGeneratingLabel] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<UiAiError | null>(null);
   const [generateNote, setGenerateNote] = useState<string | null>(null);
   const [degradedReason, setDegradedReason] = useState<string | null>(null);
@@ -289,53 +296,56 @@ export function TripItineraryTab({
   }, [dayState, router]);
 
   async function handleGenerateItinerary(
-    mode: ItineraryGenerationMode = "fill_missing",
+    mode: Exclude<ItineraryGenerationMode, "replace_batch"> = "fill_missing",
     targetDayNumber?: number
   ) {
     if (generateLockRef.current) return;
     generateLockRef.current = true;
     setGenerating(true);
+    setGeneratingLabel("Preparando roteiro…");
     setGenerateError(null);
     setGenerateNote(null);
     setDegradedReason(null);
 
     try {
-      const idempotencyKey = `gen-${tripId}-${mode}-${targetDayNumber ?? "all"}-${Date.now()}`;
-      const res = await fetch(`/api/trips/${tripId}/generate-itinerary`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-idempotency-key": idempotencyKey,
+      const res = await runChunkedItineraryGeneration({
+        tripId,
+        startDate: tripStartDate,
+        endDate: tripEndDate,
+        existingDays: liveDays,
+        mode,
+        targetDayNumber,
+        onProgress: (label) => setGeneratingLabel(label),
+        onBatchComplete: ({ days: partialDays, summary: partialSummary }) => {
+          setLiveDays(partialDays);
+          onItineraryGenerated?.({ days: partialDays, summary: partialSummary });
         },
-        body: JSON.stringify({
-          mode,
-          ...(targetDayNumber !== undefined ? { targetDayNumber } : {}),
-        }),
       });
-      const json = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        recordAiOutcome({ ok: false, code: json.code });
-        setGenerateError({
-          message: json.error ?? "Não foi possível gerar o roteiro agora.",
-          actionHint: json.actionHint,
-          needsSettings: Boolean(json.needsSettings),
-        });
+        recordAiOutcome({ ok: false, code: res.errorCode });
+        if (res.days.length > 0) {
+          setLiveDays(res.days);
+          onItineraryGenerated?.({ days: res.days, summary: res.summary });
+          router.refresh();
+        }
+        setGenerateError(
+          res.error ?? { message: "Não foi possível gerar o roteiro agora." }
+        );
         return;
       }
 
-      recordAiOutcome({ ok: true, usedMockAi: Boolean(json.usedMockAi) });
-      const updated = (json.days ?? []) as ItineraryDay[];
-      const generatedSummary = (json.summary ?? null) as TripEditorialSummary | null;
-      setLiveDays(updated);
+      recordAiOutcome({ ok: true, usedMockAi: res.usedMockAi });
+      setLiveDays(res.days);
       if (mode === "replace_day" && targetDayNumber) {
         setSelectedDayNumber(targetDayNumber);
-      } else if (updated[0]) {
-        setSelectedDayNumber(updated[0].dayNumber);
+      } else if (res.days[0]) {
+        setSelectedDayNumber(res.days[0].dayNumber);
       }
-      onItineraryGenerated?.({ days: updated, summary: generatedSummary });
+      onItineraryGenerated?.({ days: res.days, summary: res.summary });
 
-      if (json.degraded && json.degradedReason) {
-        setDegradedReason(String(json.degradedReason));
+      if (res.degraded && res.degradedReason) {
+        setDegradedReason(res.degradedReason);
       }
 
       if (mode === "replace_day" && targetDayNumber) {
@@ -344,24 +354,19 @@ export function TripItineraryTab({
         );
       } else if (mode === "replace_all") {
         setGenerateNote(
-          `Roteiro refeito com ${json.createdDaysCount} dia(s), fontes consultadas e fotos verificadas.`
+          `Roteiro refeito com ${res.createdDaysCount} dia(s), restaurantes variados e fotos verificadas.`
         );
       } else {
         setGenerateNote(
-          json.createdDaysCount > 0
-            ? `${json.createdDaysCount} dia(s) gerado(s) com resumo editorial e salvo(s) no mapa.`
+          res.createdDaysCount > 0
+            ? `${res.createdDaysCount} dia(s) gerado(s) com resumo editorial e salvo(s) no mapa.`
             : "Todos os dias planejados já possuem atrações cadastradas."
         );
       }
       router.refresh();
-    } catch {
-      recordAiOutcome({ ok: false, code: "network" });
-      setGenerateError({
-        message: "Falha de rede ao gerar o roteiro.",
-        actionHint: "Verifique sua conexão e tente novamente.",
-      });
     } finally {
       setGenerating(false);
+      setGeneratingLabel(null);
       generateLockRef.current = false;
     }
   }
@@ -547,7 +552,9 @@ export function TripItineraryTab({
               ) : (
                 <Route className="h-4 w-4" aria-hidden="true" />
               )}
-              {generating ? "Gerando roteiro…" : "Gerar roteiro com IA"}
+              {generating
+                ? (generatingLabel ?? "Gerando roteiro…")
+                : "Gerar roteiro com IA"}
             </button>
           </div>
         </section>
@@ -570,7 +577,9 @@ export function TripItineraryTab({
               ) : (
                 <Route className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              {generating ? "Atualizando roteiro…" : "Completar dias vazios"}
+              {generating
+                ? (generatingLabel ?? "Atualizando roteiro…")
+                : "Completar dias vazios"}
             </button>
 
             <ConfirmActionButton

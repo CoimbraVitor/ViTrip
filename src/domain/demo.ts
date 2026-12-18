@@ -3,7 +3,11 @@ import type { PlaceSource } from "./itinerary";
 import type { TripWithDetails } from "./trip";
 
 export type MobilityLevel = "low_effort" | "moderate" | "high";
-export type DiningCategory = "fast_food" | "cost_benefit" | "must_try";
+export type DiningCategory =
+  | "fast_food"
+  | "cost_benefit"
+  | "must_try"
+  | "fine_dining";
 export type AlertSeverity = "info" | "warning" | "critical";
 
 export interface DemoTraveler {

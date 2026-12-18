@@ -414,6 +414,17 @@ async function driveHotelsMultistay(page, baseUrl, outDir, vpName) {
     return Boolean(el?.textContent?.includes("Hotel Chiado Editado"));
   });
 
+  await page.getByRole("tab", { name: /^Restaurantes/i }).click();
+  await page.getByTestId("trip-dining-tab").waitFor({ state: "visible" });
+  await page.getByTestId("dining-view-all").click();
+  await page.getByTestId("dining-all-list").waitFor({ state: "visible" });
+  await page.getByTestId("dining-filter-fine_dining").click();
+  assert.match(
+    await page.getByTestId("dining-all-list").innerText(),
+    /Incomum|Feitoria/
+  );
+  await page.getByTestId("dining-view-by-day").click();
+
   await assertNoOverflow(page, `${vpName}-hotels`);
   return captureEvidence(page, outDir, `${vpName}-hotels-multistay`);
 }

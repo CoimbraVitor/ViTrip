@@ -15,6 +15,7 @@ export const diningCategorySchema = z.enum([
   "fast_food",
   "cost_benefit",
   "must_try",
+  "fine_dining",
 ]);
 export const attractionSourceSchema = z.enum(["manual", "agency_pdf", "ai"]);
 
@@ -110,6 +111,7 @@ export const createDiningSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome do local").max(140),
   category: diningCategorySchema,
   specialty: optionalTrimmed(240),
+  whyRecommended: optionalTrimmed(400),
   priceRange: z.string().trim().min(1).max(12).default("€€"),
   walkingMinutes: z.coerce.number().int().min(0).max(180).default(5),
   latitude: z.coerce

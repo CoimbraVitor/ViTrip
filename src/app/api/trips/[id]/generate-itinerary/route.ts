@@ -9,6 +9,7 @@ import {
   inferHotelCity,
 } from "@/domain/trip";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
+import { fetchOsmDiningDirectory } from "@/infrastructure/places/osm-dining-client";
 import { refineCoastalAttractionCoordinates } from "@/infrastructure/places/refine-coordinates";
 import { enrichItineraryWithVerifiedPhotos } from "@/infrastructure/places/wikimedia-photo-client";
 import { fetchWikivoyageCityGuides } from "@/infrastructure/places/wikivoyage-client";
@@ -65,7 +66,9 @@ export async function POST(
     const actionKey =
       parsedReq.mode === "replace_day"
         ? `generate_itinerary:replace_day:${parsedReq.targetDayNumber ?? "none"}`
-        : `generate_itinerary:${parsedReq.mode}`;
+        : parsedReq.mode === "replace_batch"
+          ? `generate_itinerary:replace_batch:${(parsedReq.targetDayNumbers ?? []).join("-")}`
+          : `generate_itinerary:${parsedReq.mode}`;
 
     const idempotencyKey = buildIdempotencyKey({
       userId: user.id,
@@ -119,6 +122,19 @@ export async function POST(
               fetchWikivoyageCityGuides(destinations.join(" / "), {
                 isMock: aiProvider.isMock,
               }),
+            fetchOsmDining: () =>
+              fetchOsmDiningDirectory({
+                destination: trip.destination,
+                country: trip.country,
+                anchorCoords: selectedHotels
+                  .filter((h) => h.latitude !== null && h.longitude !== null)
+                  .map((h) => ({
+                    city: h.city,
+                    lat: h.latitude!,
+                    lng: h.longitude!,
+                  })),
+                isMock: aiProvider.isMock,
+              }),
             enrichPhotos: (days, meta) =>
               enrichItineraryWithVerifiedPhotos(days, {
                 destination: meta.destination,
@@ -135,6 +151,10 @@ export async function POST(
             tripId,
             mode: parsedReq.mode,
             targetDayNumber: parsedReq.targetDayNumber,
+            targetDayNumbers: parsedReq.targetDayNumbers,
+            replaceExisting: parsedReq.replaceExisting,
+            isFirstBatch: parsedReq.isFirstBatch,
+            otherDaysAttractionNames: parsedReq.otherDaysAttractionNames,
             tripHotelNames: trip.hotelOptions.map((h) => h.hotelName),
             input: {
               tripTitle: trip.title,

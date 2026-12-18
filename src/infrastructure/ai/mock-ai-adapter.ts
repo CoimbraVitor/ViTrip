@@ -340,9 +340,9 @@ export class MockAiAdapter implements AiProviderPort {
             dining: [
               {
                 name: "Bistrô do Largo Histórico",
-                category: "must_try" as const,
+                category: "fine_dining" as const,
                 specialty: "Jantar autoral com peixes grelhados e vinhos locais",
-                priceRange: "€€€",
+                priceRange: "€€€€",
                 walkingMinutes: 4,
               },
             ],

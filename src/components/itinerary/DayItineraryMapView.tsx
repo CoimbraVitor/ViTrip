@@ -180,9 +180,10 @@ export function DayItineraryMapView({
           {(
             [
               { id: "all", label: "Todos" },
-              { id: "fast_food", label: "Fast Food" },
+              { id: "fast_food", label: "Econômico" },
               { id: "cost_benefit", label: "Custo-Benefício" },
               { id: "must_try", label: "Indispensável" },
+              { id: "fine_dining", label: "Famoso / Especial" },
             ] as const
           ).map((item) => (
             <button
@@ -598,7 +599,9 @@ export function DayItineraryMapView({
                                 className={`text-xs font-semibold ${
                                   food.category === "must_try"
                                     ? "text-[var(--vitrip-warning)]"
-                                    : "text-[var(--vitrip-accent-ink)]"
+                                    : food.category === "fine_dining"
+                                      ? "text-[var(--vitrip-text)]"
+                                      : "text-[var(--vitrip-accent-ink)]"
                                 }`}
                               >
                                 {DINING_CATEGORY_LABELS[food.category]}

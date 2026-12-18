@@ -30,12 +30,11 @@ const FALLBACK_MODELS = [
   "gemini-3.1-flash-lite",
 ] as const;
 const GROUNDING_MODELS = [
-  "gemini-2.5-flash",
+  "gemini-3.5-flash-lite",
   "gemini-3-flash-preview",
-  "gemini-3.5-flash",
 ] as const;
-const DEFAULT_TIMEOUT_MS = 45_000;
-const GROUNDING_TIMEOUT_MS = 22_000;
+const DEFAULT_TIMEOUT_MS = 42_000;
+const GROUNDING_TIMEOUT_MS = 10_000;
 
 function isRetryableModelError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
@@ -204,11 +203,15 @@ export class GeminiAiAdapter implements AiProviderPort {
           };
         }
       } catch (err) {
+        const msg = err instanceof Error ? err.message : "unknown";
         console.warn(
-          `[ViTrip AI Grounding] Model "${candidate}" grounding unavailable: ${
-            err instanceof Error ? err.message : "unknown"
-          }`
+          `[ViTrip AI Grounding] Model "${candidate}" grounding unavailable: ${msg}`
         );
+        // Free-tier keys return 429 RESOURCE_EXHAUSTED for Google Search grounding across models;
+        // stop immediately instead of burning extra requests and latency.
+        if (/429|RESOURCE_EXHAUSTED|quota/i.test(msg)) {
+          break;
+        }
       }
     }
 
@@ -585,6 +588,9 @@ export class GeminiAiAdapter implements AiProviderPort {
       input.wikivoyageExcerpt
         ? `GUIA HUMANO WIKIVOYAGE (referência confiável de clássicos e gastronomia):\n${input.wikivoyageExcerpt}`
         : "",
+      input.osmDiningExcerpt
+        ? `DIRETÓRIO REAL OPENSTREETMAP (restaurantes, cafés e bares existentes com endereço/coords):\n${input.osmDiningExcerpt}`
+        : "",
       research.notes
         ? `DOSSIÊ DE PESQUISA WEB REAL (use prioritariamente estes lugares e restaurantes verificados):\n${research.notes}`
         : "",
@@ -599,7 +605,7 @@ export class GeminiAiAdapter implements AiProviderPort {
       "- `personaMatch`: quando uma atração conectar diretamente com um interesse/profissão de algum viajante, escreva uma nota curta explicando (ex.: 'Para quem curte história e literatura'); senão null.",
       "- DESCRIÇÕES RICAS (CAMPO description): escreva 2 a 4 frases úteis e concretas para cada atração — diga o que ver/fazer lá dentro, tempo médio recomendado (ex.: 'Reserve cerca de 1h30') e 1 dica prática.",
       "- DESLOCAMENTO (CAMPO transportTip): informe como chegar a partir da parada anterior ou da região central.",
-      "- ALIMENTAÇÃO REAL (`diningOptions`): gere obrigatoriamente pelo menos **2 a 3 restaurantes/cafés/bares REAIS e bem avaliados por dia** (almoço, café/parada e jantar), distribuídos nas atrações mais próximas, preenchendo `specialty` (prato/estilo) e `whyRecommended` (1 frase concreta do porquê vale ir de verdade).",
+      "- ALIMENTAÇÃO REAL (`diningOptions` — VARIEDADE OBRIGATÓRIA): gere obrigatoriamente **4 a 5 restaurantes/cafés/bares REAIS e bem avaliados por dia**, distribuídos nas atrações mais próximas e equilibrando TODAS as 4 categorias ao longo da viagem: `fast_food` (Econômico / Rápido — padarias, cafés, mercados, lanches bons e baratos, `$`), `cost_benefit` (Custo-Benefício — ótima comida por preço justo, `$$`), `must_try` (Indispensável — clássicos icônicos da cidade, `$$`–`$$$`) e `fine_dining` (Famoso / Especial — restaurantes famosos, premiados, vinícolas ou jantares marcantes, `$$$`–`$$$$`). Preencha `specialty` (prato/estilo) e `whyRecommended` (1 frase concreta explicando por que vale a pena ir).",
       "- COORDENADAS EM TERRA FIRME: latitude e longitude REAIS e precisas (nunca 0,0; praias/orlas/ramblas sempre em terra firme no calçadão/acesso).",
       "- CURIOSIDADES: curiosidade verdadeira e envolvente sobre cada atração (2 frases).",
       "- MOBILIDADE: preencha physicalEffortWarning onde houver ladeiras ou escadarias se houver viajante de baixo esforço.",
@@ -673,6 +679,7 @@ export class GeminiAiAdapter implements AiProviderPort {
                                   "fast_food",
                                   "cost_benefit",
                                   "must_try",
+                                  "fine_dining",
                                 ],
                               },
                               specialty: { type: Type.STRING },
@@ -726,6 +733,7 @@ export class GeminiAiAdapter implements AiProviderPort {
 
     const allSources = [
       ...(input.wikivoyageSources ?? []),
+      ...(input.osmDiningSources ?? []),
       ...research.sources,
     ];
 
@@ -738,12 +746,15 @@ export class GeminiAiAdapter implements AiProviderPort {
       ),
     }));
 
+    // Only flag as degraded if NEITHER Google Search NOR Wikivoyage/OpenStreetMap returned real sources
+    const trulyDegraded = research.degraded && allSources.length === 0;
+
     return {
       summary: parsed.summary,
       days: daysWithSources,
       sources: allSources.slice(0, 10),
-      degraded: research.degraded,
-      degradedReason: research.degradedReason,
+      degraded: trulyDegraded,
+      degradedReason: trulyDegraded ? research.degradedReason : undefined,
     };
   }
 
