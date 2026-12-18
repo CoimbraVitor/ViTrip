@@ -358,7 +358,7 @@ async function driveWeatherExchangePulse(page, baseUrl, outDir, vpName) {
   const okRes = await fetch(`${baseUrl}/api/weather?q=Roma`);
   assert.equal(okRes.status, 200, `Expected 200 on /api/weather?q=Roma, got ${okRes.status}`);
 
-  await page.goto(`${baseUrl}/demo`, { waitUntil: "networkidle" });
+  await page.goto(`${baseUrl}/demo?tab=summary`, { waitUntil: "networkidle" });
   await page.getByTestId("exchange-rates-strip").waitFor({ state: "visible" });
   await page.getByTestId("weather-pulse-strip").waitFor({ state: "visible" });
 
@@ -366,7 +366,7 @@ async function driveWeatherExchangePulse(page, baseUrl, outDir, vpName) {
   await page.getByRole("button", { name: "Roma" }).click();
   await page.getByTestId("weather-spot-manual").waitFor({ state: "visible" });
 
-  // Verify localStorage persistence across reload
+  // Verify localStorage persistence across reload (even while collapsed)
   await page.reload({ waitUntil: "networkidle" });
   await page.getByTestId("weather-spot-manual").waitFor({ state: "visible" });
   assert.match(
@@ -412,18 +412,32 @@ async function driveHotelsMultistay(page, baseUrl, outDir, vpName) {
 }
 
 async function driveItineraryMap(page, baseUrl, outDir, vpName) {
-  await page.goto(`${baseUrl}/demo?tab=itinerary`, { waitUntil: "networkidle" });
+  await page.goto(`${baseUrl}/demo`, { waitUntil: "networkidle" });
+  // Mapa & Roteiro is now the primary 1st tab on /demo
   await page.getByTestId("vitrip-leaflet-map").waitFor({ state: "visible" });
   await page.getByTestId("map-stop-rail").waitFor({ state: "visible" });
   await page.getByTestId("map-open-day-route-btn").waitFor({ state: "visible" });
   await page.getByTestId("day-visited-counter").waitFor({ state: "visible" });
 
-  // Verify visited checkbox updates counter
+  // Route URL should NOT include hotel and should omit origin (current location)
+  const routeHrefBefore = await page
+    .getByTestId("map-open-day-route-btn")
+    .getAttribute("href");
+  assert.ok(routeHrefBefore, "Missing day route href");
+  assert.ok(!routeHrefBefore.includes("origin="), "Route should start from current location");
+  assert.ok(!routeHrefBefore.includes("Hotel+Chiado"), "Hotel must not be in day route");
+
+  // Verify visited checkbox updates counter AND removes stop from route URL
   const beforeCounter = await page.getByTestId("day-visited-counter").innerText();
   const firstCheckbox = page.locator('[role="checkbox"][aria-label*="visitada"]').first();
   await firstCheckbox.click();
   const afterCounter = await page.getByTestId("day-visited-counter").innerText();
   assert.notEqual(afterCounter, beforeCounter, "Visited counter did not update");
+
+  const routeHrefAfter = await page
+    .getByTestId("map-open-day-route-btn")
+    .getAttribute("href");
+  assert.ok(routeHrefAfter && routeHrefAfter !== routeHrefBefore, "Visited stop was not removed from day route URL");
 
   // Capture Dia 1 (Lisboa) with labeled editorial map + stop rail, then verify Dia 3 (Sintra) switch
   await assertNoOverflow(page, `${vpName}-map-day1`);

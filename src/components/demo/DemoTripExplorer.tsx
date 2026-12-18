@@ -93,7 +93,7 @@ interface DemoAlertItem {
 
 export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   const { recordAiOutcome } = useAiStatus();
-  const [activeTab, setActiveTabState] = useState<DemoTab>("summary");
+  const [activeTab, setActiveTabState] = useState<DemoTab>("itinerary");
   const [demoSummary, setDemoSummary] = useState<TripEditorialSummary>(
     bundle.summary
   );
@@ -102,7 +102,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
     if (typeof window === "undefined") return;
     function syncFromUrl() {
       const param = new URLSearchParams(window.location.search).get("tab");
-      setActiveTabState(isDemoTab(param) ? param : "summary");
+      setActiveTabState(isDemoTab(param) ? param : "itinerary");
     }
     syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
@@ -493,10 +493,10 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         activeTab={activeTab}
         onSelect={setActiveTab}
         items={[
+          { id: "itinerary", label: "Mapa & Roteiro", count: demoDays.length },
           { id: "summary", label: "Resumo" },
           { id: "wallet", label: "Carteira" },
           { id: "hotels", label: "Hotéis", count: hotelOptions.length },
-          { id: "itinerary", label: "Mapa & Roteiro", count: demoDays.length },
           { id: "personas", label: "Viajantes & IA" },
           { id: "nextTrip", label: "Próxima Viagem" },
         ]}

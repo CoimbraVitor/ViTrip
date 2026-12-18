@@ -89,7 +89,7 @@ export function TripDetailClient({
   const router = useRouter();
   const { recordAiOutcome } = useAiStatus();
   useOfflineWalletSync(trip);
-  const [tab, setTabState] = useState<DetailTab>("summary");
+  const [tab, setTabState] = useState<DetailTab>("map");
   const [liveDays, setLiveDays] = useState<ItineraryDay[]>(itineraryDays);
   useEffect(() => {
     setLiveDays(itineraryDays);
@@ -131,7 +131,7 @@ export function TripDetailClient({
     function syncFromUrl() {
       const params = new URLSearchParams(window.location.search);
       const paramTab = params.get("tab");
-      setTabState(isDetailTab(paramTab) ? paramTab : "summary");
+      setTabState(isDetailTab(paramTab) ? paramTab : "map");
     }
     syncFromUrl();
     const params = new URLSearchParams(window.location.search);
@@ -386,10 +386,10 @@ export function TripDetailClient({
         activeTab={tab}
         onSelect={setTab}
         items={[
+          { id: "map", label: "Mapa & Roteiro", count: effectiveDays.length },
           { id: "summary", label: "Resumo" },
           { id: "wallet", label: "Carteira" },
           { id: "hotels", label: "Hotéis", count: trip.hotelOptions.length },
-          { id: "map", label: "Mapa & Roteiro", count: effectiveDays.length },
           { id: "travelers", label: "Viajantes", count: linkedTravelers.length },
           { id: "ai", label: "IA & Docs", count: documents.length + alerts.length },
           { id: "settings", label: "Editar" },

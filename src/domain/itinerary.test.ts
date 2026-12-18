@@ -123,28 +123,28 @@ test("resolveRouteOrigin uses GPS when user is near destination and falls back t
   assert.equal(noHotelDenied.fallbackNotice, null);
 });
 
-test("computeDayRouteSummary calculates total distance and leg distances in order", () => {
-  const summary = computeDayRouteSummary(
-    { latitude: 38.7106, longitude: -9.1411 },
-    [
-      { id: "a2", orderIndex: 2, latitude: 38.7139, longitude: -9.1334 },
-      { id: "a1", orderIndex: 1, latitude: 38.7075, longitude: -9.1364 },
-    ]
-  );
+test("computeDayRouteSummary skips visited stops and calculates remaining leg distances", () => {
+  const summary = computeDayRouteSummary(null, [
+    { id: "a1", orderIndex: 1, latitude: 38.7075, longitude: -9.1364, visited: true },
+    { id: "a2", orderIndex: 2, latitude: 38.712, longitude: -9.1402, visited: false },
+    { id: "a3", orderIndex: 3, latitude: 38.7139, longitude: -9.1334, visited: false },
+  ]);
 
+  assert.equal(summary.pendingCount, 2);
   assert.equal(summary.legs.length, 2);
-  assert.equal(summary.legs[0].attractionId, "a1");
-  assert.equal(summary.legs[1].attractionId, "a2");
-  assert.ok((summary.legs[0].distanceFromPrevKm ?? 0) > 0.3);
-  assert.ok(summary.totalKm > 1);
+  assert.equal(summary.legs[0].attractionId, "a2");
+  assert.equal(summary.legs[0].distanceFromPrevKm, null);
+  assert.equal(summary.legs[1].attractionId, "a3");
+  assert.ok((summary.legs[1].distanceFromPrevKm ?? 0) > 0.4);
+  assert.ok(summary.totalKm > 0.4);
 });
 
-test("buildGoogleMapsDayRouteUrl encodes origin, waypoints and destination", () => {
+test("buildGoogleMapsDayRouteUrl starts from current location, ignores hotel, and excludes visited stops", () => {
   const url = buildGoogleMapsDayRouteUrl({
-    origin: { name: "Hotel Chiado", latitude: 38.7106, longitude: -9.1411 },
     attractions: [
-      { id: "a1", orderIndex: 1, name: "Praça do Comércio", latitude: 38.7075, longitude: -9.1364 } as { orderIndex: number; name: string; latitude: number; longitude: number },
-      { id: "a2", orderIndex: 2, name: "Castelo de São Jorge", latitude: 38.7139, longitude: -9.1334 } as { orderIndex: number; name: string; latitude: number; longitude: number },
+      { orderIndex: 1, name: "Praça do Comércio", latitude: 38.7075, longitude: -9.1364, visited: true },
+      { orderIndex: 2, name: "Convento do Carmo", latitude: 38.712, longitude: -9.1402, visited: false },
+      { orderIndex: 3, name: "Castelo de São Jorge", latitude: 38.7139, longitude: -9.1334, visited: false },
     ],
     city: "Lisboa",
     country: "Portugal",
@@ -152,9 +152,35 @@ test("buildGoogleMapsDayRouteUrl encodes origin, waypoints and destination", () 
   assert.ok(url);
   const parsed = new URL(url);
   assert.equal(parsed.origin + parsed.pathname, "https://www.google.com/maps/dir/");
-  assert.match(parsed.searchParams.get("origin") ?? "", /Hotel Chiado/);
-  assert.match(parsed.searchParams.get("waypoints") ?? "", /Praça do Comércio/);
+  // No origin param -> Google Maps uses the traveler's live current location
+  assert.equal(parsed.searchParams.get("origin"), null);
+  // Visited stop 1 is excluded; stop 2 is waypoint; stop 3 is destination
+  assert.ok(!(parsed.searchParams.get("waypoints") ?? "").includes("Praça do Comércio"));
+  assert.match(parsed.searchParams.get("waypoints") ?? "", /Convento do Carmo/);
   assert.match(parsed.searchParams.get("destination") ?? "", /Castelo de São Jorge/);
+
+  // Single remaining stop still yields a valid Google Maps route from current location
+  const singleStopUrl = buildGoogleMapsDayRouteUrl({
+    attractions: [
+      { orderIndex: 1, name: "Praça do Comércio", latitude: 38.7075, longitude: -9.1364, visited: true },
+      { orderIndex: 2, name: "Convento do Carmo", latitude: 38.712, longitude: -9.1402, visited: false },
+    ],
+    city: "Lisboa",
+    country: "Portugal",
+  });
+  assert.ok(singleStopUrl);
+  const parsedSingle = new URL(singleStopUrl);
+  assert.equal(parsedSingle.searchParams.get("origin"), null);
+  assert.equal(parsedSingle.searchParams.get("waypoints"), null);
+  assert.match(parsedSingle.searchParams.get("destination") ?? "", /Convento do Carmo/);
+
+  // All visited -> returns null
+  const allVisitedUrl = buildGoogleMapsDayRouteUrl({
+    attractions: [
+      { orderIndex: 1, name: "Praça do Comércio", latitude: 38.7075, longitude: -9.1364, visited: true },
+    ],
+  });
+  assert.equal(allVisitedUrl, null);
 });
 
 test("pluralize and formatDistanceKm format PT-BR labels cleanly", () => {

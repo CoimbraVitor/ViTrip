@@ -252,9 +252,17 @@ export function resolveRouteOrigin(params: {
 
 export function buildDayRouteCoordinates(
   origin: MapHotelPoint | { latitude: number; longitude: number } | null,
-  attractions: Array<{ orderIndex: number; latitude: number; longitude: number }>
+  attractions: Array<{
+    orderIndex: number;
+    latitude: number;
+    longitude: number;
+    visited?: boolean;
+  }>
 ): Array<[number, number]> {
-  const ordered = [...attractions].sort((a, b) => a.orderIndex - b.orderIndex);
+  const ordered = [...attractions]
+    .filter((a) => !a.visited)
+    .sort((a, b) => a.orderIndex - b.orderIndex);
+  if (ordered.length === 0) return [];
   const points: Array<[number, number]> = [];
   if (origin) {
     points.push([origin.latitude, origin.longitude]);
@@ -273,6 +281,7 @@ export interface DayRouteLeg {
 
 export interface DayRouteSummary {
   totalKm: number;
+  pendingCount: number;
   legs: DayRouteLeg[];
 }
 
@@ -283,9 +292,12 @@ export function computeDayRouteSummary(
     orderIndex: number;
     latitude: number;
     longitude: number;
+    visited?: boolean;
   }>
 ): DayRouteSummary {
-  const ordered = [...attractions].sort((a, b) => a.orderIndex - b.orderIndex);
+  const ordered = [...attractions]
+    .filter((a) => !a.visited)
+    .sort((a, b) => a.orderIndex - b.orderIndex);
   let totalKm = 0;
   let prev = origin
     ? { latitude: origin.latitude, longitude: origin.longitude }
@@ -314,17 +326,18 @@ export function computeDayRouteSummary(
 
   return {
     totalKm: Number(totalKm.toFixed(1)),
+    pendingCount: ordered.length,
     legs,
   };
 }
 
 /**
- * Builds a single Google Maps Directions URL for the full day sequence
- * (origin -> intermediate waypoints -> final destination).
+ * Builds a single Google Maps Directions URL for the remaining (unvisited) stops of the day.
+ * Never includes the hotel — omits `origin` (or uses live GPS coords when available)
+ * so Google Maps starts from the traveler's current location.
  */
 export function buildGoogleMapsDayRouteUrl(params: {
-  origin: {
-    name?: string;
+  userLocation?: {
     latitude: number;
     longitude: number;
   } | null;
@@ -333,13 +346,17 @@ export function buildGoogleMapsDayRouteUrl(params: {
     name: string;
     latitude: number;
     longitude: number;
+    visited?: boolean;
   }>;
   city?: string;
   country?: string;
 }): string | null {
-  const ordered = [...params.attractions].sort(
-    (a, b) => a.orderIndex - b.orderIndex
-  );
+  const pending = [...params.attractions]
+    .filter((a) => !a.visited)
+    .sort((a, b) => a.orderIndex - b.orderIndex);
+
+  if (pending.length === 0) return null;
+
   const formatPoint = (pt: {
     name?: string;
     latitude: number;
@@ -355,24 +372,19 @@ export function buildGoogleMapsDayRouteUrl(params: {
     return `${pt.latitude},${pt.longitude}`;
   };
 
-  const stops: Array<{ name?: string; latitude: number; longitude: number }> =
-    [];
-  if (params.origin) {
-    stops.push(params.origin);
-  }
-  for (const attr of ordered) {
-    stops.push(attr);
-  }
-
-  if (stops.length < 2) return null;
-
-  const first = formatPoint(stops[0]);
-  const last = formatPoint(stops[stops.length - 1]);
-  const middle = stops.slice(1, -1).slice(0, 8).map(formatPoint);
+  const last = formatPoint(pending[pending.length - 1]);
+  const middle = pending.slice(0, -1).slice(0, 8).map(formatPoint);
 
   const url = new URL("https://www.google.com/maps/dir/");
   url.searchParams.set("api", "1");
-  url.searchParams.set("origin", first);
+  // If user's live GPS coordinate is known and valid, pass it; otherwise omit `origin`
+  // so Google Maps automatically uses "Your location" (current location).
+  if (params.userLocation) {
+    url.searchParams.set(
+      "origin",
+      `${params.userLocation.latitude},${params.userLocation.longitude}`
+    );
+  }
   url.searchParams.set("destination", last);
   if (middle.length > 0) {
     url.searchParams.set("waypoints", middle.join("|"));

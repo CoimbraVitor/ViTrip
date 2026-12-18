@@ -147,8 +147,7 @@ export default function TripDayMapClient({
   const [showHotel, setShowHotel] = useState(true);
   const showDining = showDiningManual || diningFilterActive;
 
-  // Dynamic route origin (GPS vs. Hotel)
-  const [useHotelAsOrigin, setUseHotelAsOrigin] = useState(false);
+  // Dynamic route origin: live GPS only (hotel is strictly a map landmark, never part of the route)
   const [gpsStatus, setGpsStatus] = useState<
     "idle" | "locating" | "granted" | "denied" | "unavailable"
   >("idle");
@@ -158,7 +157,6 @@ export default function TripDayMapClient({
   } | null>(null);
 
   useEffect(() => {
-    if (safeHotel && useHotelAsOrigin) return;
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
       setGpsStatus("unavailable");
       return;
@@ -187,7 +185,7 @@ export default function TripDayMapClient({
     return () => {
       cancelled = true;
     };
-  }, [safeHotel, useHotelAsOrigin]);
+  }, []);
 
   const referencePoint = useMemo(() => {
     if (safeAttractions.length > 0) {
@@ -204,37 +202,30 @@ export default function TripDayMapClient({
   const resolvedOrigin = useMemo(
     () =>
       resolveRouteOrigin({
-        useHotelAsOrigin: Boolean(safeHotel) && useHotelAsOrigin,
+        useHotelAsOrigin: false,
         userLocation,
         gpsStatus,
         hotel: safeHotel,
         referencePoint,
         maxDistanceKm: 50,
       }),
-    [useHotelAsOrigin, userLocation, gpsStatus, safeHotel, referencePoint]
+    [userLocation, gpsStatus, safeHotel, referencePoint]
   );
 
-  const routeOriginForMetrics = useMemo(() => {
+  // Route starts ONLY from live GPS when near destination — hotel is strictly a reference pin
+  const liveGpsRouteOrigin = useMemo(() => {
     if (resolvedOrigin.mode === "gps" && resolvedOrigin.origin) {
       return {
-        name: undefined,
         latitude: resolvedOrigin.origin.latitude,
         longitude: resolvedOrigin.origin.longitude,
       };
     }
-    if (safeHotel && showHotel) {
-      return {
-        name: safeHotel.name,
-        latitude: safeHotel.latitude,
-        longitude: safeHotel.longitude,
-      };
-    }
     return null;
-  }, [resolvedOrigin, safeHotel, showHotel]);
+  }, [resolvedOrigin]);
 
   const routeSummary = useMemo(
-    () => computeDayRouteSummary(routeOriginForMetrics, safeAttractions),
-    [routeOriginForMetrics, safeAttractions]
+    () => computeDayRouteSummary(liveGpsRouteOrigin, safeAttractions),
+    [liveGpsRouteOrigin, safeAttractions]
   );
 
   const legByAttractionId = useMemo(
@@ -248,12 +239,12 @@ export default function TripDayMapClient({
   const fullDayMapsUrl = useMemo(
     () =>
       buildGoogleMapsDayRouteUrl({
-        origin: routeOriginForMetrics,
+        userLocation: liveGpsRouteOrigin,
         attractions: safeAttractions,
         city: destinationContext?.city,
         country: destinationContext?.country,
       }),
-    [routeOriginForMetrics, safeAttractions, destinationContext]
+    [liveGpsRouteOrigin, safeAttractions, destinationContext]
   );
 
   const activeTarget = useMemo<InspectedTarget | null>(() => {
@@ -529,10 +520,10 @@ export default function TripDayMapClient({
     const boundsPoints: Array<[number, number]> = [];
     const showLabels = safeAttractions.length <= 6;
 
-    // 1. Subtle dashed editorial route line
+    // 1. Subtle dashed editorial route line (live GPS if nearby -> unvisited stops only; never hotel)
     if (showRoute && safeAttractions.length > 0) {
       const routeCoords = buildDayRouteCoordinates(
-        routeOriginForMetrics,
+        liveGpsRouteOrigin,
         safeAttractions
       );
       if (routeCoords.length >= 2) {
@@ -632,7 +623,7 @@ export default function TripDayMapClient({
     showHotel,
     isDark,
     resolvedOrigin,
-    routeOriginForMetrics,
+    liveGpsRouteOrigin,
   ]);
 
   // Refit bounds when day or visible pins change
@@ -702,6 +693,7 @@ export default function TripDayMapClient({
   }
 
   const walkMin = estimateWalkMinutes(routeSummary.totalKm);
+  const visitedCount = safeAttractions.length - routeSummary.pendingCount;
 
   return (
     <section
@@ -713,23 +705,35 @@ export default function TripDayMapClient({
       <div className="flex flex-col gap-3 border-b border-[var(--vitrip-divider)] bg-[var(--vitrip-surface)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-[var(--vitrip-text)] tabular-nums">
-            <span>{pluralize(safeAttractions.length, "parada", "paradas")}</span>
-            {routeSummary.totalKm > 0 ? (
+            {routeSummary.pendingCount === 0 && safeAttractions.length > 0 ? (
+              <span className="text-[var(--vitrip-success)]">
+                Todas as {pluralize(safeAttractions.length, "parada concluída", "paradas concluídas")}
+              </span>
+            ) : (
               <>
-                <span aria-hidden="true" className="text-[var(--vitrip-muted)]">
-                  ·
+                <span>
+                  {visitedCount > 0
+                    ? `${pluralize(routeSummary.pendingCount, "parada restante", "paradas restantes")} de ${safeAttractions.length}`
+                    : pluralize(safeAttractions.length, "parada", "paradas")}
                 </span>
-                <span>~{formatDistanceKm(routeSummary.totalKm)} no trajeto</span>
-                <span aria-hidden="true" className="text-[var(--vitrip-muted)]">
-                  ·
-                </span>
-                <span className="font-medium text-[var(--vitrip-muted)]">
-                  {routeSummary.totalKm <= 8
-                    ? `~${walkMin} min a pé no total`
-                    : "melhor com transporte"}
-                </span>
+                {routeSummary.totalKm > 0 ? (
+                  <>
+                    <span aria-hidden="true" className="text-[var(--vitrip-muted)]">
+                      ·
+                    </span>
+                    <span>~{formatDistanceKm(routeSummary.totalKm)} entre paradas</span>
+                    <span aria-hidden="true" className="text-[var(--vitrip-muted)]">
+                      ·
+                    </span>
+                    <span className="font-medium text-[var(--vitrip-muted)]">
+                      {routeSummary.totalKm <= 8
+                        ? `~${walkMin} min a pé`
+                        : "melhor com transporte"}
+                    </span>
+                  </>
+                ) : null}
               </>
-            ) : null}
+            )}
           </div>
 
           <p
@@ -743,14 +747,13 @@ export default function TripDayMapClient({
                   className="h-3 w-3 shrink-0 text-[#007AFF]"
                   aria-hidden="true"
                 />
-                Saindo da sua localização atual
-              </span>
-            ) : safeHotel ? (
-              <span>
-                Base do dia: <strong className="font-medium text-[var(--vitrip-text)]">{safeHotel.name}</strong>
+                Rota parte da sua localização atual
               </span>
             ) : (
-              <span>Centralizado nas paradas do dia</span>
+              <span>
+                Rota no Google Maps parte da sua localização atual
+                {safeHotel ? ` · ${safeHotel.name} apenas como referência` : ""}
+              </span>
             )}
           </p>
         </div>
@@ -950,7 +953,7 @@ export default function TripDayMapClient({
                       {safeHotel.name}
                     </p>
                     <p className="text-xs text-[var(--vitrip-muted)]">
-                      Ponto de partida · Hotel
+                      Referência no mapa · Hotel
                     </p>
                   </div>
                 </button>
@@ -976,19 +979,25 @@ export default function TripDayMapClient({
               </li>
             )}
 
-            {safeAttractions.map((attr, idx) => {
+            {safeAttractions.map((attr) => {
               const isSelected =
                 activeTarget?.kind === "attraction" &&
                 activeTarget.id === attr.id;
               const isVisited = Boolean(attr.visited);
               const leg = legByAttractionId.get(attr.id);
-              const legLabel =
-                leg?.distanceFromPrevKm !== null &&
-                leg?.distanceFromPrevKm !== undefined
-                  ? idx === 0 && routeOriginForMetrics
-                    ? `${formatDistanceKm(leg.distanceFromPrevKm)} da saída`
-                    : `${formatDistanceKm(leg.distanceFromPrevKm)} da parada ${idx}`
-                  : null;
+              const pendingPos = routeSummary.legs.findIndex(
+                (l) => l.attractionId === attr.id
+              );
+              const legLabel = isVisited
+                ? "Concluída · fora da rota"
+                : leg?.distanceFromPrevKm !== null &&
+                    leg?.distanceFromPrevKm !== undefined
+                  ? pendingPos === 0 && liveGpsRouteOrigin
+                    ? `${formatDistanceKm(leg.distanceFromPrevKm)} de você`
+                    : `${formatDistanceKm(leg.distanceFromPrevKm)} da anterior`
+                  : pendingPos === 0
+                    ? "1ª parada da rota"
+                    : null;
 
               return (
                 <li key={attr.id}>
@@ -1037,22 +1046,6 @@ export default function TripDayMapClient({
               );
             })}
           </ol>
-
-          {/* Origin switch footer when hotel exists */}
-          {safeHotel ? (
-            <div className="border-t border-[var(--vitrip-divider)] px-3.5 py-2">
-              <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs font-medium text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
-                <input
-                  type="checkbox"
-                  data-testid="map-origin-hotel-checkbox"
-                  checked={useHotelAsOrigin}
-                  onChange={(e) => setUseHotelAsOrigin(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[var(--vitrip-accent)]"
-                />
-                <span>Usar sempre o hotel como referência</span>
-              </label>
-            </div>
-          ) : null}
         </aside>
       </div>
     </section>
