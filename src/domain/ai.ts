@@ -40,6 +40,7 @@ export interface GeneratedDiningDraft {
   name: string;
   category: DiningCategory;
   specialty: string;
+  whyRecommended?: string;
   priceRange: string;
   walkingMinutes: number;
   latitude: number;
@@ -58,6 +59,10 @@ export interface GeneratedAttractionDraft {
   latitude: number;
   longitude: number;
   address: string;
+  wikipediaTitle?: string | null;
+  personaMatch?: string | null;
+  imageUrl?: string | null;
+  imageAttribution?: string | null;
   diningOptions: GeneratedDiningDraft[];
 }
 
@@ -66,6 +71,7 @@ export interface GeneratedItineraryDayDraft {
   date: string | null;
   title: string;
   summary: string;
+  sources?: AlertSource[];
   attractions: GeneratedAttractionDraft[];
 }
 
@@ -78,9 +84,17 @@ export interface TripEditorialSummary {
 export interface GeneratedItineraryBundle {
   summary: TripEditorialSummary;
   days: GeneratedItineraryDayDraft[];
+  sources?: AlertSource[];
+  degraded?: boolean;
+  degradedReason?: string;
 }
 
 export const EDITORIAL_SUMMARY_MARKER = "__VITRIP_EDITORIAL_SUMMARY__";
+
+export type ItineraryGenerationMode =
+  | "fill_missing"
+  | "replace_all"
+  | "replace_day";
 
 export interface GenerateItineraryInput {
   tripTitle: string;
@@ -113,6 +127,16 @@ export interface GenerateItineraryInput {
     dietaryPreferences: string;
   }>;
   agencyItineraryExcerpt: string | null;
+  wikivoyageExcerpt?: string | null;
+  wikivoyageSources?: AlertSource[];
+  /** Preserved stops (visited or manual) in target day during replace_day */
+  lockedDayAttractions?: Array<{
+    dayNumber: number;
+    name: string;
+    bestTimeToVisit: string;
+  }>;
+  /** Attraction names already present in OTHER days to avoid repetition */
+  otherDaysAttractionNames?: string[];
 }
 export type DocumentType =
   | "itinerary_pdf"

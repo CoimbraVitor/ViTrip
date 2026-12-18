@@ -2,12 +2,20 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Loader2, Plus, Route, Utensils } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  Loader2,
+  Plus,
+  Route,
+  Utensils,
+} from "lucide-react";
 import {
   nextDayNumber,
   type ItineraryDay,
   type MapHotelPoint,
 } from "@/domain/itinerary";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import {
   addAttractionAction,
   addDiningAction,
@@ -33,7 +41,10 @@ import {
 } from "@/components/ai/AiErrorCallout";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { PlaceAutocomplete } from "@/components/ui/PlaceAutocomplete";
-import type { TripEditorialSummary } from "@/domain/ai";
+import type {
+  ItineraryGenerationMode,
+  TripEditorialSummary,
+} from "@/domain/ai";
 
 const initialResult: Phase2ActionResult = { ok: false, error: null };
 
@@ -223,6 +234,7 @@ export function TripItineraryTab({
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<UiAiError | null>(null);
   const [generateNote, setGenerateNote] = useState<string | null>(null);
+  const [degradedReason, setDegradedReason] = useState<string | null>(null);
   const generateLockRef = useRef(false);
   const [, startTransition] = useTransition();
 
@@ -276,21 +288,29 @@ export function TripItineraryTab({
     }
   }, [dayState, router]);
 
-  async function handleGenerateItinerary() {
+  async function handleGenerateItinerary(
+    mode: ItineraryGenerationMode = "fill_missing",
+    targetDayNumber?: number
+  ) {
     if (generateLockRef.current) return;
     generateLockRef.current = true;
     setGenerating(true);
     setGenerateError(null);
     setGenerateNote(null);
+    setDegradedReason(null);
 
     try {
-      const idempotencyKey = `gen-${tripId}-${Date.now()}`;
+      const idempotencyKey = `gen-${tripId}-${mode}-${targetDayNumber ?? "all"}-${Date.now()}`;
       const res = await fetch(`/api/trips/${tripId}/generate-itinerary`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "x-idempotency-key": idempotencyKey,
         },
+        body: JSON.stringify({
+          mode,
+          ...(targetDayNumber !== undefined ? { targetDayNumber } : {}),
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -307,13 +327,32 @@ export function TripItineraryTab({
       const updated = (json.days ?? []) as ItineraryDay[];
       const generatedSummary = (json.summary ?? null) as TripEditorialSummary | null;
       setLiveDays(updated);
-      if (updated[0]) setSelectedDayNumber(updated[0].dayNumber);
+      if (mode === "replace_day" && targetDayNumber) {
+        setSelectedDayNumber(targetDayNumber);
+      } else if (updated[0]) {
+        setSelectedDayNumber(updated[0].dayNumber);
+      }
       onItineraryGenerated?.({ days: updated, summary: generatedSummary });
-      setGenerateNote(
-        json.createdDaysCount > 0
-          ? `${json.createdDaysCount} dia(s) gerado(s) com resumo editorial e salvo(s) no mapa.`
-          : "Todos os dias planejados já possuem atrações cadastradas."
-      );
+
+      if (json.degraded && json.degradedReason) {
+        setDegradedReason(String(json.degradedReason));
+      }
+
+      if (mode === "replace_day" && targetDayNumber) {
+        setGenerateNote(
+          `Dia ${targetDayNumber} refeito com curadoria atualizada (paradas visitadas e manuais preservadas).`
+        );
+      } else if (mode === "replace_all") {
+        setGenerateNote(
+          `Roteiro refeito com ${json.createdDaysCount} dia(s), fontes consultadas e fotos verificadas.`
+        );
+      } else {
+        setGenerateNote(
+          json.createdDaysCount > 0
+            ? `${json.createdDaysCount} dia(s) gerado(s) com resumo editorial e salvo(s) no mapa.`
+            : "Todos os dias planejados já possuem atrações cadastradas."
+        );
+      }
       router.refresh();
     } catch {
       recordAiOutcome({ ok: false, code: "network" });
@@ -500,7 +539,7 @@ export function TripItineraryTab({
               disabled={generating}
               aria-busy={generating}
               data-testid="generate-itinerary-btn"
-              onClick={handleGenerateItinerary}
+              onClick={() => handleGenerateItinerary("fill_missing")}
               className="vitrip-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
             >
               {generating ? (
@@ -517,21 +556,35 @@ export function TripItineraryTab({
       {/* Action bar */}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {totalAttractions > 0 ? (
-          <button
-            type="button"
-            disabled={generating}
-            aria-busy={generating}
-            data-testid="generate-itinerary-btn"
-            onClick={handleGenerateItinerary}
-            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)] disabled:opacity-60"
-          >
-            {generating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Route className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            {generating ? "Complementando…" : "Gerar roteiro com IA"}
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={generating}
+              aria-busy={generating}
+              data-testid="generate-itinerary-btn"
+              onClick={() => handleGenerateItinerary("fill_missing")}
+              className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)] disabled:opacity-60"
+            >
+              {generating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Route className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {generating ? "Atualizando roteiro…" : "Completar dias vazios"}
+            </button>
+
+            <ConfirmActionButton
+              label="Refazer roteiro"
+              confirmLabel="Substituir todos os dias"
+              ariaLabel="Refazer o roteiro completo com pesquisa atualizada"
+              tone="accent"
+              icon="refresh"
+              size="sm"
+              disabled={generating}
+              testId="regenerate-all-btn"
+              onConfirm={() => handleGenerateItinerary("replace_all")}
+            />
+          </>
         ) : null}
 
         <button
@@ -574,10 +627,24 @@ export function TripItineraryTab({
         </div>
       ) : null}
 
+      {degradedReason ? (
+        <div
+          role="status"
+          data-testid="itinerary-degraded-banner"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--vitrip-text)]"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--vitrip-warning)]"
+            aria-hidden="true"
+          />
+          <p>{degradedReason}</p>
+        </div>
+      ) : null}
+
       {generateError ? (
         <AiErrorCallout
           error={generateError}
-          onRetry={handleGenerateItinerary}
+          onRetry={() => handleGenerateItinerary("fill_missing")}
           retrying={generating}
         />
       ) : null}
@@ -879,6 +946,10 @@ export function TripItineraryTab({
         onMoveAttraction={handleMoveAttraction}
         onDeleteAttraction={handleDeleteAttraction}
         onDeleteDining={handleDeleteDining}
+        onRegenerateDay={(dayNum) =>
+          handleGenerateItinerary("replace_day", dayNum)
+        }
+        regeneratingDay={generating}
         onAddHotelClick={onAddHotelClick}
         renderAttractionExtra={(attr) => (
           <AddDiningInlineForm tripId={tripId} attraction={attr} />

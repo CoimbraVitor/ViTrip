@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ExternalLink,
   Footprints,
+  Globe,
   MapPin,
   Plane,
   Plus,
@@ -16,6 +17,7 @@ import {
 import type { NextTripOption } from "@/domain/next-trip";
 import { pluralize } from "@/domain/format";
 import { buildGoogleMapsUrl } from "@/domain/trip";
+import { VerifiedPlacePhoto } from "@/components/ui/VerifiedPlacePhoto";
 
 interface NextTripOptionCardProps {
   index: number;
@@ -105,6 +107,15 @@ export function NextTripOptionCard({
           </a>
         </div>
       </div>
+
+      {/* Verified Wikimedia destination photograph (rendered only when verified) */}
+      <VerifiedPlacePhoto
+        imageUrl={option.imageUrl}
+        imageAttribution={option.imageAttribution}
+        alt={`${option.destination}, ${option.country}`}
+        loading="eager"
+        className="mt-4"
+      />
 
       {/* Key metrics: Best dates + Estimated total */}
       <div className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2 text-xs">
@@ -273,6 +284,40 @@ export function NextTripOptionCard({
           </p>
         </div>
       </details>
+
+      {/* Progressive disclosure: Grounded research sources */}
+      {option.sources && option.sources.length > 0 ? (
+        <details
+          data-testid={`next-trip-sources-${index + 1}`}
+          className="vitrip-disclosure group border-t border-[var(--vitrip-divider)] pt-2.5"
+        >
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between text-xs font-semibold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
+            <span className="inline-flex items-center gap-1.5">
+              <Globe className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
+              Fontes da pesquisa ({option.sources.length})
+            </span>
+            <ChevronDown
+              className="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <ul className="mt-2 flex flex-wrap gap-2 pb-1">
+            {option.sources.map((src, sIdx) => (
+              <li key={`${src.url}-${sIdx}`}>
+                <a
+                  href={src.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3 text-xs font-medium text-[var(--vitrip-accent-ink)] hover:border-[var(--vitrip-accent-ink)]"
+                >
+                  <span>{src.title}</span>
+                  <ExternalLink className="h-3 w-3 opacity-75" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </article>
   );
 }

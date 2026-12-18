@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { RefreshCw, Trash2 } from "lucide-react";
 
 interface ConfirmActionButtonProps {
   label: string;
@@ -10,14 +10,16 @@ interface ConfirmActionButtonProps {
   disabled?: boolean;
   iconOnly?: boolean;
   size?: "sm" | "md";
+  tone?: "danger" | "accent";
+  icon?: "trash" | "refresh";
   onConfirm?: () => void;
   formAction?: () => Promise<void> | void;
   testId?: string;
 }
 
 /**
- * Accessible two-step inline confirmation for destructive actions (Vercel Web Guidelines).
- * Prevents accidental single-tap deletion without blocking browser alert dialogs.
+ * Accessible two-step inline confirmation for destructive or overwriting actions (Vercel Web Guidelines).
+ * Prevents accidental single-tap deletion or itinerary overwrite without blocking browser alert dialogs.
  */
 export function ConfirmActionButton({
   label,
@@ -26,11 +28,22 @@ export function ConfirmActionButton({
   disabled = false,
   iconOnly = false,
   size = "md",
+  tone = "danger",
+  icon = "trash",
   onConfirm,
   formAction,
   testId,
 }: ConfirmActionButtonProps) {
   const [armed, setArmed] = useState(false);
+  const IconComp = icon === "refresh" ? RefreshCw : Trash2;
+  const idleToneClasses =
+    tone === "accent"
+      ? "border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+      : "border-[var(--vitrip-danger-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)]";
+  const confirmToneClasses =
+    tone === "accent"
+      ? "bg-[var(--vitrip-accent)] text-white hover:bg-[var(--vitrip-accent-hover)]"
+      : "bg-[var(--vitrip-danger-solid)] text-white hover:bg-[var(--vitrip-danger-solid-hover)]";
 
   useEffect(() => {
     if (!armed) return;
@@ -53,7 +66,7 @@ export function ConfirmActionButton({
         data-testid={testId}
         onClick={() => setArmed(true)}
         aria-label={ariaLabel ?? label}
-        className={`vitrip-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-surface)] font-semibold text-[var(--vitrip-danger)] hover:bg-[var(--vitrip-danger-bg)] disabled:opacity-50 ${
+        className={`vitrip-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border font-semibold disabled:opacity-50 ${idleToneClasses} ${
           iconOnly
             ? "min-w-11 px-0"
             : size === "sm"
@@ -61,7 +74,7 @@ export function ConfirmActionButton({
               : "px-4 text-sm"
         }`}
       >
-        <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <IconComp className="h-4 w-4 shrink-0" aria-hidden="true" />
         {iconOnly ? null : <span>{label}</span>}
       </button>
     );
@@ -80,9 +93,9 @@ export function ConfirmActionButton({
             type="submit"
             disabled={disabled}
             data-testid={testId ? `${testId}-confirm` : undefined}
-            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-danger-solid)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--vitrip-danger-solid-hover)] disabled:opacity-60"
+            className={`vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-60 ${confirmToneClasses}`}
           >
-            <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <IconComp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{confirmLabel}</span>
           </button>
         </form>
@@ -95,9 +108,9 @@ export function ConfirmActionButton({
             setArmed(false);
             onConfirm?.();
           }}
-          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-danger-solid)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--vitrip-danger-solid-hover)] disabled:opacity-60"
+          className={`vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold disabled:opacity-60 ${confirmToneClasses}`}
         >
-          <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <IconComp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{confirmLabel}</span>
         </button>
       )}

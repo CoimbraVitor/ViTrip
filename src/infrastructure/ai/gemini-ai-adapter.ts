@@ -15,6 +15,10 @@ import {
   generatedItineraryResponseSchema,
 } from "@/application/phase3-schemas";
 import { nextTripAiResponseSchema } from "@/application/phase4-schemas";
+import {
+  extractGroundingSources,
+  filterSourcesForContext,
+} from "@/domain/itinerary-guardrails";
 import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
 import { BUDGET_LABELS } from "@/domain/next-trip";
 
@@ -25,7 +29,13 @@ const FALLBACK_MODELS = [
   "gemini-3-flash-preview",
   "gemini-3.1-flash-lite",
 ] as const;
+const GROUNDING_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-3-flash-preview",
+  "gemini-3.5-flash",
+] as const;
 const DEFAULT_TIMEOUT_MS = 45_000;
+const GROUNDING_TIMEOUT_MS = 22_000;
 
 function isRetryableModelError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
@@ -145,6 +155,70 @@ export class GeminiAiAdapter implements AiProviderPort {
     }
 
     throw lastErr;
+  }
+
+  private async runGroundedResearch(
+    prompt: string,
+    timeoutMs = GROUNDING_TIMEOUT_MS
+  ): Promise<{
+    notes: string;
+    sources: Array<{ title: string; url: string }>;
+    degraded: boolean;
+    degradedReason?: string;
+  }> {
+    const candidates = Array.from(new Set([this.model, ...GROUNDING_MODELS]));
+
+    for (const candidate of candidates) {
+      try {
+        const res = await this.withTimeout(
+          (abortSignal) =>
+            this.ai.models.generateContent({
+              model: candidate,
+              contents: prompt,
+              config: {
+                tools: [{ googleSearch: {} }],
+                temperature: 0.25,
+                abortSignal,
+              },
+            }),
+          timeoutMs
+        );
+
+        const notes = res.text?.trim() ?? "";
+        const groundingMeta = (
+          res as unknown as {
+            candidates?: Array<{ groundingMetadata?: unknown }>;
+          }
+        ).candidates?.[0]?.groundingMetadata;
+        const sources = extractGroundingSources(groundingMeta, 14);
+
+        if (notes.length >= 100) {
+          return {
+            notes: notes.slice(0, 8000),
+            sources,
+            degraded: sources.length === 0,
+            degradedReason:
+              sources.length === 0
+                ? "A busca web não retornou links verificados para esta consulta; revise os locais sugeridos."
+                : undefined,
+          };
+        }
+      } catch (err) {
+        console.warn(
+          `[ViTrip AI Grounding] Model "${candidate}" grounding unavailable: ${
+            err instanceof Error ? err.message : "unknown"
+          }`
+        );
+      }
+    }
+
+    return {
+      notes: "",
+      sources: [],
+      degraded: true,
+      degradedReason:
+        "A busca web em tempo real estava indisponível neste momento; usamos o guia base e a IA — revise os locais antes de ir.",
+    };
   }
 
   async extractTextViaOcrFallback(
@@ -339,6 +413,17 @@ export class GeminiAiAdapter implements AiProviderPort {
       ? `Hospedagem definida: ${context.selectedHotelName || "Hotel selecionado"}.`
       : "Hospedagem: NENHUM hotel cadastrado ainda. Não invente nem mencione nenhum hotel fictício; avalie deslocamentos considerando as regiões centrais do destino.";
 
+    const research = await this.runGroundedResearch(
+      [
+        `Pesquise na web informações REAIS e atualizadas de viagem para ${context.destination} (${context.country}) entre ${context.startDate} e ${context.endDate}.`,
+        "Traga fatos verificados sobre:",
+        "1) Segurança: bairros/áreas com atenção redobrada, golpes comuns e cuidados com transporte.",
+        "2) Logística: feriados locais nas datas, dias de fechamento de museus/atrações principais, necessidade de reserva antecipada e moeda/transporte.",
+        "Responda em tópicos curtos em português citando apenas informações reais encontradas.",
+      ].join("\n"),
+      14_000
+    );
+
     const prompt = [
       "Você é a IA Revalidadora de Roteiros do aplicativo ViTrip.",
       `Viagem: ${context.tripTitle} — Destino: ${context.destination} (${context.country})`,
@@ -348,6 +433,7 @@ export class GeminiAiAdapter implements AiProviderPort {
       `Roteiro atual:\n${context.itinerarySummary || "Ainda em planejamento."}`,
       agencySection,
       weatherSection,
+      research.notes ? `PESQUISA WEB REAL:\n${research.notes}` : "",
       "",
       "Gere alertas objetivos cobrindo obrigatoriamente os 3 PILARES:",
       "1) CLIMA (category='seasonal'): analise chuva forte, frio extremo ou calor excessivo nos dias de passeio ao ar livre. Sugira trocas concretas de dias ou alternativas cobertas.",
@@ -355,7 +441,9 @@ export class GeminiAiAdapter implements AiProviderPort {
       "3) LOGÍSTICA E CRÍTICOS (category='logistics' ou 'mobility'): feriados locais nas datas, museus fechados em dias específicos (ex.: segunda-feira), reservas antecipadas, vacinas/moeda/dress code e aderência às personas.",
       "",
       "Responda em português do Brasil claro e prático, sempre com recomendação acionável.",
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     const response = await this.generateContentWithFallback({
       contents: prompt,
@@ -407,19 +495,20 @@ export class GeminiAiAdapter implements AiProviderPort {
     const parsed = auditAlertsResponseSchema.parse(
       extractJsonObject(response.text)
     );
-    const weatherSourceLabel =
+    const weatherSource =
       context.weatherForecast?.source === "open_meteo"
-        ? { title: "Open-Meteo (Previsão real)", url: "https://open-meteo.com/" }
-        : { title: "Análise climática & roteiro (Gemini)", url: "" };
+        ? [{ title: "Open-Meteo (Previsão real)", url: "https://open-meteo.com/" }]
+        : [];
+    const groundedSources = research.sources.slice(0, 4);
 
     return parsed.alerts.map((alert) => ({
       ...alert,
       sources:
         alert.sources.length > 0
-          ? alert.sources
+          ? alert.sources.filter((s) => /^https?:\/\//i.test(s.url))
           : alert.category === "seasonal"
-            ? [weatherSourceLabel]
-            : [{ title: "Revalidação ViTrip (Gemini)", url: "" }],
+            ? weatherSource
+            : groundedSources,
     }));
   }
 
@@ -449,28 +538,72 @@ export class GeminiAiAdapter implements AiProviderPort {
           ? `Hotel base cadastrado: ${input.selectedHotel.name} (${input.selectedHotel.address || "endereço não informado"}) — coords: ${input.selectedHotel.latitude ?? "n/d"}, ${input.selectedHotel.longitude ?? "n/d"}`
           : `Hospedagem: NENHUM hotel cadastrado ainda. NÃO invente, assuma ou mencione nenhum hotel fictício; organize os dias a partir das regiões centrais e bairros principais de ${input.destination}.`;
 
+    const lockedSection =
+      input.lockedDayAttractions && input.lockedDayAttractions.length > 0
+        ? [
+            "ATRAÇÕES JÁ CONCLUÍDAS OU MANUAIS QUE SERÃO MANTIDAS (NÃO repita nem conflite horários com estas):",
+            ...input.lockedDayAttractions.map(
+              (a) => `- Dia ${a.dayNumber}: ${a.name} (${a.bestTimeToVisit || "horário já definido"})`
+            ),
+          ].join("\n")
+        : "";
+
+    const otherDaysSection =
+      input.otherDaysAttractionNames && input.otherDaysAttractionNames.length > 0
+        ? `ATRAÇÕES JÁ PRESENTES EM OUTROS DIAS DA VIAGEM (PROIBIDO REPETIR): ${input.otherDaysAttractionNames.join(", ")}.`
+        : "";
+
+    // Stage 1: Real Web Research with Google Search Grounding
+    const researchPrompt = [
+      `Você é um curador de viagens fazendo pesquisa REAL na web para montar um roteiro de ${input.targetDayNumbers.length} dia(s) em ${input.destination} (${input.country || "destino"}), de ${input.startDate} a ${input.endDate}.`,
+      `Perfis dos viajantes:\n${travelersText}`,
+      input.agencyItineraryExcerpt
+        ? `Passeios do PDF da agência (mantenha e pesquise melhorias/restaurantes perto):\n${input.agencyItineraryExcerpt.slice(0, 2000)}`
+        : "",
+      otherDaysSection,
+      "",
+      "Faça pesquisas reais no Google e organize um dossiê objetivo com APENAS lugares que EXISTEM de verdade e valem a visita:",
+      "1) CLÁSSICOS IMPERDÍVEIS: museus, monumentos, bairros históricos, parques, mirantes, vinícolas ou passeios que rendem 1h a 3h de experiência real (NUNCA liste hotéis, rodoviárias, aeroportos ou simples ruas de passagem).",
+      "2) GARIMPOS PARA AS PERSONAS: pesquise lugares reais e interessantes ligados aos interesses/profissões dos viajantes acima (ex.: museus temáticos, cafés literários, centros culturais, espaços de tecnologia/ciência/arte/psicologia).",
+      "3) RESTAURANTES E CAFÉS BEM AVALIADOS POR BAIRRO: nomes reais, especialidade, faixa de preço e por que os visitantes elogiam (separe estritamente gastronomia de atrações turísticas).",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const research = await this.runGroundedResearch(researchPrompt, 22_000);
+
+    // Stage 2: Strict structured JSON curation grounded in Stage 1 + Wikivoyage
     const prompt = [
       "Você é o arquiteto e editor de roteiros do aplicativo ViTrip.",
       `Crie um roteiro completo, rico, realista e editorial em português do Brasil para ${input.destination} (${input.country || "destino internacional"}), viagem "${input.tripTitle}", de ${input.startDate} até ${input.endDate}.`,
       `Gere EXATAMENTE os seguintes dias: ${input.targetDayNumbers.map((d) => `Dia ${d}`).join(", ")}.`,
-      hotelLine,
+      `${hotelLine}\nIMPORTANTE: hotéis cadastrados servem EXCLUSIVAMENTE como referência geográfica de deslocamento — NUNCA cadastre hotel, pousada, check-in, aeroporto ou rodoviária como atração do roteiro!`,
       `Viajantes:\n${travelersText}`,
       input.agencyItineraryExcerpt
-        ? `Priorize passeios do PDF da agência:\n${input.agencyItineraryExcerpt}`
+        ? `Priorize passeios do PDF da agência e enriqueça o dia ao redor deles:\n${input.agencyItineraryExcerpt}`
         : "",
+      input.wikivoyageExcerpt
+        ? `GUIA HUMANO WIKIVOYAGE (referência confiável de clássicos e gastronomia):\n${input.wikivoyageExcerpt}`
+        : "",
+      research.notes
+        ? `DOSSIÊ DE PESQUISA WEB REAL (use prioritariamente estes lugares e restaurantes verificados):\n${research.notes}`
+        : "",
+      lockedSection,
+      otherDaysSection,
       "",
-      "Regras obrigatórias de densidade, qualidade editorial e precisão geográfica:",
-      "- ATRAÇÕES (DENSIDADE REAL): gere obrigatoriamente **4 a 5 atrações por dia inteiro** (só reduza para 3 atrações em dias de chegada ou partida). Nunca gere apenas 1 ou 2 atrações num dia inteiro. Agrupe por proximidade geográfica e cubra Manhã, Tarde e Noite (indique o período em bestTimeToVisit, ex.: 'Manhã · 09h00–11h00', 'Tarde · 14h30–16h30', 'Noite · 19h30–21h30'), respeitando o ritmo e mobilidade dos viajantes.",
-      "- DESCRIÇÕES RICAS (CAMPO description): escreva 2 a 4 frases úteis e concretas para cada atração — diga o que ver/fazer lá dentro, tempo médio recomendado de visita (ex.: 'Reserve cerca de 1h30') e 1 dica prática (ex.: melhor ângulo, ingresso ou pausa). PROIBIDO frases genéricas de 1 linha.",
-      "- DESLOCAMENTO (CAMPO transportTip): para TODA atração, informe de forma curta e objetiva como chegar a partir da parada anterior ou do hotel daquele dia (ex.: 'A pé · ~10 min pela Rambla', 'Uber/Táxi · ~15 min saindo do hotel', 'Metrô Linha Azul · 3 estações').",
-      "- ALIMENTAÇÃO: gere obrigatoriamente pelo menos 2 a 3 recomendações gastronômicas locais por dia (almoço, café/parada estratégica e jantar), distribuídas nas atrações mais próximas de cada período e evitando armadilhas turísticas, com categoria fast_food, cost_benefit ou must_try.",
-      "- COORDENADAS EM TERRA FIRME: latitude e longitude REAIS e precisas de cada atração e restaurante (nunca 0,0). ATENÇÃO CRÍTICA PARA PRAIAS, ORLAS, RAMBLAS, PÍERES E COSTA: use SEMPRE as coordenadas do ponto de acesso em TERRA FIRME (calçadão, avenida da orla, mirante ou entrada terrestre) — NUNCA coloque o pino no meio da água/mar.",
-      "- CURIOSIDADES: curiosidade rica, verdadeira e envolvente sobre cada atração (2 frases objetivas).",
-      "- MOBILIDADE: se houver viajante com baixo esforço físico, preencha physicalEffortWarning onde houver ladeiras ou escadarias.",
-      "- RESUMO EDITORIAL (campo summary): escreva em tom editorial calmo e objetivo:",
-      "  * aboutDestination: contexto rápido, atmosfera do lugar e o que torna o destino especial (2–3 frases).",
-      "  * whatYouWillDo: síntese clara do roteiro (foco de cada dia/região e principais experiências).",
-      "  * whyDoIt: por que essas escolhas valem a pena, destaques imperdíveis e como o roteiro se conecta.",
+      "Regras obrigatórias de qualidade, separação de categorias e precisão geográfica:",
+      "- PROIBIDO ENCHIMENTO: NUNCA coloque hotéis, check-in/check-out, aeroportos, rodoviárias/terminais ou pontes de 30 segundos como atração. Cada atração precisa ser uma experiência real de 45 min a 3h.",
+      "- SEPARAÇÃO RÍGIDA DE RESTAURANTES/BARES: NUNCA coloque bares, restaurantes, parrillas, pizzarias ou cafés comuns como atração principal — coloque-os EXCLUSIVAMENTE em `diningOptions`! (Única exceção: mercados históricos/culturais icônicos como Mercado del Puerto ou Time Out Market.)",
+      "- ATRAÇÕES (DENSIDADE REAL): gere obrigatoriamente **4 a 5 atrações turísticas REAIS por dia inteiro** (só reduza para 3 atrações em dias de chegada/partida ou se já houver paradas bloqueadas no dia). Combine clássicos obrigatórios + garimpos reais alinhados às personas. Cubra Manhã, Tarde e Noite.",
+      "- `wikipediaTitle`: para cada atração que seja monumento, museu, parque, teatro, praça ou marco famoso, informe o título exato/canônico na Wikipedia (ex.: 'Teatro Solís', 'Casapueblo', 'Mercado del Puerto', 'Torre Eiffel'); deixe null se não tiver certeza.",
+      "- `personaMatch`: quando uma atração conectar diretamente com um interesse/profissão de algum viajante, escreva uma nota curta explicando (ex.: 'Para quem curte história e literatura'); senão null.",
+      "- DESCRIÇÕES RICAS (CAMPO description): escreva 2 a 4 frases úteis e concretas para cada atração — diga o que ver/fazer lá dentro, tempo médio recomendado (ex.: 'Reserve cerca de 1h30') e 1 dica prática.",
+      "- DESLOCAMENTO (CAMPO transportTip): informe como chegar a partir da parada anterior ou da região central.",
+      "- ALIMENTAÇÃO REAL (`diningOptions`): gere obrigatoriamente pelo menos **2 a 3 restaurantes/cafés/bares REAIS e bem avaliados por dia** (almoço, café/parada e jantar), distribuídos nas atrações mais próximas, preenchendo `specialty` (prato/estilo) e `whyRecommended` (1 frase concreta do porquê vale ir de verdade).",
+      "- COORDENADAS EM TERRA FIRME: latitude e longitude REAIS e precisas (nunca 0,0; praias/orlas/ramblas sempre em terra firme no calçadão/acesso).",
+      "- CURIOSIDADES: curiosidade verdadeira e envolvente sobre cada atração (2 frases).",
+      "- MOBILIDADE: preencha physicalEffortWarning onde houver ladeiras ou escadarias se houver viajante de baixo esforço.",
+      "- RESUMO EDITORIAL (`summary`): aboutDestination (2–3 frases), whatYouWillDo (síntese real dos dias), whyDoIt (por que essas escolhas valem a pena).",
     ]
       .filter(Boolean)
       .join("\n");
@@ -517,6 +650,14 @@ export class GeminiAiAdapter implements AiProviderPort {
                           nullable: true,
                         },
                         transportTip: { type: Type.STRING },
+                        wikipediaTitle: {
+                          type: Type.STRING,
+                          nullable: true,
+                        },
+                        personaMatch: {
+                          type: Type.STRING,
+                          nullable: true,
+                        },
                         latitude: { type: Type.NUMBER },
                         longitude: { type: Type.NUMBER },
                         address: { type: Type.STRING },
@@ -535,6 +676,7 @@ export class GeminiAiAdapter implements AiProviderPort {
                                 ],
                               },
                               specialty: { type: Type.STRING },
+                              whyRecommended: { type: Type.STRING },
                               priceRange: { type: Type.STRING },
                               walkingMinutes: { type: Type.INTEGER },
                               latitude: { type: Type.NUMBER },
@@ -545,6 +687,7 @@ export class GeminiAiAdapter implements AiProviderPort {
                               "name",
                               "category",
                               "specialty",
+                              "whyRecommended",
                               "priceRange",
                               "walkingMinutes",
                               "latitude",
@@ -573,16 +716,34 @@ export class GeminiAiAdapter implements AiProviderPort {
           },
           required: ["summary", "days"],
         },
-        temperature: 0.35,
+        temperature: 0.3,
       },
     });
 
     const parsed = generatedItineraryResponseSchema.parse(
       extractJsonObject(response.text)
     );
+
+    const allSources = [
+      ...(input.wikivoyageSources ?? []),
+      ...research.sources,
+    ];
+
+    const daysWithSources = parsed.days.map((day) => ({
+      ...day,
+      sources: filterSourcesForContext(
+        allSources,
+        [day.title, day.summary, input.destination],
+        6
+      ),
+    }));
+
     return {
       summary: parsed.summary,
-      days: parsed.days,
+      days: daysWithSources,
+      sources: allSources.slice(0, 10),
+      degraded: research.degraded,
+      degradedReason: research.degradedReason,
     };
   }
 
@@ -653,9 +814,27 @@ export class GeminiAiAdapter implements AiProviderPort {
         ? `DESTINOS JÁ SUGERIDOS RECENTEMENTE (PROIBIDO REPETIR QUALQUER UM DESTES): ${input.excludeDestinations.join(", ")}. Escolha 3 destinos COMPLETAMENTE DIFERENTES.`
         : "Evite clichês óbvios quando houver alternativas melhores e mais aderentes ao orçamento e ao uso/não uso de carro.";
 
+    // Stage 1: Grounded web search for real, verified destinations & activities
+    const nextTripResearch = await this.runGroundedResearch(
+      [
+        "Pesquise na web 3 destinos turísticos REAIS, consolidados e distintos para uma próxima viagem de férias com base nestes critérios:",
+        `- Cidade de origem (PROIBIDO sugerir a própria cidade de origem ou cidades sem turismo real): ${originText}`,
+        `- Orçamento: ${BUDGET_LABELS[input.constraints.budget]} — ${budgetGuidance[input.constraints.budget]}`,
+        `- Locomoção: ${transportGuidance}`,
+        `- Duração: ${input.constraints.durationDays} dias`,
+        `- Período/clima: ${input.constraints.preferredSeason || "Qualquer boa janela do ano"}`,
+        `- Observações: ${input.constraints.extraNotes || "Nenhuma"}`,
+        `- Personas:\n${travelersBlock}`,
+        `- Não repetir: ${excludeBlock}`,
+        "",
+        "Para cada um dos 3 destinos, confirme na web: (a) por que é um destino turístico real e reconhecido, (b) rota e custo realista saindo da origem, (c) 4 a 5 atrações/experiências REAIS e existentes no Google Maps (NUNCA invente nomes de lugares).",
+      ].join("\n"),
+      20_000
+    );
+
     const prompt = [
       "Você é o curador especialista de viagens do aplicativo ViTrip.",
-      "Sugira EXATAMENTE 3 destinos distintos, concretos e sob medida para a próxima viagem, adaptando FORTEMENTE a escolha ao ORÇAMENTO, à opção COM/SEM CARRO, à CIDADE DE ORIGEM, à DURAÇÃO e às PERSONAS.",
+      "Sugira EXATAMENTE 3 destinos turísticos REAIS, distintos e verificados para a próxima viagem, adaptando FORTEMENTE a escolha ao ORÇAMENTO, à opção COM/SEM CARRO, à CIDADE DE ORIGEM, à DURAÇÃO e às PERSONAS.",
       "",
       `Personas:\n${travelersBlock}`,
       "",
@@ -667,15 +846,20 @@ export class GeminiAiAdapter implements AiProviderPort {
       `- Período/clima preferido: ${input.constraints.preferredSeason || "Qualquer boa janela do ano"}`,
       `- Observações do viajante: ${input.constraints.extraNotes || "Nenhuma"}`,
       `- Diversidade obrigatória: ${excludeBlock}`,
+      nextTripResearch.notes
+        ? `\nDOSSIÊ DE PESQUISA WEB REAL (use APENAS destinos e atrações reais confirmados aqui):\n${nextTripResearch.notes}`
+        : "",
       "",
       "Regras de qualidade obrigatórias para CADA um dos 3 destinos:",
-      "1. Os 3 destinos devem ter perfis diferentes entre si (ex.: não repetir 3 capitais iguais) e refletir de verdade o nível de orçamento e se há carro ou não.",
+      "1. NUNCA sugira a própria cidade de origem nem cidades sem atrativos turísticos consolidados. Os 3 destinos devem ter perfis diferentes entre si e refletir de verdade o nível de orçamento e se há carro ou não.",
       "2. `howToGetThere`: explique o trajeto real a partir da cidade de origem (rodovias/tempo de carro, linha de ônibus ou qual aeroporto usar + tempo de voo).",
       "3. `transportEstimate`: informe o custo aproximado REALISTA da passagem aérea/rodoviária ida e volta por pessoa OU combustível + pedágios (ida e volta) em R$.",
       `4. \`budgetBreakdown\`: estime valores aproximados em R$ coerentes com ${input.constraints.durationDays} dias e com o orçamento escolhido (\`transport\`, \`lodging\`, \`foodAndActivities\` e \`totalPerPerson\`).`,
-      "5. `concreteActivities`: liste de 4 a 5 lugares ou experiências REAIS e ESPECÍFICOS para fazer lá (nada genérico como 'passear pelo centro'; cite o nome exato do parque, museu, mirante, vinícola, mercado, igreja, praia ou restaurante tradicional), com `description` prática, `estimatedCost` aproximado (ex.: 'Gratuito', '~R$ 60/pessoa') e `mapsQuery` pesquisável no Google Maps (ex.: 'Museu de Inhotim, Brumadinho, MG').",
+      "5. `concreteActivities`: liste de 4 a 5 lugares ou experiências REAIS e EXISTENTES para fazer lá (NUNCA invente nomes; cite o nome exato do parque, museu, mirante, vinícola, mercado, igreja, praia ou restaurante tradicional), com `description` prática, `estimatedCost` aproximado e `mapsQuery` pesquisável no Google Maps.",
       "6. Responda em português do Brasil claro, direto e útil.",
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     const response = await this.generateContentWithFallback({
       contents: prompt,
@@ -755,13 +939,20 @@ export class GeminiAiAdapter implements AiProviderPort {
           },
           required: ["suggestions"],
         },
-        temperature: 0.72,
+        temperature: 0.45,
       },
     });
 
     const parsed = nextTripAiResponseSchema.parse(
       extractJsonObject(response.text)
     );
-    return parsed.suggestions;
+    return parsed.suggestions.map((opt) => ({
+      ...opt,
+      sources: filterSourcesForContext(
+        nextTripResearch.sources,
+        [opt.destination, opt.country],
+        4
+      ),
+    }));
   }
 }

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { ZodError } from "zod";
+import { generateItineraryRequestSchema } from "@/application/phase3-schemas";
 import { generateAndPersistItinerary } from "@/application/phase3-use-cases";
 import { classifyAiError } from "@/domain/ai-errors";
 import {
@@ -8,6 +10,8 @@ import {
 } from "@/domain/trip";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
 import { refineCoastalAttractionCoordinates } from "@/infrastructure/places/refine-coordinates";
+import { enrichItineraryWithVerifiedPhotos } from "@/infrastructure/places/wikimedia-photo-client";
+import { fetchWikivoyageCityGuides } from "@/infrastructure/places/wikivoyage-client";
 import {
   buildIdempotencyKey,
   runIdempotent,
@@ -45,11 +49,28 @@ export async function POST(
       );
     }
 
+    let rawBody: unknown = {};
+    try {
+      const text = await request.text();
+      if (text.trim()) rawBody = JSON.parse(text);
+    } catch {
+      return NextResponse.json(
+        { error: "Corpo JSON inválido.", code: "validation" },
+        { status: 400 }
+      );
+    }
+    const parsedReq = generateItineraryRequestSchema.parse(rawBody);
+
     const clientKey = request.headers.get("x-idempotency-key");
+    const actionKey =
+      parsedReq.mode === "replace_day"
+        ? `generate_itinerary:replace_day:${parsedReq.targetDayNumber ?? "none"}`
+        : `generate_itinerary:${parsedReq.mode}`;
+
     const idempotencyKey = buildIdempotencyKey({
       userId: user.id,
       tripId,
-      action: "generate_itinerary",
+      action: actionKey,
       clientKey,
     });
 
@@ -94,6 +115,15 @@ export async function POST(
             aiProvider,
             itineraryRepo,
             aiRepo,
+            fetchWikivoyage: (destinations) =>
+              fetchWikivoyageCityGuides(destinations.join(" / "), {
+                isMock: aiProvider.isMock,
+              }),
+            enrichPhotos: (days, meta) =>
+              enrichItineraryWithVerifiedPhotos(days, {
+                destination: meta.destination,
+                isMock: aiProvider.isMock,
+              }),
             refineCoordinates: (days, meta) =>
               refineCoastalAttractionCoordinates(days, {
                 ...meta,
@@ -103,6 +133,9 @@ export async function POST(
           {
             userId: user.id,
             tripId,
+            mode: parsedReq.mode,
+            targetDayNumber: parsedReq.targetDayNumber,
+            tripHotelNames: trip.hotelOptions.map((h) => h.hotelName),
             input: {
               tripTitle: trip.title,
               destination: trip.destination,
@@ -146,6 +179,15 @@ export async function POST(
 
     return NextResponse.json({ ...result, deduplicated });
   } catch (err) {
+    if (err instanceof ZodError) {
+      return NextResponse.json(
+        {
+          error: err.issues[0]?.message ?? "Parâmetros de geração inválidos.",
+          code: "validation",
+        },
+        { status: 400 }
+      );
+    }
     const friendly = classifyAiError(err);
     console.warn(
       `[ViTrip AI Error] route=/api/trips/[id]/generate-itinerary code=${friendly.code} status=${friendly.status}`

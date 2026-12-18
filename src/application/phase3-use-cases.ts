@@ -10,6 +10,7 @@ import {
   type ExtractionMode,
   type GeneratedItineraryDayDraft,
   type GenerateItineraryInput,
+  type ItineraryGenerationMode,
   type PdfExtractorPort,
   type RagAnswerResult,
   type TripAlert,
@@ -17,7 +18,12 @@ import {
   type TripEditorialSummary,
 } from "@/domain/ai";
 import { classifyAiError } from "@/domain/ai-errors";
-import type { ItineraryDay, ItineraryRepository } from "@/domain/itinerary";
+import type {
+  ItineraryDay,
+  ItineraryRepository,
+  PlaceSource,
+} from "@/domain/itinerary";
+import { sanitizeGeneratedDays } from "@/domain/itinerary-guardrails";
 import {
   auditAlertsResponseSchema,
   extractedTripPdfSchema,
@@ -163,7 +169,12 @@ export async function runItineraryAuditAndPersist(
     tripId: string;
     context: AuditContextInput;
   }
-): Promise<{ alerts: TripAlert[]; usedMockAi: boolean }> {
+): Promise<{
+  alerts: TripAlert[];
+  usedMockAi: boolean;
+  degraded?: boolean;
+  degradedReason?: string | null;
+}> {
   const rawAlerts = await deps.aiProvider.auditItinerary(params.context);
   const validated = auditAlertsResponseSchema.parse({ alerts: rawAlerts });
   const saved = await deps.aiRepo.replaceAlerts(
@@ -171,7 +182,21 @@ export async function runItineraryAuditAndPersist(
     params.tripId,
     validated.alerts
   );
-  return { alerts: saved, usedMockAi: deps.aiProvider.isMock };
+
+  const hasWebSource = validated.alerts.some(
+    (a) =>
+      a.category !== "seasonal" &&
+      a.sources.some((s) => /^https?:\/\//i.test(s.url))
+  );
+  const degraded = !deps.aiProvider.isMock && !hasWebSource;
+  return {
+    alerts: saved,
+    usedMockAi: deps.aiProvider.isMock,
+    degraded,
+    degradedReason: degraded
+      ? "Pesquisa web em tempo real indisponível nesta revalidação — alertas baseados no clima (Open-Meteo) e contexto local."
+      : null,
+  };
 }
 
 export async function askTripDocumentsRag(
@@ -246,15 +271,35 @@ function addDaysIso(startDate: string, offsetDays: number): string | null {
   return d.toISOString().slice(0, 10);
 }
 
+function normalizeAttractionKey(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Generates and persists itinerary days, attractions, and nearby dining via AI.
- * Idempotent: preserves any existing day that already contains attractions and only populates missing/empty days.
+ * Supports 3 explicit modes:
+ * - "fill_missing" (default): idempotent; preserves populated days and fills empty/missing days.
+ * - "replace_all": generates first, then atomically replaces days 1..totalTripDays (preserving extra manual days > totalTripDays).
+ * - "replace_day": preserves visited & manual stops in targetDayNumber, replaces unvisited AI stops cleanly.
  */
 export async function generateAndPersistItinerary(
   deps: {
     aiProvider: AiProviderPort;
     itineraryRepo: ItineraryRepository;
     aiRepo?: Pick<AiRepositoryPort, "getEditorialSummary" | "saveEditorialSummary">;
+    fetchWikivoyage?: (
+      destinations: string[]
+    ) => Promise<{ excerpt: string | null; sources: PlaceSource[] }>;
+    enrichPhotos?: (
+      days: GeneratedItineraryDayDraft[],
+      meta: { destination: string }
+    ) => Promise<GeneratedItineraryDayDraft[]>;
     refineCoordinates?: (
       days: GeneratedItineraryDayDraft[],
       meta: { destination: string; country: string }
@@ -263,6 +308,9 @@ export async function generateAndPersistItinerary(
   params: {
     userId: string;
     tripId: string;
+    mode?: ItineraryGenerationMode;
+    targetDayNumber?: number;
+    tripHotelNames?: string[];
     input: Omit<GenerateItineraryInput, "targetDayNumbers">;
   }
 ): Promise<{
@@ -270,7 +318,10 @@ export async function generateAndPersistItinerary(
   summary: TripEditorialSummary | null;
   createdDaysCount: number;
   usedMockAi: boolean;
+  degraded?: boolean;
+  degradedReason?: string | null;
 }> {
+  const mode: ItineraryGenerationMode = params.mode ?? "fill_missing";
   const existingDays = await deps.itineraryRepo.listDaysByTrip(
     params.userId,
     params.tripId
@@ -282,16 +333,28 @@ export async function generateAndPersistItinerary(
   );
 
   const existingByNumber = new Map(existingDays.map((d) => [d.dayNumber, d]));
-  const targetDayNumbers: number[] = [];
+  let targetDayNumbers: number[] = [];
 
-  for (let dayNum = 1; dayNum <= totalTripDays; dayNum += 1) {
-    const existing = existingByNumber.get(dayNum);
-    if (!existing || existing.attractions.length === 0) {
+  if (mode === "replace_day") {
+    const dayNum = params.targetDayNumber;
+    if (!dayNum || !Number.isInteger(dayNum) || dayNum < 1) {
+      throw new Error("Informe um dia válido para refazer.");
+    }
+    targetDayNumbers = [dayNum];
+  } else if (mode === "replace_all") {
+    for (let dayNum = 1; dayNum <= totalTripDays; dayNum += 1) {
       targetDayNumbers.push(dayNum);
+    }
+  } else {
+    for (let dayNum = 1; dayNum <= totalTripDays; dayNum += 1) {
+      const existing = existingByNumber.get(dayNum);
+      if (!existing || existing.attractions.length === 0) {
+        targetDayNumbers.push(dayNum);
+      }
     }
   }
 
-  // Idempotent no-op if all planned days already have attractions
+  // Idempotent no-op for fill_missing if all planned days already have attractions
   if (targetDayNumbers.length === 0) {
     const savedSummary = deps.aiRepo
       ? await deps.aiRepo.getEditorialSummary(params.userId, params.tripId)
@@ -301,28 +364,98 @@ export async function generateAndPersistItinerary(
       summary: savedSummary,
       createdDaysCount: 0,
       usedMockAi: deps.aiProvider.isMock,
+      degraded: false,
+      degradedReason: null,
     };
   }
 
+  // Context for replace_day: locked (visited or manual) stops + names from other days
+  let lockedDayAttractions: GenerateItineraryInput["lockedDayAttractions"] = undefined;
+  let otherDaysAttractionNames: string[] | undefined = undefined;
+  if (mode === "replace_day") {
+    const targetNum = targetDayNumbers[0];
+    const existingTarget = existingByNumber.get(targetNum);
+    if (existingTarget) {
+      lockedDayAttractions = existingTarget.attractions
+        .filter((a) => a.visited || a.source === "manual")
+        .map((a) => ({
+          dayNumber: targetNum,
+          name: a.name,
+          bestTimeToVisit: a.bestTimeToVisit,
+        }));
+    }
+    otherDaysAttractionNames = existingDays
+      .filter((d) => d.dayNumber !== targetNum)
+      .flatMap((d) => d.attractions.map((a) => a.name));
+  }
+
+  // Optional Wikivoyage editorial context (0 tokens, free, fail-safe)
+  let wikivoyageExcerpt: string | null = params.input.wikivoyageExcerpt ?? null;
+  let wikivoyageSources: PlaceSource[] = params.input.wikivoyageSources ?? [];
+  if (deps.fetchWikivoyage && !wikivoyageExcerpt) {
+    try {
+      const destCandidates = Array.from(
+        new Set(
+          [
+            params.input.destination,
+            ...(params.input.selectedHotels?.map((h) => h.city).filter(Boolean) ?? []),
+          ].filter((s): s is string => Boolean(s && s.trim()))
+        )
+      );
+      const guide = await deps.fetchWikivoyage(destCandidates);
+      wikivoyageExcerpt = guide.excerpt;
+      wikivoyageSources = guide.sources;
+    } catch {
+      wikivoyageExcerpt = null;
+      wikivoyageSources = [];
+    }
+  }
+
+  // Step 1: Generate BEFORE any destructive DB mutation!
   const rawBundle = await deps.aiProvider.generateItinerary({
     ...params.input,
     targetDayNumbers,
+    wikivoyageExcerpt,
+    wikivoyageSources,
+    lockedDayAttractions,
+    otherDaysAttractionNames,
   });
 
   const validated = generatedItineraryResponseSchema.parse(rawBundle);
+
+  // Step 2: Deterministic anti-filler guardrail (strips hotels/terminals, demotes bars/restaurants)
+  const hotelNames = Array.from(
+    new Set(
+      [
+        ...(params.tripHotelNames ?? []),
+        params.input.selectedHotel?.name,
+        ...(params.input.selectedHotels?.map((h) => h.name) ?? []),
+      ].filter((s): s is string => Boolean(s && s.trim()))
+    )
+  );
+  const sanitizedDays = sanitizeGeneratedDays(validated.days, { hotelNames });
+
+  // Step 3: Enrich verified Wikimedia Commons photos & refine coastal coordinates
+  const withPhotos = deps.enrichPhotos
+    ? await deps.enrichPhotos(sanitizedDays, {
+        destination: params.input.destination,
+      })
+    : sanitizedDays;
+
   const refinedDays = deps.refineCoordinates
-    ? await deps.refineCoordinates(validated.days, {
+    ? await deps.refineCoordinates(withPhotos, {
         destination: params.input.destination,
         country: params.input.country,
       })
-    : validated.days;
+    : withPhotos;
 
+  // Step 4: Only NOW mutate database cleanly according to mode
   const hasSummaryContent = Boolean(
     validated.summary.aboutDestination ||
       validated.summary.whatYouWillDo ||
       validated.summary.whyDoIt
   );
-  if (hasSummaryContent && deps.aiRepo) {
+  if (hasSummaryContent && deps.aiRepo && mode !== "replace_day") {
     await deps.aiRepo.saveEditorialSummary(
       params.userId,
       params.tripId,
@@ -332,13 +465,104 @@ export async function generateAndPersistItinerary(
 
   let createdDaysCount = 0;
 
+  if (mode === "replace_all") {
+    // Delete only days within 1..totalTripDays (preserve any extra manual days > totalTripDays)
+    for (const dayNum of targetDayNumbers) {
+      const existing = existingByNumber.get(dayNum);
+      if (existing) {
+        await deps.itineraryRepo.removeDay(params.userId, existing.id);
+        existingByNumber.delete(dayNum);
+      }
+    }
+  }
+
   for (let i = 0; i < refinedDays.length; i += 1) {
     const draft = refinedDays[i];
     const desiredDayNumber = targetDayNumbers[i] ?? draft.dayNumber;
     const existingDay = existingByNumber.get(desiredDayNumber);
 
-    // Never duplicate attractions into an already populated day
-    if (existingDay && existingDay.attractions.length > 0) {
+    if (mode === "fill_missing" && existingDay && existingDay.attractions.length > 0) {
+      continue;
+    }
+
+    if (mode === "replace_day" && existingDay) {
+      const locked = existingDay.attractions.filter(
+        (a) => a.visited || a.source === "manual"
+      );
+      const lockedNames = new Set(locked.map((a) => normalizeAttractionKey(a.name)));
+      const maxLockedOrder = locked.reduce(
+        (max, a) => Math.max(max, a.orderIndex),
+        0
+      );
+
+      if (deps.itineraryRepo.removeUnvisitedAiAttractionsInDay) {
+        await deps.itineraryRepo.removeUnvisitedAiAttractionsInDay(
+          params.userId,
+          existingDay.id
+        );
+      } else {
+        for (const attr of existingDay.attractions) {
+          if (!attr.visited && attr.source === "ai") {
+            await deps.itineraryRepo.removeAttraction(params.userId, attr.id);
+          }
+        }
+      }
+
+      if (deps.itineraryRepo.updateDay) {
+        await deps.itineraryRepo.updateDay(params.userId, existingDay.id, {
+          title: draft.title,
+          summary: draft.summary,
+          sources: draft.sources ?? [],
+        });
+      }
+
+      createdDaysCount += 1;
+      let nextOrder = maxLockedOrder + 1;
+
+      for (const attr of draft.attractions) {
+        if (lockedNames.has(normalizeAttractionKey(attr.name))) {
+          continue;
+        }
+        const createdAttraction = await deps.itineraryRepo.createAttraction(
+          params.userId,
+          {
+            itineraryDayId: existingDay.id,
+            tripId: params.tripId,
+            orderIndex: nextOrder,
+            name: attr.name,
+            description: attr.description,
+            bestTimeToVisit: attr.bestTimeToVisit,
+            curiosities: attr.curiosities,
+            physicalEffortWarning: attr.physicalEffortWarning,
+            transportTip: attr.transportTip,
+            visited: false,
+            imageUrl: attr.imageUrl ?? null,
+            imageAttribution: attr.imageAttribution ?? null,
+            personaMatch: attr.personaMatch ?? null,
+            latitude: attr.latitude,
+            longitude: attr.longitude,
+            address: attr.address,
+            source: "ai",
+          }
+        );
+        nextOrder += 1;
+
+        for (const dining of attr.diningOptions) {
+          await deps.itineraryRepo.createDining(params.userId, {
+            attractionId: createdAttraction.id,
+            tripId: params.tripId,
+            name: dining.name,
+            category: dining.category,
+            specialty: dining.specialty,
+            whyRecommended: dining.whyRecommended ?? "",
+            priceRange: dining.priceRange,
+            walkingMinutes: dining.walkingMinutes,
+            latitude: dining.latitude,
+            longitude: dining.longitude,
+            address: dining.address,
+          });
+        }
+      }
       continue;
     }
 
@@ -351,7 +575,16 @@ export async function generateAndPersistItinerary(
           draft.date ?? addDaysIso(params.input.startDate, desiredDayNumber - 1),
         title: draft.title,
         summary: draft.summary,
+        sources: draft.sources ?? [],
       }));
+
+    if (existingDay && deps.itineraryRepo.updateDay) {
+      await deps.itineraryRepo.updateDay(params.userId, existingDay.id, {
+        title: draft.title,
+        summary: draft.summary,
+        sources: draft.sources ?? [],
+      });
+    }
 
     createdDaysCount += 1;
 
@@ -369,6 +602,9 @@ export async function generateAndPersistItinerary(
           physicalEffortWarning: attr.physicalEffortWarning,
           transportTip: attr.transportTip,
           visited: false,
+          imageUrl: attr.imageUrl ?? null,
+          imageAttribution: attr.imageAttribution ?? null,
+          personaMatch: attr.personaMatch ?? null,
           latitude: attr.latitude,
           longitude: attr.longitude,
           address: attr.address,
@@ -383,6 +619,7 @@ export async function generateAndPersistItinerary(
           name: dining.name,
           category: dining.category,
           specialty: dining.specialty,
+          whyRecommended: dining.whyRecommended ?? "",
           priceRange: dining.priceRange,
           walkingMinutes: dining.walkingMinutes,
           latitude: dining.latitude,
@@ -403,6 +640,8 @@ export async function generateAndPersistItinerary(
     summary: hasSummaryContent ? validated.summary : null,
     createdDaysCount,
     usedMockAi: deps.aiProvider.isMock,
+    degraded: Boolean(rawBundle.degraded),
+    degradedReason: rawBundle.degradedReason ?? null,
   };
 }
 

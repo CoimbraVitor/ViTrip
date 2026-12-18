@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { AiProviderPort, AiRepositoryPort } from "@/domain/ai";
+import type {
+  AiProviderPort,
+  AiRepositoryPort,
+  GenerateItineraryInput,
+} from "@/domain/ai";
 import {
   askTripDocumentsRag,
   extractTripMetadataFromPdf,
@@ -334,4 +338,330 @@ test("generateAndPersistItinerary persists editorial summary alongside dense day
   assert.equal(createdDining.length, 3);
   assert.ok(savedSummary !== null);
   assert.ok(res.summary?.aboutDestination.includes("Roma"));
+});
+
+test("generateAndPersistItinerary replace_day preserves visited and manual stops and removes only unvisited AI stops", async () => {
+  const capturedInputs: GenerateItineraryInput[] = [];
+  let clearedUnvisitedDayId: string | null = null;
+  let updatedDayTitle: string | null = null;
+  const insertedAttractions: Array<{ name: string; orderIndex: number }> = [];
+
+  const existingDay1 = {
+    id: "day-1",
+    tripId: "t1",
+    dayNumber: 1,
+    date: "2026-10-10",
+    title: "Dia Antigo",
+    summary: "Resumo antigo",
+    sources: [],
+    attractions: [
+      {
+        id: "attr-visited",
+        itineraryDayId: "day-1",
+        tripId: "t1",
+        orderIndex: 1,
+        name: "Teatro Solís",
+        description: "Visitado",
+        bestTimeToVisit: "Manhã",
+        curiosities: "",
+        physicalEffortWarning: null,
+        transportTip: "",
+        visited: true,
+        latitude: -34.9078,
+        longitude: -56.2011,
+        address: "Montevidéu",
+        source: "ai" as const,
+        diningOptions: [],
+      },
+      {
+        id: "attr-manual",
+        itineraryDayId: "day-1",
+        tripId: "t1",
+        orderIndex: 2,
+        name: "Livraria Puro Verso",
+        description: "Manual",
+        bestTimeToVisit: "Tarde",
+        curiosities: "",
+        physicalEffortWarning: null,
+        transportTip: "",
+        visited: false,
+        latitude: -34.9061,
+        longitude: -56.2022,
+        address: "Montevidéu",
+        source: "manual" as const,
+        diningOptions: [],
+      },
+      {
+        id: "attr-old-ai",
+        itineraryDayId: "day-1",
+        tripId: "t1",
+        orderIndex: 3,
+        name: "Smart Hotel Montevideo",
+        description: "Filler antigo",
+        bestTimeToVisit: "Manhã",
+        curiosities: "",
+        physicalEffortWarning: null,
+        transportTip: "",
+        visited: false,
+        latitude: -34.905,
+        longitude: -56.198,
+        address: "Montevidéu",
+        source: "ai" as const,
+        diningOptions: [],
+      },
+    ],
+  };
+
+  const existingDay2 = {
+    id: "day-2",
+    tripId: "t1",
+    dayNumber: 2,
+    date: "2026-10-11",
+    title: "Dia 2",
+    summary: "Resumo 2",
+    sources: [],
+    attractions: [
+      {
+        id: "attr-day2",
+        itineraryDayId: "day-2",
+        tripId: "t1",
+        orderIndex: 1,
+        name: "Parque Rodó",
+        description: "Parque",
+        bestTimeToVisit: "Tarde",
+        curiosities: "",
+        physicalEffortWarning: null,
+        transportTip: "",
+        visited: false,
+        latitude: -34.915,
+        longitude: -56.166,
+        address: "Montevidéu",
+        source: "ai" as const,
+        diningOptions: [],
+      },
+    ],
+  };
+
+  const fakeProvider: AiProviderPort = {
+    isMock: false,
+    extractTextViaOcrFallback: async () => "",
+    extractTripDetailsFromPdfText: async () => emptyExtractedTrip,
+    embedText: async () => [],
+    auditItinerary: async () => [],
+    answerRagQuestion: async () => "",
+    suggestNextTrips: async () => [],
+    generateItinerary: async (input) => {
+      capturedInputs.push(input);
+      return {
+        summary: { aboutDestination: "", whatYouWillDo: "", whyDoIt: "" },
+        degraded: true,
+        degradedReason: "Search indisponível",
+        days: [
+          {
+            dayNumber: 1,
+            date: "2026-10-10",
+            title: "Ciudad Vieja Refeita",
+            summary: "Roteiro denso",
+            sources: [
+              { title: "Wikivoyage · Montevidéu", url: "https://pt.wikivoyage.org/wiki/Montevid%C3%A9u" },
+            ],
+            attractions: [
+              {
+                orderIndex: 1,
+                name: "Teatro Solís", // duplicate of locked visited stop — must be skipped
+                description: "Dup",
+                bestTimeToVisit: "Manhã",
+                curiosities: "",
+                physicalEffortWarning: null,
+                transportTip: "",
+                latitude: -34.9078,
+                longitude: -56.2011,
+                address: "Montevidéu",
+                diningOptions: [],
+              },
+              {
+                orderIndex: 2,
+                name: "Smart Hotel Montevideo", // filler hotel — must be stripped by guardrail
+                description: "Check-in",
+                bestTimeToVisit: "Manhã",
+                curiosities: "",
+                physicalEffortWarning: null,
+                transportTip: "",
+                latitude: -34.905,
+                longitude: -56.198,
+                address: "Montevidéu",
+                diningOptions: [],
+              },
+              {
+                orderIndex: 3,
+                name: "Museo Torres García",
+                description: "Acervo do construtivismo uruguaio.",
+                bestTimeToVisit: "Tarde · 14h",
+                curiosities: "Obra América Invertida.",
+                physicalEffortWarning: null,
+                transportTip: "A pé · ~5 min",
+                latitude: -34.9065,
+                longitude: -56.203,
+                address: "Peatonal Sarandí 683",
+                diningOptions: [],
+              },
+              {
+                orderIndex: 4,
+                name: "Bar Fun Fun", // bar disguised as attraction — demoted to dining
+                description: "Bar histórico de tango",
+                bestTimeToVisit: "Noite · 20h",
+                curiosities: "Famoso pela uvita.",
+                physicalEffortWarning: null,
+                transportTip: "A pé · ~4 min",
+                latitude: -34.9069,
+                longitude: -56.2005,
+                address: "Ciudad Vieja",
+                diningOptions: [],
+              },
+            ],
+          },
+        ],
+      };
+    },
+  };
+
+  const createdDining: string[] = [];
+  const res = await generateAndPersistItinerary(
+    {
+      aiProvider: fakeProvider,
+      itineraryRepo: {
+        listDaysByTrip: async () => [existingDay1, existingDay2],
+        createDay: async (_u, d) => ({ id: "unexpected", ...d, attractions: [] }),
+        updateDay: async (_u, _id, d) => {
+          updatedDayTitle = d.title;
+        },
+        removeDay: async () => {
+          throw new Error("removeDay must NOT be called in replace_day mode");
+        },
+        removeUnvisitedAiAttractionsInDay: async (_u, dayId) => {
+          clearedUnvisitedDayId = dayId;
+        },
+        createAttraction: async (_u, a) => {
+          insertedAttractions.push({ name: a.name, orderIndex: a.orderIndex });
+          return {
+            id: `new-${insertedAttractions.length}`,
+            ...a,
+            transportTip: a.transportTip ?? "",
+            visited: Boolean(a.visited),
+            diningOptions: [],
+          };
+        },
+        updateAttraction: async () => existingDay1.attractions[0],
+        toggleAttractionVisited: async () => {},
+        moveAttractionToDay: async () => {},
+        removeAttraction: async () => {},
+        createDining: async (_u, f) => {
+          createdDining.push(f.name);
+          return { id: `f-${createdDining.length}`, ...f };
+        },
+        removeDining: async () => {},
+      },
+    },
+    {
+      userId: "u1",
+      tripId: "t1",
+      mode: "replace_day",
+      targetDayNumber: 1,
+      tripHotelNames: ["Smart Hotel Montevideo"],
+      input: {
+        tripTitle: "Montevidéu",
+        destination: "Montevidéu",
+        country: "Uruguai",
+        startDate: "2026-10-10",
+        endDate: "2026-10-11",
+        selectedHotel: null,
+        travelers: [],
+        agencyItineraryExcerpt: null,
+      },
+    }
+  );
+
+  assert.equal(clearedUnvisitedDayId, "day-1");
+  assert.equal(updatedDayTitle, "Ciudad Vieja Refeita");
+  assert.equal(capturedInputs[0]?.lockedDayAttractions?.length, 2);
+  assert.deepEqual(capturedInputs[0]?.otherDaysAttractionNames, ["Parque Rodó"]);
+  // Only Museo Torres García should be inserted (Teatro Solís skipped as locked duplicate, hotel stripped, Bar Fun Fun demoted to dining)
+  assert.deepEqual(insertedAttractions, [{ name: "Museo Torres García", orderIndex: 3 }]);
+  assert.deepEqual(createdDining, ["Bar Fun Fun"]);
+  assert.equal(res.degraded, true);
+  assert.equal(res.degradedReason, "Search indisponível");
+});
+
+test("generateAndPersistItinerary replace_all leaves existing days untouched if AI provider throws", async () => {
+  let removeDayCalled = false;
+  const existingDay1 = {
+    id: "day-1",
+    tripId: "t1",
+    dayNumber: 1,
+    date: "2026-10-10",
+    title: "Dia 1",
+    summary: "Resumo",
+    sources: [],
+    attractions: [],
+  };
+
+  const failingProvider: AiProviderPort = {
+    isMock: false,
+    extractTextViaOcrFallback: async () => "",
+    extractTripDetailsFromPdfText: async () => emptyExtractedTrip,
+    embedText: async () => [],
+    auditItinerary: async () => [],
+    answerRagQuestion: async () => "",
+    suggestNextTrips: async () => [],
+    generateItinerary: async () => {
+      throw new Error("503 Gemini temporarily overloaded");
+    },
+  };
+
+  await assert.rejects(
+    () =>
+      generateAndPersistItinerary(
+        {
+          aiProvider: failingProvider,
+          itineraryRepo: {
+            listDaysByTrip: async () => [existingDay1],
+            createDay: async (_u, d) => ({ id: "day-new", ...d, attractions: [] }),
+            removeDay: async () => {
+              removeDayCalled = true;
+            },
+            createAttraction: async () => {
+              throw new Error("should not insert");
+            },
+            updateAttraction: async () => {
+              throw new Error("should not update");
+            },
+            toggleAttractionVisited: async () => {},
+            moveAttractionToDay: async () => {},
+            removeAttraction: async () => {},
+            createDining: async () => {
+              throw new Error("should not insert dining");
+            },
+            removeDining: async () => {},
+          },
+        },
+        {
+          userId: "u1",
+          tripId: "t1",
+          mode: "replace_all",
+          input: {
+            tripTitle: "Montevidéu",
+            destination: "Montevidéu",
+            country: "Uruguai",
+            startDate: "2026-10-10",
+            endDate: "2026-10-10",
+            selectedHotel: null,
+            travelers: [],
+            agencyItineraryExcerpt: null,
+          },
+        }
+      ),
+    /overloaded/
+  );
+
+  assert.equal(removeDayCalled, false);
 });

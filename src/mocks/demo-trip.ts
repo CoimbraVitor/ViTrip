@@ -198,6 +198,11 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
       date: "2026-09-12",
       title: "Baixa, Chiado & Pôr do Sol no Tejo",
       summary: "Chegada leve e plana pelo coração histórico de Lisboa, sem escadarias.",
+      sources: [
+        { title: "Wikivoyage · Lisboa", url: "https://pt.wikivoyage.org/wiki/Lisboa" },
+        { title: "Wikipédia · Praça do Comércio", url: "https://pt.wikipedia.org/wiki/Pra%C3%A7a_do_Com%C3%A9rcio" },
+        { title: "Wikipédia · Convento do Carmo", url: "https://pt.wikipedia.org/wiki/Convento_do_Carmo_(Lisboa)" },
+      ],
       attractions: [
         {
           id: "demo-attr-comercio",
@@ -214,12 +219,17 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
           latitude: 38.7075,
           longitude: -9.1364,
           address: "Praça do Comércio, 1100-148 Lisboa",
+          imageUrl:
+            "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Aerial_view_of_Pra%C3%A7a_do_Com%C3%A9rcio_and_Baixa_Pombalina_%28cropped_and_retouched%29.jpg/960px-Aerial_view_of_Pra%C3%A7a_do_Com%C3%A9rcio_and_Baixa_Pombalina_%28cropped_and_retouched%29.jpg",
+          imageAttribution: "Wikimedia Commons · Praça do Comércio",
+          personaMatch: "Perfeito para Lucas (fotografia urbana com luz lateral nas arcadas) e 100% plano para Helena.",
           diningOptions: [
             {
               id: "demo-food-1",
               name: "Bifanas do Afonso",
               category: "fast_food",
               specialty: "Bifana no pão quente em 2 minutos",
+              whyRecommended: "Clássico lisboeta de balcão frequentado por moradores — carne macia no molho de alho e vinho branco.",
               priceRange: "€",
               walkingMinutes: 6,
               latitude: 38.7128,
@@ -231,6 +241,7 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               name: "Taberna da Baixa",
               category: "cost_benefit",
               specialty: "Bacalhau à Brás e petiscos portugueses",
+              whyRecommended: "Cozinha caseira honesta a duas quadras da praça, sem menus turísticos inflacionados.",
               priceRange: "€€",
               walkingMinutes: 5,
               latitude: 38.7102,
@@ -242,6 +253,7 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               name: "Martinho da Arcada",
               category: "must_try",
               specialty: "Restaurante mais antigo de Lisboa (1782), favorito de Fernando Pessoa",
+              whyRecommended: "Mesa histórica de Fernando Pessoa sob as arcadas da praça — excelente bacalhau à lagareiro para Helena.",
               priceRange: "€€€",
               walkingMinutes: 1,
               latitude: 38.7082,
@@ -265,6 +277,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
           latitude: 38.7121,
           longitude: -9.1402,
           address: "Largo do Carmo, 1200-092 Lisboa",
+          imageUrl:
+            "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Nave_of_Igreja_do_Convento_do_Carmo_%28Lisbon%29_81.jpg/960px-Nave_of_Igreja_do_Convento_do_Carmo_%28Lisbon%29_81.jpg",
+          imageAttribution: "Wikimedia Commons · Convento do Carmo (Lisboa)",
+          personaMatch: "Arcos góticos contra o céu aberto (fotografia para Lucas) + silêncio histórico ideal para Helena.",
           diningOptions: [],
         },
         {
@@ -342,6 +358,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
       date: "2026-09-13",
       title: "Alfama Inteligente (Com Elevadores) & Castelo",
       summary: "Vistas panorâmicas subindo de elevador/Uber e descendo com tranquilidade.",
+      sources: [
+        { title: "Wikivoyage · Lisboa", url: "https://pt.wikivoyage.org/wiki/Lisboa" },
+        { title: "Wikipédia · Castelo de São Jorge", url: "https://pt.wikipedia.org/wiki/Castelo_de_S%C3%A3o_Jorge" },
+      ],
       attractions: [
         {
           id: "demo-attr-castelo",
@@ -359,6 +379,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
           latitude: 38.7139,
           longitude: -9.1334,
           address: "R. de Santa Cruz do Castelo, 1100-129 Lisboa",
+          imageUrl:
+            "https://upload.wikimedia.org/wikipedia/commons/3/37/Castelo_Sao_Jorge_Lisboa_1.JPG",
+          imageAttribution: "Wikimedia Commons · Castelo de São Jorge",
+          personaMatch: "Panorama 360° de Lisboa para fotografia (Lucas) com subida acessível via elevadores para Helena.",
           diningOptions: [
             {
               id: "demo-food-7",
@@ -402,6 +426,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
       date: "2026-09-14",
       title: "Bate-Volta a Sintra (Palácio da Pena & Quinta da Regaleira)",
       summary: "Trem direto da Estação Rossio + ônibus circular 434 sem subidas pesadas.",
+      sources: [
+        { title: "Wikivoyage · Sintra", url: "https://pt.wikivoyage.org/wiki/Sintra" },
+        { title: "Wikipédia · Palácio Nacional da Pena", url: "https://pt.wikipedia.org/wiki/Pal%C3%A1cio_Nacional_da_Pena" },
+      ],
       attractions: [
         {
           id: "demo-attr-pena",
@@ -419,6 +447,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
           latitude: 38.7876,
           longitude: -9.3906,
           address: "Estrada da Pena, 2710-609 Sintra",
+          imageUrl:
+            "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Sintra_-_Palacio_da_Pena_%2820332995770%29.jpg/960px-Sintra_-_Palacio_da_Pena_%2820332995770%29.jpg",
+          imageAttribution: "Wikimedia Commons · Palácio Nacional da Pena",
+          personaMatch: "Paleta romântica e neblina na serra para fotografia autoral (Lucas) com transfer interno para Helena.",
           diningOptions: [
             {
               id: "demo-food-10",
@@ -462,6 +494,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
       date: "2026-09-15",
       title: "Belém, Casa Fernando Pessoa & Despedida",
       summary: "Manhã monumental plana à beira do Tejo e tarde literária antes do voo.",
+      sources: [
+        { title: "Wikivoyage · Lisboa", url: "https://pt.wikivoyage.org/wiki/Lisboa" },
+        { title: "Wikipédia · Mosteiro dos Jerónimos", url: "https://pt.wikipedia.org/wiki/Mosteiro_dos_Jer%C3%B3nimos" },
+      ],
       attractions: [
         {
           id: "demo-attr-belem",
@@ -478,6 +514,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
           latitude: 38.6979,
           longitude: -9.2067,
           address: "Praça do Império, 1400-206 Lisboa",
+          imageUrl:
+            "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/1502_legte_K%C3%B6nig_Manuel_I._den_Grundstein_f%C3%BCr_das_Hieronymus_Kloster_in_Lissabon._06.jpg/960px-1502_legte_K%C3%B6nig_Manuel_I._den_Grundstein_f%C3%BCr_das_Hieronymus_Kloster_in_Lissabon._06.jpg",
+          imageAttribution: "Wikimedia Commons · Mosteiro dos Jerónimos",
+          personaMatch: "Claustro manuelino esculpido para fotografia de detalhe (Lucas) em terreno 100% plano (Helena).",
           diningOptions: [
             {
               id: "demo-food-13",

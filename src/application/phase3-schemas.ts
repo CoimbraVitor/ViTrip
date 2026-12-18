@@ -66,6 +66,9 @@ export const generatedDiningDraftSchema = z.object({
   name: z.string().trim().min(2).max(120),
   category: z.enum(["fast_food", "cost_benefit", "must_try"]).default("cost_benefit"),
   specialty: z.string().trim().max(240).default(""),
+  whyRecommended: z
+    .unknown()
+    .transform((v) => (typeof v === "string" ? v.trim().slice(0, 260) : "")),
   priceRange: z.string().trim().max(24).default("€€"),
   walkingMinutes: z.coerce.number().int().min(0).max(60).default(5),
   latitude: z.coerce.number().min(-90).max(90),
@@ -86,6 +89,12 @@ export const generatedAttractionDraftSchema = z.object({
   latitude: z.coerce.number().min(-90).max(90),
   longitude: z.coerce.number().min(-180).max(180),
   address: z.string().trim().max(240).default(""),
+  wikipediaTitle: z
+    .unknown()
+    .transform((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 140) : null)),
+  personaMatch: z
+    .unknown()
+    .transform((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 180) : null)),
   diningOptions: z.array(generatedDiningDraftSchema).max(5).default([]),
 });
 
@@ -94,7 +103,16 @@ export const generatedItineraryDayDraftSchema = z.object({
   date: z.string().trim().nullable().default(null),
   title: z.string().trim().min(2).max(140),
   summary: z.string().trim().max(400).default(""),
+  sources: z.array(alertSourceSchema).max(10).optional().default([]),
   attractions: z.array(generatedAttractionDraftSchema).min(1).max(8),
+});
+
+export const generateItineraryRequestSchema = z.object({
+  mode: z
+    .enum(["fill_missing", "replace_all", "replace_day"])
+    .optional()
+    .default("fill_missing"),
+  targetDayNumber: z.coerce.number().int().min(1).max(30).optional(),
 });
 
 export const tripEditorialSummarySchema = z.object({

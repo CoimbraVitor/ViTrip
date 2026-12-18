@@ -2,6 +2,11 @@ export type DiningCategory = "fast_food" | "cost_benefit" | "must_try";
 export type DiningFilter = DiningCategory | "all";
 export type AttractionSource = "manual" | "agency_pdf" | "ai";
 
+export interface PlaceSource {
+  title: string;
+  url: string;
+}
+
 export interface DiningRecommendation {
   id: string;
   attractionId: string;
@@ -9,6 +14,7 @@ export interface DiningRecommendation {
   name: string;
   category: DiningCategory;
   specialty: string;
+  whyRecommended?: string;
   priceRange: string;
   walkingMinutes: number;
   latitude: number;
@@ -31,6 +37,9 @@ export interface Attraction {
   latitude: number;
   longitude: number;
   address: string;
+  imageUrl?: string | null;
+  imageAttribution?: string | null;
+  personaMatch?: string | null;
   source: AttractionSource;
   diningOptions: DiningRecommendation[];
 }
@@ -42,6 +51,7 @@ export interface ItineraryDay {
   date: string | null;
   title: string;
   summary: string;
+  sources?: PlaceSource[];
   attractions: Attraction[];
 }
 
@@ -51,6 +61,7 @@ export interface CreateItineraryDayInput {
   date: string | null;
   title: string;
   summary: string;
+  sources?: PlaceSource[];
 }
 
 export interface CreateAttractionInput {
@@ -67,6 +78,9 @@ export interface CreateAttractionInput {
   latitude: number;
   longitude: number;
   address: string;
+  imageUrl?: string | null;
+  imageAttribution?: string | null;
+  personaMatch?: string | null;
   source: AttractionSource;
 }
 
@@ -88,6 +102,7 @@ export interface CreateDiningInput {
   name: string;
   category: DiningCategory;
   specialty: string;
+  whyRecommended?: string;
   priceRange: string;
   walkingMinutes: number;
   latitude: number;
@@ -98,6 +113,11 @@ export interface CreateDiningInput {
 export interface ItineraryRepository {
   listDaysByTrip(userId: string, tripId: string): Promise<ItineraryDay[]>;
   createDay(userId: string, input: CreateItineraryDayInput): Promise<ItineraryDay>;
+  updateDay?(
+    userId: string,
+    dayId: string,
+    input: { title: string; summary: string; sources?: PlaceSource[] }
+  ): Promise<void>;
   removeDay(userId: string, dayId: string): Promise<void>;
   createAttraction(userId: string, input: CreateAttractionInput): Promise<Attraction>;
   updateAttraction(
@@ -116,6 +136,10 @@ export interface ItineraryRepository {
     targetDayId: string
   ): Promise<void>;
   removeAttraction(userId: string, attractionId: string): Promise<void>;
+  removeUnvisitedAiAttractionsInDay?(
+    userId: string,
+    dayId: string
+  ): Promise<void>;
   createDining(
     userId: string,
     input: CreateDiningInput

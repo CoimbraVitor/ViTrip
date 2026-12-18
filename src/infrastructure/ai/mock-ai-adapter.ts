@@ -164,7 +164,12 @@ export class MockAiAdapter implements AiProviderPort {
         "Linhas turísticas muito cheias, estações centrais e praças no fim da tarde concentram relatos de batedores de carteira e abordagens de falso guia ou menus sem preço.",
       recommendation:
         "Use mochila ou bolsa à frente do corpo em bondes e metrô, evite ruas desertas após as 22h e confira sempre o cardápio com preços antes de sentar.",
-      sources: [{ title: "Guia de segurança local (modo simulado)", url: "" }],
+      sources: [
+        {
+          title: `Wikivoyage · ${context.destination}`,
+          url: `https://pt.wikivoyage.org/wiki/${encodeURIComponent(context.destination)}`,
+        },
+      ],
     });
 
     // 3. Logística e pontos críticos
@@ -175,7 +180,12 @@ export class MockAiAdapter implements AiProviderPort {
       description: `Vários museus e palácios em ${context.destination} fecham às segundas-feiras e exigem ingresso com hora marcada no período de ${context.startDate} a ${context.endDate}.`,
       recommendation:
         "Compre ingressos oficiais online com 7 dias de antecedência e evite agendar museus na segunda-feira.",
-      sources: [{ title: "Revalidação logística (modo simulado)", url: "" }],
+      sources: [
+        {
+          title: `Wikivoyage · ${context.destination}`,
+          url: `https://pt.wikivoyage.org/wiki/${encodeURIComponent(context.destination)}`,
+        },
+      ],
     });
 
     const lowEffortTravelers = context.travelers.filter(
@@ -446,11 +456,20 @@ export class MockAiAdapter implements AiProviderPort {
     const days = input.targetDayNumbers.map((dayNumber, idx) => {
       const tpl = templates[idx % templates.length];
       const jitter = Math.floor(idx / templates.length) * 0.0018;
+      const wikivoyageUrl = `https://pt.wikivoyage.org/wiki/${encodeURIComponent(
+        input.destination
+      )}`;
       return {
         dayNumber,
         date: null,
         title: tpl.title,
         summary: tpl.summary,
+        sources: [
+          {
+            title: `Wikivoyage · ${input.destination}`,
+            url: wikivoyageUrl,
+          },
+        ],
         attractions: tpl.attractions.map((a) => ({
           orderIndex: a.orderIndex,
           name: a.name,
@@ -459,11 +478,16 @@ export class MockAiAdapter implements AiProviderPort {
           curiosities: a.curiosities,
           physicalEffortWarning: a.physicalEffortWarning,
           transportTip: a.transportTip,
+          personaMatch:
+            input.travelers.length > 0
+              ? `Curado para ${input.travelers.map((t) => t.name).join(" e ")} respeitando ritmo e interesses do grupo.`
+              : null,
           latitude: Number((baseLat + a.latOffset + jitter).toFixed(5)),
           longitude: Number((baseLng + a.lngOffset - jitter).toFixed(5)),
           address: `Região Central, ${input.destination}`,
           diningOptions: a.dining.map((d, dIdx) => ({
             ...d,
+            whyRecommended: `Referência tradicional próxima a ${a.name}, selecionada fora das armadilhas turísticas.`,
             latitude: Number(
               (baseLat + a.latOffset + jitter + 0.0007 * (dIdx + 1)).toFixed(5)
             ),

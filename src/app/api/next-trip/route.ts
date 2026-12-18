@@ -4,6 +4,7 @@ import { nextTripRequestSchema } from "@/application/phase4-schemas";
 import { generateAndPersistNextTrip } from "@/application/phase4-use-cases";
 import { classifyAiError } from "@/domain/ai-errors";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
+import { fetchVerifiedPlacePhoto } from "@/infrastructure/places/wikimedia-photo-client";
 import {
   buildIdempotencyKey,
   runIdempotent,
@@ -57,7 +58,17 @@ export async function POST(request: Request) {
 
         const nextTripRepo = new SupabaseNextTripRepository(supabase);
         return generateAndPersistNextTrip(
-          { aiProvider, nextTripRepo },
+          {
+            aiProvider,
+            nextTripRepo,
+            enrichDestinationPhoto: ({ destination }) =>
+              fetchVerifiedPlacePhoto({
+                name: destination,
+                cityName: destination,
+                isCityQuery: true,
+                isMock: aiProvider.isMock,
+              }),
+          },
           {
             userId: user.id,
             selectedTravelers,

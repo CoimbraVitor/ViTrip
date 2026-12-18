@@ -69,6 +69,9 @@ export function TripAiRagTab({
 
   const [uploadError, setUploadError] = useState<UiAiError | null>(null);
   const [auditError, setAuditError] = useState<UiAiError | null>(null);
+  const [auditDegradedReason, setAuditDegradedReason] = useState<string | null>(
+    null
+  );
   const [chatError, setChatError] = useState<UiAiError | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [warningNote, setWarningNote] = useState<string | null>(null);
@@ -175,6 +178,7 @@ export function TripAiRagTab({
     if (auditLockRef.current) return;
     auditLockRef.current = true;
     setAuditError(null);
+    setAuditDegradedReason(null);
     setStatusNote(null);
     setAuditing(true);
     try {
@@ -196,6 +200,9 @@ export function TripAiRagTab({
       }
       recordAiOutcome({ ok: true, usedMockAi: Boolean(json.usedMockAi) });
       setAlerts(json.alerts as TripAlert[]);
+      if (json.degraded && json.degradedReason) {
+        setAuditDegradedReason(String(json.degradedReason));
+      }
       setStatusNote(
         json.weatherSource === "open_meteo"
           ? "Roteiro revalidado com previsão real Open-Meteo, segurança e logística."
@@ -316,6 +323,15 @@ export function TripAiRagTab({
             {auditing ? "Revalidando…" : "Revalidar roteiro"}
           </button>
         </div>
+
+        {auditDegradedReason ? (
+          <div
+            role="status"
+            className="rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--vitrip-text)]"
+          >
+            {auditDegradedReason}
+          </div>
+        ) : null}
 
         {auditError ? (
           <AiErrorCallout

@@ -9,6 +9,7 @@ import type {
   DiningRecommendation,
   ItineraryDay,
   ItineraryRepository,
+  PlaceSource,
   UpdateAttractionInput,
 } from "@/domain/itinerary";
 
@@ -26,6 +27,7 @@ interface DiningRow {
   name: string;
   category: string;
   specialty: string;
+  why_recommended?: string | null;
   price_range: string;
   walking_minutes: number;
   latitude: number;
@@ -45,6 +47,9 @@ interface AttractionRow {
   physical_effort_warning: string | null;
   transport_tip?: string | null;
   visited?: boolean | null;
+  image_url?: string | null;
+  image_attribution?: string | null;
+  persona_match?: string | null;
   latitude: number;
   longitude: number;
   address: string;
@@ -59,7 +64,23 @@ interface DayRow {
   date: string | null;
   title: string;
   summary: string;
+  sources?: unknown;
   attractions?: AttractionRow[];
+}
+
+function parseSources(raw: unknown): PlaceSource[] {
+  if (!Array.isArray(raw)) return [];
+  const valid: PlaceSource[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const title = typeof rec.title === "string" ? rec.title.trim() : "";
+    const url = typeof rec.url === "string" ? rec.url.trim() : "";
+    if (title && /^https?:\/\//i.test(url)) {
+      valid.push({ title, url });
+    }
+  }
+  return valid;
 }
 
 function mapDining(row: DiningRow): DiningRecommendation {
@@ -70,6 +91,7 @@ function mapDining(row: DiningRow): DiningRecommendation {
     name: row.name,
     category: row.category as DiningCategory,
     specialty: row.specialty,
+    whyRecommended: row.why_recommended ?? "",
     priceRange: row.price_range,
     walkingMinutes: row.walking_minutes,
     latitude: row.latitude,
@@ -91,6 +113,9 @@ function mapAttraction(row: AttractionRow): Attraction {
     physicalEffortWarning: row.physical_effort_warning,
     transportTip: row.transport_tip ?? "",
     visited: Boolean(row.visited),
+    imageUrl: row.image_url ?? null,
+    imageAttribution: row.image_attribution ?? null,
+    personaMatch: row.persona_match ?? null,
     latitude: row.latitude,
     longitude: row.longitude,
     address: row.address,
@@ -107,6 +132,7 @@ function mapDay(row: DayRow): ItineraryDay {
     date: row.date,
     title: row.title,
     summary: row.summary,
+    sources: parseSources(row.sources),
     attractions: (row.attractions ?? [])
       .map(mapAttraction)
       .sort((a, b) => a.orderIndex - b.orderIndex),
@@ -135,21 +161,106 @@ export class SupabaseItineraryRepository implements ItineraryRepository {
     userId: string,
     input: CreateItineraryDayInput
   ): Promise<ItineraryDay> {
+    const basePayload = {
+      trip_id: input.tripId,
+      user_id: userId,
+      day_number: input.dayNumber,
+      date: input.date,
+      title: input.title,
+      summary: input.summary,
+    };
+
     const { data, error } = await this.supabase
       .from("itinerary_days")
       .insert({
-        trip_id: input.tripId,
-        user_id: userId,
-        day_number: input.dayNumber,
-        date: input.date,
-        title: input.title,
-        summary: input.summary,
+        ...basePayload,
+        sources: input.sources ?? [],
       })
       .select("*")
       .single();
 
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("itinerary_days")
+        .insert(basePayload)
+        .select("*")
+        .single();
+      if (retry.error) {
+        throw new Error(`Erro ao criar dia no roteiro: ${retry.error.message}`);
+      }
+      return mapDay(retry.data as DayRow);
+    }
+
     if (error) throw new Error(`Erro ao criar dia no roteiro: ${error.message}`);
     return mapDay(data as DayRow);
+  }
+
+  async updateDay(
+    userId: string,
+    dayId: string,
+    input: { title: string; summary: string; sources?: PlaceSource[] }
+  ): Promise<void> {
+    const basePayload = {
+      title: input.title,
+      summary: input.summary,
+    };
+
+    const { error } = await this.supabase
+      .from("itinerary_days")
+      .update({
+        ...basePayload,
+        ...(input.sources !== undefined ? { sources: input.sources } : {}),
+      })
+      .eq("id", dayId)
+      .eq("user_id", userId);
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("itinerary_days")
+        .update(basePayload)
+        .eq("id", dayId)
+        .eq("user_id", userId);
+      if (retry.error) {
+        throw new Error(`Erro ao atualizar dia do roteiro: ${retry.error.message}`);
+      }
+      return;
+    }
+
+    if (error) {
+      throw new Error(`Erro ao atualizar dia do roteiro: ${error.message}`);
+    }
+  }
+
+  async removeUnvisitedAiAttractionsInDay(
+    userId: string,
+    dayId: string
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from("attractions")
+      .delete()
+      .eq("itinerary_day_id", dayId)
+      .eq("user_id", userId)
+      .eq("source", "ai")
+      .eq("visited", false);
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("attractions")
+        .delete()
+        .eq("itinerary_day_id", dayId)
+        .eq("user_id", userId)
+        .eq("source", "ai");
+      if (retry.error) {
+        throw new Error(
+          `Erro ao limpar atrações do dia: ${retry.error.message}`
+        );
+      }
+      return;
+    }
+
+    if (error) {
+      throw new Error(`Erro ao limpar atrações do dia: ${error.message}`);
+    }
   }
 
   async removeDay(userId: string, dayId: string): Promise<void> {
@@ -182,26 +293,44 @@ export class SupabaseItineraryRepository implements ItineraryRepository {
       source: input.source,
     };
 
+    const extendedPayload = {
+      ...basePayload,
+      transport_tip: input.transportTip ?? "",
+      visited: Boolean(input.visited),
+    };
+
     const { data, error } = await this.supabase
       .from("attractions")
       .insert({
-        ...basePayload,
-        transport_tip: input.transportTip ?? "",
-        visited: Boolean(input.visited),
+        ...extendedPayload,
+        image_url: input.imageUrl ?? null,
+        image_attribution: input.imageAttribution ?? null,
+        persona_match: input.personaMatch ?? null,
       })
       .select("*")
       .single();
 
     if (error && isMissingColumnError(error)) {
-      const retry = await this.supabase
+      const retryExtended = await this.supabase
         .from("attractions")
-        .insert(basePayload)
+        .insert(extendedPayload)
         .select("*")
         .single();
-      if (retry.error) {
-        throw new Error(`Erro ao adicionar atração: ${retry.error.message}`);
+      if (!retryExtended.error) {
+        return mapAttraction(retryExtended.data as AttractionRow);
       }
-      return mapAttraction(retry.data as AttractionRow);
+      if (isMissingColumnError(retryExtended.error)) {
+        const retryBase = await this.supabase
+          .from("attractions")
+          .insert(basePayload)
+          .select("*")
+          .single();
+        if (retryBase.error) {
+          throw new Error(`Erro ao adicionar atração: ${retryBase.error.message}`);
+        }
+        return mapAttraction(retryBase.data as AttractionRow);
+      }
+      throw new Error(`Erro ao adicionar atração: ${retryExtended.error.message}`);
     }
 
     if (error) throw new Error(`Erro ao adicionar atração: ${error.message}`);
@@ -333,23 +462,42 @@ export class SupabaseItineraryRepository implements ItineraryRepository {
     userId: string,
     input: CreateDiningInput
   ): Promise<DiningRecommendation> {
+    const basePayload = {
+      attraction_id: input.attractionId,
+      trip_id: input.tripId,
+      user_id: userId,
+      name: input.name,
+      category: input.category,
+      specialty: input.specialty,
+      price_range: input.priceRange,
+      walking_minutes: input.walkingMinutes,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      address: input.address,
+    };
+
     const { data, error } = await this.supabase
       .from("dining_recommendations")
       .insert({
-        attraction_id: input.attractionId,
-        trip_id: input.tripId,
-        user_id: userId,
-        name: input.name,
-        category: input.category,
-        specialty: input.specialty,
-        price_range: input.priceRange,
-        walking_minutes: input.walkingMinutes,
-        latitude: input.latitude,
-        longitude: input.longitude,
-        address: input.address,
+        ...basePayload,
+        why_recommended: input.whyRecommended ?? "",
       })
       .select("*")
       .single();
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("dining_recommendations")
+        .insert(basePayload)
+        .select("*")
+        .single();
+      if (retry.error) {
+        throw new Error(
+          `Erro ao adicionar sugestão de comida: ${retry.error.message}`
+        );
+      }
+      return mapDining(retry.data as DiningRow);
+    }
 
     if (error) {
       throw new Error(`Erro ao adicionar sugestão de comida: ${error.message}`);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronDown, History, Loader2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, History, Loader2 } from "lucide-react";
 import {
   BUDGET_LABELS,
   collectRecentSuggestedDestinations,
@@ -59,6 +59,7 @@ export function NextTripPanel({
     useState<NextTripSuggestionRecord[]>(initialRecords);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<UiAiError | null>(null);
+  const [degradedReason, setDegradedReason] = useState<string | null>(null);
   const [travelerError, setTravelerError] = useState<string | null>(null);
 
   function toggleTraveler(id: string) {
@@ -85,6 +86,7 @@ export function NextTripPanel({
     genLockRef.current = true;
     setLoading(true);
     setError(null);
+    setDegradedReason(null);
 
     try {
       const endpoint =
@@ -137,6 +139,9 @@ export function NextTripPanel({
         ok: true,
         usedMockAi: mode === "demo" || Boolean(json.usedMockAi),
       });
+      if (json.degraded && json.degradedReason) {
+        setDegradedReason(String(json.degradedReason));
+      }
       setRecords((prev) => [json.record as NextTripSuggestionRecord, ...prev]);
     } catch {
       recordAiOutcome({ ok: false, code: "network" });
@@ -340,6 +345,20 @@ export function NextTripPanel({
               className="vitrip-input min-h-11 flex-1 rounded-xl px-3.5 text-sm"
             />
           </div>
+
+          {degradedReason ? (
+            <div
+              role="status"
+              data-testid="next-trip-degraded-banner"
+              className="flex items-start gap-2.5 rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--vitrip-text)]"
+            >
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--vitrip-warning)]"
+                aria-hidden="true"
+              />
+              <p>{degradedReason}</p>
+            </div>
+          ) : null}
 
           {error ? (
             <AiErrorCallout

@@ -9,18 +9,23 @@ import {
   Check,
   ChevronDown,
   Clock,
+  ExternalLink,
+  Globe,
   MapPin,
   Navigation,
   Pencil,
+  UserCheck,
   Utensils,
 } from "lucide-react";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
+import { VerifiedPlacePhoto } from "@/components/ui/VerifiedPlacePhoto";
 import {
   DINING_CATEGORY_LABELS,
   filterDiningByCategory,
   type DiningCategory,
   type DiningFilter,
   type MapHotelPoint,
+  type PlaceSource,
 } from "@/domain/itinerary";
 import { buildGoogleMapsUrl, buildUberUrl } from "@/domain/trip";
 import { TripDayMap } from "@/components/map/TripDayMap";
@@ -31,6 +36,7 @@ export interface ItineraryDiningView {
   name: string;
   category: DiningCategory;
   specialty: string;
+  whyRecommended?: string;
   priceRange: string;
   walkingMinutes: number;
   latitude: number;
@@ -48,6 +54,9 @@ export interface ItineraryAttractionView {
   physicalEffortWarning: string | null;
   transportTip?: string;
   visited?: boolean;
+  imageUrl?: string | null;
+  imageAttribution?: string | null;
+  personaMatch?: string | null;
   latitude: number;
   longitude: number;
   address: string;
@@ -60,6 +69,7 @@ export interface ItineraryDayView {
   date: string | null;
   title: string;
   summary: string;
+  sources?: PlaceSource[];
   attractions: ItineraryAttractionView[];
 }
 
@@ -78,6 +88,8 @@ interface DayItineraryMapViewProps {
   ) => void;
   onDeleteAttraction?: (attractionId: string) => void;
   onDeleteDining?: (diningId: string) => void;
+  onRegenerateDay?: (dayNumber: number) => void;
+  regeneratingDay?: boolean;
   onAddHotelClick?: () => void;
   renderAttractionExtra?: (attraction: ItineraryAttractionView) => React.ReactNode;
 }
@@ -93,6 +105,8 @@ export function DayItineraryMapView({
   onMoveAttraction,
   onDeleteAttraction,
   onDeleteDining,
+  onRegenerateDay,
+  regeneratingDay = false,
   onAddHotelClick,
   renderAttractionExtra,
 }: DayItineraryMapViewProps) {
@@ -200,26 +214,76 @@ export function DayItineraryMapView({
         onAddHotelClick={onAddHotelClick}
       />
 
-      {/* Clean Day Title + subtle visited counter */}
-      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums">
-            Dia {currentDay.dayNumber}: {currentDay.title}
-          </h2>
-          {currentDay.summary ? (
-            <p className="mt-1 text-sm text-[var(--vitrip-muted)]">
-              {currentDay.summary}
-            </p>
-          ) : null}
+      {/* Clean Day Title + subtle visited counter + per-day regeneration + sources */}
+      <div className="space-y-2.5 pt-1">
+        <div className="flex flex-wrap items-start justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums">
+              Dia {currentDay.dayNumber}: {currentDay.title}
+            </h2>
+            {currentDay.summary ? (
+              <p className="mt-1 text-sm text-[var(--vitrip-muted)]">
+                {currentDay.summary}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onToggleVisited && currentDay.attractions.length > 0 ? (
+              <span
+                data-testid="day-visited-counter"
+                className="text-xs font-semibold text-[var(--vitrip-muted)] tabular-nums"
+              >
+                {currentDay.attractions.filter((a) => a.visited).length}/
+                {currentDay.attractions.length} visitadas
+              </span>
+            ) : null}
+
+            {onRegenerateDay ? (
+              <ConfirmActionButton
+                label="Refazer este dia"
+                confirmLabel="Confirmar refazer"
+                ariaLabel={`Refazer apenas o Dia ${currentDay.dayNumber} mantendo visitadas e manuais`}
+                tone="accent"
+                icon="refresh"
+                size="sm"
+                disabled={regeneratingDay}
+                testId="regenerate-day-btn"
+                onConfirm={() => onRegenerateDay(currentDay.dayNumber)}
+              />
+            ) : null}
+          </div>
         </div>
-        {onToggleVisited && currentDay.attractions.length > 0 ? (
-          <span
-            data-testid="day-visited-counter"
-            className="text-xs font-semibold text-[var(--vitrip-muted)] tabular-nums"
+
+        {currentDay.sources && currentDay.sources.length > 0 ? (
+          <details
+            data-testid="day-sources-disclosure"
+            className="vitrip-disclosure group"
           >
-            {currentDay.attractions.filter((a) => a.visited).length}/
-            {currentDay.attractions.length} visitadas
-          </span>
+            <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 text-xs font-semibold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
+              <Globe className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
+              <span>Fontes consultadas ({currentDay.sources.length})</span>
+              <ChevronDown
+                className="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <ul className="mt-1.5 flex flex-wrap gap-2 pb-1">
+              {currentDay.sources.map((src, idx) => (
+                <li key={`${src.url}-${idx}`}>
+                  <a
+                    href={src.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3 text-xs font-medium text-[var(--vitrip-accent-ink)] hover:border-[var(--vitrip-accent-ink)]"
+                  >
+                    <span>{src.title}</span>
+                    <ExternalLink className="h-3 w-3 opacity-75" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
         ) : null}
       </div>
 
@@ -355,6 +419,14 @@ export function DayItineraryMapView({
               </div>
             </div>
 
+            {/* Verified Wikimedia landmark photograph (rendered only when verified) */}
+            <VerifiedPlacePhoto
+              imageUrl={attr.imageUrl}
+              imageAttribution={attr.imageAttribution}
+              alt={attr.name}
+              className="mt-3.5"
+            />
+
             {/* Practical Description with progressive disclosure */}
             {attr.description ? (
               <div className="mt-3">
@@ -380,6 +452,20 @@ export function DayItineraryMapView({
                   </button>
                 ) : null}
               </div>
+            ) : null}
+
+            {/* Persona match editorial highlight */}
+            {attr.personaMatch ? (
+              <p
+                data-testid="attraction-persona-match"
+                className="mt-2.5 flex items-start gap-1.5 text-xs leading-relaxed text-[var(--vitrip-secondary)]"
+              >
+                <UserCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  <strong className="font-semibold">Para o grupo:</strong>{" "}
+                  {attr.personaMatch}
+                </span>
+              </p>
             ) : null}
 
             {/* Dedicated Editorial Highlight for Curiosidades */}
@@ -524,6 +610,17 @@ export function DayItineraryMapView({
                             {food.specialty ? (
                               <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
                                 {food.specialty}
+                              </p>
+                            ) : null}
+                            {food.whyRecommended ? (
+                              <p
+                                data-testid="dining-why-recommended"
+                                className="mt-1 text-xs leading-relaxed text-[var(--vitrip-text)]"
+                              >
+                                <span className="font-semibold text-[var(--vitrip-secondary)]">
+                                  Por que vale a pena:
+                                </span>{" "}
+                                {food.whyRecommended}
                               </p>
                             ) : null}
                           </div>

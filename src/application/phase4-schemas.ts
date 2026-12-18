@@ -41,6 +41,11 @@ export const nextTripBudgetBreakdownSchema = z.object({
   totalPerPerson: z.string().trim().min(2).max(160),
 });
 
+export const nextTripSourceSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  url: z.string().trim().max(500).default(""),
+});
+
 export const nextTripOptionSchema = z.object({
   destination: z.string().trim().min(2).max(120),
   country: z.string().trim().min(2).max(80),
@@ -53,6 +58,9 @@ export const nextTripOptionSchema = z.object({
   justification: z.string().trim().min(10).max(800),
   personaHighlights: z.string().trim().min(5).max(500),
   mobilityFit: z.string().trim().min(5).max(400),
+  imageUrl: z.string().trim().max(600).nullable().optional(),
+  imageAttribution: z.string().trim().max(200).nullable().optional(),
+  sources: z.array(nextTripSourceSchema).max(8).optional(),
 });
 
 export const nextTripAiResponseSchema = z.object({

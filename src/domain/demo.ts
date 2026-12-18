@@ -1,4 +1,5 @@
 import type { TripEditorialSummary } from "./ai";
+import type { PlaceSource } from "./itinerary";
 import type { TripWithDetails } from "./trip";
 
 export type MobilityLevel = "low_effort" | "moderate" | "high";
@@ -20,6 +21,7 @@ export interface DemoDiningOption {
   name: string;
   category: DiningCategory;
   specialty: string;
+  whyRecommended?: string;
   priceRange: string;
   walkingMinutes: number;
   latitude: number;
@@ -40,6 +42,9 @@ export interface DemoAttraction {
   latitude: number;
   longitude: number;
   address: string;
+  imageUrl?: string | null;
+  imageAttribution?: string | null;
+  personaMatch?: string | null;
   diningOptions: DemoDiningOption[];
 }
 
@@ -48,6 +53,7 @@ export interface DemoItineraryDay {
   date: string;
   title: string;
   summary: string;
+  sources?: PlaceSource[];
   attractions: DemoAttraction[];
 }
 

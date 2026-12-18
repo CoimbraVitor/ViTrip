@@ -1,6 +1,125 @@
 import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
 
+const MOCK_DESTINATION_MEDIA: Record<
+  string,
+  {
+    imageUrl?: string;
+    imageAttribution?: string;
+    sources: Array<{ title: string; url: string }>;
+  }
+> = {
+  "Tiradentes & São João del-Rei": {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Tiradentes_-_Minas_Gerais_-_Brasil._%2815463465202%29.jpg/960px-Tiradentes_-_Minas_Gerais_-_Brasil._%2815463465202%29.jpg",
+    imageAttribution: "Wikimedia Commons · Tiradentes (Minas Gerais)",
+    sources: [
+      { title: "Wikivoyage · Tiradentes", url: "https://pt.wikivoyage.org/wiki/Tiradentes" },
+    ],
+  },
+  "Visconde de Mauá & Penedo": {
+    sources: [
+      { title: "Wikivoyage · Visconde de Mauá", url: "https://pt.wikivoyage.org/wiki/Visconde_de_Mau%C3%A1" },
+    ],
+  },
+  "Paraty & Cunha": {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/c/c5/Museu_de_Arte_Sacra_de_Paraty_01.jpg",
+    imageAttribution: "Wikimedia Commons · Paraty",
+    sources: [
+      { title: "Wikivoyage · Paraty", url: "https://pt.wikivoyage.org/wiki/Paraty" },
+    ],
+  },
+  Curitiba: {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Tangu%C3%A1_Curitiba.jpg/960px-Tangu%C3%A1_Curitiba.jpg",
+    imageAttribution: "Wikimedia Commons · Curitiba",
+    sources: [
+      { title: "Wikivoyage · Curitiba", url: "https://pt.wikivoyage.org/wiki/Curitiba" },
+    ],
+  },
+  "Ouro Preto & Inhotim (via BH)": {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Ouro_Preto%2C_Brazil%2C_2011_%28cropped%29.jpg/960px-Ouro_Preto%2C_Brazil%2C_2011_%28cropped%29.jpg",
+    imageAttribution: "Wikimedia Commons · Ouro Preto",
+    sources: [
+      { title: "Wikivoyage · Ouro Preto", url: "https://pt.wikivoyage.org/wiki/Ouro_Preto" },
+    ],
+  },
+  "Montevidéu & Colônia do Sacramento": {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/PALACIO_LEGISLATIVO_01.JPG/960px-PALACIO_LEGISLATIVO_01.JPG",
+    imageAttribution: "Wikimedia Commons · Montevidéu",
+    sources: [
+      { title: "Wikivoyage · Montevidéu", url: "https://pt.wikivoyage.org/wiki/Montevid%C3%A9u" },
+    ],
+  },
+  "Gramado & Vale dos Vinhedos (Serra Gaúcha)": {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Panorama_of_Centro_de_Gramado_at_night_%2824884860720%29.jpg/960px-Panorama_of_Centro_de_Gramado_at_night_%2824884860720%29.jpg",
+    imageAttribution: "Wikimedia Commons · Gramado",
+    sources: [
+      { title: "Wikivoyage · Gramado", url: "https://pt.wikivoyage.org/wiki/Gramado" },
+    ],
+  },
+  "Foz do Iguaçu (Lado Brasileiro + Argentino)": {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Aerial_Foz_de_Igua%C3%A7u_26_Nov_2005.jpg/960px-Aerial_Foz_de_Igua%C3%A7u_26_Nov_2005.jpg",
+    imageAttribution: "Wikimedia Commons · Cataratas do Iguaçu",
+    sources: [
+      { title: "Wikivoyage · Foz do Iguaçu", url: "https://pt.wikivoyage.org/wiki/Foz_do_Igua%C3%A7u" },
+    ],
+  },
+  "Buenos Aires": {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Puerto_Madero%2C_Buenos_Aires_%2840689219792%29_%28cropped%29.jpg/960px-Puerto_Madero%2C_Buenos_Aires_%2840689219792%29_%28cropped%29.jpg",
+    imageAttribution: "Wikimedia Commons · Buenos Aires",
+    sources: [
+      { title: "Wikivoyage · Buenos Aires", url: "https://pt.wikivoyage.org/wiki/Buenos_Aires" },
+    ],
+  },
+  "Santiago & Vale de Casablanca": {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Palacio_de_La_Moneda_-_miguelreflex.jpg/960px-Palacio_de_La_Moneda_-_miguelreflex.jpg",
+    imageAttribution: "Wikimedia Commons · Santiago (Chile)",
+    sources: [
+      { title: "Wikivoyage · Santiago", url: "https://pt.wikivoyage.org/wiki/Santiago_(Chile)" },
+    ],
+  },
+  "Mendoza (Rota dos Vinhos & Andes)": {
+    imageUrl:
+      "https://upload.wikimedia.org/wikipedia/commons/a/a2/Mendoza_Ciudad.jpg",
+    imageAttribution: "Wikimedia Commons · Mendoza",
+    sources: [
+      { title: "Wikivoyage · Mendoza", url: "https://pt.wikivoyage.org/wiki/Mendoza" },
+    ],
+  },
+  "Lisboa & Porto": {
+    imageUrl:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Lisbon_%2836831596786%29_%28cropped%29.jpg/960px-Lisbon_%2836831596786%29_%28cropped%29.jpg",
+    imageAttribution: "Wikimedia Commons · Lisboa",
+    sources: [
+      { title: "Wikivoyage · Lisboa", url: "https://pt.wikivoyage.org/wiki/Lisboa" },
+      { title: "Wikivoyage · Porto", url: "https://pt.wikivoyage.org/wiki/Porto" },
+    ],
+  },
+};
+
 export function buildMockNextTripSuggestions(
+  input: NextTripPromptInput
+): NextTripOption[] {
+  return buildBaseMockNextTripSuggestions(input).map((opt) => {
+    const media = MOCK_DESTINATION_MEDIA[opt.destination];
+    if (!media) return opt;
+    return {
+      ...opt,
+      imageUrl: media.imageUrl ?? null,
+      imageAttribution: media.imageAttribution ?? null,
+      sources: media.sources,
+    };
+  });
+}
+
+function buildBaseMockNextTripSuggestions(
   input: NextTripPromptInput
 ): NextTripOption[] {
     const hasLowEffort = input.travelers.some(

@@ -23,6 +23,11 @@ export interface NextTripBudgetBreakdown {
   totalPerPerson: string;
 }
 
+export interface NextTripSource {
+  title: string;
+  url: string;
+}
+
 export interface NextTripOption {
   destination: string;
   country: string;
@@ -35,6 +40,9 @@ export interface NextTripOption {
   justification: string;
   personaHighlights: string;
   mobilityFit: string;
+  imageUrl?: string | null;
+  imageAttribution?: string | null;
+  sources?: NextTripSource[];
 }
 
 export interface NextTripSuggestionRecord {
