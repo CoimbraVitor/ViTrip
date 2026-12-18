@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Building2, CalendarDays, ChevronRight, Plane } from "lucide-react";
+import { CalendarDays, ChevronRight, Plane } from "lucide-react";
 import { listUserTrips } from "@/application/trip-use-cases";
-import { formatTripDateRange, getSelectedHotel } from "@/domain/trip";
+import { formatTripDateRange } from "@/domain/trip";
 import { pluralize } from "@/domain/format";
 import {
   FEATURED_WORLD_CITIES,
@@ -183,47 +183,37 @@ export default async function TripsPage({
 
         {trips.length > 0 ? (
           <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {trips.map((trip) => {
-              const selectedHotel = getSelectedHotel(trip.hotelOptions);
-              return (
-                <article
-                  key={trip.id}
-                  data-testid={`trip-card-${trip.id}`}
-                  className="vitrip-card flex min-w-0 flex-col justify-between rounded-2xl p-5 transition-[border-color] duration-150 hover:border-[var(--vitrip-accent-ink)]"
+            {trips.map((trip) => (
+              <article
+                key={trip.id}
+                data-testid={`trip-card-${trip.id}`}
+                className="vitrip-card flex min-w-0 flex-col justify-between rounded-2xl p-5 transition-[border-color] duration-150 hover:border-[var(--vitrip-accent-ink)]"
+              >
+                <Link
+                  href={`/trips/${trip.id}`}
+                  prefetch={true}
+                  className="group block min-w-0 flex-1 focus-visible:rounded-xl"
                 >
-                  <Link
-                    href={`/trips/${trip.id}`}
-                    prefetch={true}
-                    className="group block min-w-0 flex-1 focus-visible:rounded-xl"
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
-                        {STATUS_LABEL[trip.status] ?? trip.status}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-                        <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                        {formatTripDateRange(trip.startDate, trip.endDate)}
-                      </span>
-                    </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
+                      {STATUS_LABEL[trip.status] ?? trip.status}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
+                      <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                      {formatTripDateRange(trip.startDate, trip.endDate)}
+                    </span>
+                  </div>
 
-                    <h2 className="mt-2 text-lg font-semibold tracking-tight text-[var(--vitrip-text)] transition-colors group-hover:text-[var(--vitrip-accent-ink)]">
-                      {trip.title}
-                    </h2>
-                    <p className="text-sm text-[var(--vitrip-muted)]">
-                      {trip.destination}
-                      {trip.country ? `, ${trip.country}` : ""}
-                    </p>
+                  <h2 className="mt-2 text-lg font-semibold tracking-tight text-[var(--vitrip-text)] transition-colors group-hover:text-[var(--vitrip-accent-ink)]">
+                    {trip.title}
+                  </h2>
+                  <p className="text-sm text-[var(--vitrip-muted)]">
+                    {trip.destination}
+                    {trip.country ? `, ${trip.country}` : ""}
+                  </p>
 
+                  {trip.flights.length > 0 ? (
                     <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-                      <span className="inline-flex items-center gap-1">
-                        <Building2
-                          className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
-                          aria-hidden="true"
-                        />
-                        {selectedHotel
-                          ? selectedHotel.hotelName
-                          : pluralize(trip.hotelOptions.length, "hotel", "hotéis")}
-                      </span>
                       <span className="inline-flex items-center gap-1">
                         <Plane
                           className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
@@ -232,30 +222,30 @@ export default async function TripsPage({
                         {pluralize(trip.flights.length, "voo", "voos")}
                       </span>
                     </div>
+                  ) : null}
+                </Link>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] pt-3">
+                  <Link
+                    href={`/trips/${trip.id}`}
+                    prefetch={true}
+                    className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-xl pr-2 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:underline"
+                  >
+                    <span>Abrir viagem</span>
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] pt-3">
-                    <Link
-                      href={`/trips/${trip.id}`}
-                      prefetch={true}
-                      className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-xl pr-2 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:underline"
-                    >
-                      <span>Abrir viagem</span>
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-
-                    <ConfirmActionButton
-                      label={`Excluir viagem ${trip.title}`}
-                      confirmLabel="Excluir"
-                      ariaLabel={`Excluir viagem ${trip.title}`}
-                      iconOnly
-                      formAction={deleteTripAction.bind(null, trip.id)}
-                      testId={`delete-trip-card-${trip.id}`}
-                    />
-                  </div>
-                </article>
-              );
-            })}
+                  <ConfirmActionButton
+                    label={`Excluir viagem ${trip.title}`}
+                    confirmLabel="Excluir"
+                    ariaLabel={`Excluir viagem ${trip.title}`}
+                    iconOnly
+                    formAction={deleteTripAction.bind(null, trip.id)}
+                    testId={`delete-trip-card-${trip.id}`}
+                  />
+                </div>
+              </article>
+            ))}
           </div>
         ) : null}
       </main>
