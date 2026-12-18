@@ -37,21 +37,41 @@ import {
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
-export function NewTripForm() {
+export interface InitialTripDraft {
+  title?: string;
+  destination?: string;
+  country?: string;
+  notes?: string;
+}
+
+export function NewTripForm({
+  initialDraft,
+}: {
+  initialDraft?: InitialTripDraft | null;
+} = {}) {
   const router = useRouter();
   const { recordAiOutcome } = useAiStatus();
-  const [open, setOpen] = useState(false);
+  const hasPrefill = Boolean(
+    initialDraft &&
+      (initialDraft.title ||
+        initialDraft.destination ||
+        initialDraft.country ||
+        initialDraft.notes)
+  );
+  const [open, setOpen] = useState(hasPrefill);
 
-  // Core trip fields (controlled so PDF extraction & autocomplete can pre-fill cleanly)
-  const [title, setTitle] = useState("");
-  const [destination, setDestination] = useState("");
-  const [country, setCountry] = useState("");
+  // Core trip fields (controlled so PDF extraction, autocomplete & Next Trip CTA can pre-fill cleanly)
+  const [title, setTitle] = useState(initialDraft?.title ?? "");
+  const [destination, setDestination] = useState(
+    initialDraft?.destination ?? ""
+  );
+  const [country, setCountry] = useState(initialDraft?.country ?? "");
   const [status, setStatus] = useState<"planning" | "confirmed" | "completed">(
     "planning"
   );
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(initialDraft?.notes ?? "");
 
   // Optional insurance & agency fields (populated by PDF or manually)
   const [insuranceProvider, setInsuranceProvider] = useState("");
@@ -362,6 +382,15 @@ export function NewTripForm() {
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
+
+      {hasPrefill ? (
+        <div
+          role="status"
+          className="mt-3 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
+        >
+          Destino pré-preenchido a partir de Próxima Viagem — escolha as datas desejadas e salve quando quiser.
+        </div>
+      ) : null}
 
       {/* Fast-track: auto-fill entire trip form from PDF */}
       <div className="mt-4 rounded-xl border border-dashed border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-tint)] p-4">

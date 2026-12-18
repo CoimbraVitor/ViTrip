@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, History, Loader2 } from "lucide-react";
 import {
   BUDGET_LABELS,
   collectRecentSuggestedDestinations,
@@ -366,38 +366,102 @@ export function NextTripPanel({
         </form>
       </section>
 
-      {/* Persisted Suggestions — spacious cards with transport, budget breakdown & Google Maps */}
-      {records.map((rec) => (
+      {/* Latest suggestion batch open in full; older batches collapsed cleanly */}
+      {records.length > 0 ? (
         <section
-          key={rec.id}
+          key={records[0].id}
           data-testid="next-trip-result"
           className="space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--vitrip-border)] pb-2.5">
-            <h2 className="text-sm font-semibold text-[var(--vitrip-accent-ink)]">
-              {summarizeConstraints(rec.constraints)}
+            <h2 className="font-editorial text-base font-semibold text-[var(--vitrip-accent-ink)]">
+              {summarizeConstraints(records[0].constraints)}
             </h2>
             <ConfirmActionButton
               label="Remover histórico"
               confirmLabel="Remover"
               ariaLabel="Remover sugestão do histórico"
               iconOnly
-              onConfirm={() => handleDelete(rec.id)}
+              onConfirm={() => handleDelete(records[0].id)}
             />
           </div>
 
           <div className="space-y-4">
-            {rec.suggestions.map((opt, idx) => (
+            {records[0].suggestions.map((opt, idx) => (
               <NextTripOptionCard
-                key={`${rec.id}-opt-${idx}`}
+                key={`${records[0].id}-opt-${idx}`}
                 index={idx}
                 option={opt}
-                noCar={rec.constraints.noCar}
+                noCar={records[0].constraints.noCar}
+                durationDays={records[0].constraints.durationDays}
               />
             ))}
           </div>
         </section>
-      ))}
+      ) : null}
+
+      {records.length > 1 ? (
+        <section
+          aria-label="Consultas anteriores de próxima viagem"
+          className="space-y-3"
+        >
+          <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--vitrip-muted)]">
+            <History className="h-4 w-4" aria-hidden="true" />
+            Consultas anteriores ({records.length - 1})
+          </h2>
+
+          <div className="space-y-3">
+            {records.slice(1).map((rec) => {
+              const destList = rec.suggestions
+                .map((s) => s.destination)
+                .join(" · ");
+              return (
+                <details
+                  key={rec.id}
+                  data-testid="next-trip-result"
+                  className="vitrip-disclosure vitrip-card group rounded-2xl"
+                >
+                  <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-5 py-3.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
+                        {summarizeConstraints(rec.constraints)}
+                      </p>
+                      <p className="mt-0.5 truncate text-sm font-medium text-[var(--vitrip-text)]">
+                        {destList}
+                      </p>
+                    </div>
+                    <ChevronDown
+                      className="h-4 w-4 shrink-0 text-[var(--vitrip-muted)] transition-transform duration-200 group-open:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </summary>
+
+                  <div className="space-y-4 border-t border-[var(--vitrip-divider)] p-4 sm:p-5">
+                    <div className="flex justify-end">
+                      <ConfirmActionButton
+                        label="Remover histórico"
+                        confirmLabel="Remover"
+                        ariaLabel="Remover sugestão do histórico"
+                        size="sm"
+                        onConfirm={() => handleDelete(rec.id)}
+                      />
+                    </div>
+                    {rec.suggestions.map((opt, idx) => (
+                      <NextTripOptionCard
+                        key={`${rec.id}-opt-${idx}`}
+                        index={idx}
+                        option={opt}
+                        noCar={rec.constraints.noCar}
+                        durationDays={rec.constraints.durationDays}
+                      />
+                    ))}
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

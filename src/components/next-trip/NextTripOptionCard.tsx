@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   CalendarDays,
   Car,
@@ -8,27 +9,57 @@ import {
   Footprints,
   MapPin,
   Plane,
+  Plus,
   Ticket,
   Wallet,
 } from "lucide-react";
 import type { NextTripOption } from "@/domain/next-trip";
+import { pluralize } from "@/domain/format";
 import { buildGoogleMapsUrl } from "@/domain/trip";
 
 interface NextTripOptionCardProps {
   index: number;
   option: NextTripOption;
   noCar: boolean;
+  durationDays?: number;
+}
+
+function buildPlanTripHref(
+  option: NextTripOption,
+  durationDays?: number
+): string {
+  const params = new URLSearchParams({ plan: "1" });
+  const daysSuffix =
+    durationDays && durationDays >= 2 ? `, ${durationDays} dias` : "";
+  params.set("title", `${option.destination}${daysSuffix}`);
+  params.set("destination", option.destination);
+  if (option.country) params.set("country", option.country);
+
+  const noteParts = [
+    option.bestDates ? `Melhor época: ${option.bestDates}` : "",
+    option.budgetBreakdown?.totalPerPerson || option.estimatedBudget
+      ? `Orçamento estimado: ${option.budgetBreakdown?.totalPerPerson || option.estimatedBudget}`
+      : "",
+    option.howToGetThere ? `Como chegar: ${option.howToGetThere}` : "",
+  ].filter(Boolean);
+
+  if (noteParts.length > 0) {
+    params.set("notes", noteParts.join(" · "));
+  }
+  return `/trips?${params.toString()}`;
 }
 
 export function NextTripOptionCard({
   index,
   option,
   noCar,
+  durationDays,
 }: NextTripOptionCardProps) {
   const destinationMapsUrl = buildGoogleMapsUrl({
     query: option.destination,
     country: option.country,
   });
+  const planHref = buildPlanTripHref(option, durationDays);
 
   const activities = option.concreteActivities ?? [];
   const breakdown = option.budgetBreakdown;
@@ -39,28 +70,40 @@ export function NextTripOptionCard({
       data-testid={`next-trip-option-${index + 1}`}
       className="vitrip-card rounded-2xl p-5 sm:p-6"
     >
-      {/* Header: Destination + Country + Google Maps shortcut */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Header: Destination + Country + Actions (Plan Trip + Google Maps) */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
-          <h3 className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums">
+          <h3 className="font-editorial text-xl font-semibold tracking-tight text-[var(--vitrip-text)] tabular-nums sm:text-2xl">
             {index + 1}. {option.destination}
           </h3>
-          <p className="text-xs font-medium text-[var(--vitrip-muted)]">
+          <p className="mt-0.5 text-xs font-medium text-[var(--vitrip-muted)]">
             {option.country}
           </p>
         </div>
 
-        <a
-          href={destinationMapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid={`next-trip-dest-maps-${index + 1}`}
-          className="vitrip-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-tint)] px-3.5 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
-        >
-          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-          Ver no Maps
-          <ExternalLink className="h-3 w-3 opacity-75" aria-hidden="true" />
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={planHref}
+            prefetch={false}
+            data-testid={`next-trip-plan-btn-${index + 1}`}
+            className="vitrip-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Planejar esta viagem
+          </Link>
+
+          <a
+            href={destinationMapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid={`next-trip-dest-maps-${index + 1}`}
+            className="vitrip-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-tint)] px-3.5 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+          >
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            Maps
+            <ExternalLink className="h-3 w-3 opacity-75" aria-hidden="true" />
+          </a>
+        </div>
       </div>
 
       {/* Key metrics: Best dates + Estimated total */}
@@ -81,9 +124,9 @@ export function NextTripOptionCard({
         </p>
       </div>
 
-      {/* How to get there + Ticket / Transport Estimate */}
+      {/* How to get there + Ticket / Transport Estimate (flat tint, no nested border) */}
       {option.howToGetThere || option.transportEstimate ? (
-        <div className="mt-4 rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] p-3.5">
+        <div className="mt-4 rounded-xl bg-[var(--vitrip-surface-tint)] p-3.5">
           <div className="flex items-start gap-2.5">
             {noCar ? (
               <Plane
@@ -117,44 +160,44 @@ export function NextTripOptionCard({
         </div>
       ) : null}
 
-      {/* Approximate Budget Breakdown */}
+      {/* Editorial 3-column Budget Breakdown (hairline separated, zero nested boxes) */}
       {breakdown ? (
-        <div
+        <dl
           data-testid={`next-trip-budget-${index + 1}`}
-          className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-3"
+          className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-[var(--vitrip-divider)] pt-4 sm:grid-cols-3"
         >
-          <div className="rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3 py-2.5">
-            <p className="text-[11px] font-medium text-[var(--vitrip-muted)]">
+          <div>
+            <dt className="text-xs font-medium text-[var(--vitrip-muted)]">
               Passagem / Transporte
-            </p>
-            <p className="mt-0.5 text-xs font-semibold text-[var(--vitrip-text)] tabular-nums">
+            </dt>
+            <dd className="mt-0.5 text-xs font-semibold text-[var(--vitrip-text)] tabular-nums">
               {breakdown.transport}
-            </p>
+            </dd>
           </div>
-          <div className="rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3 py-2.5">
-            <p className="text-[11px] font-medium text-[var(--vitrip-muted)]">
+          <div>
+            <dt className="text-xs font-medium text-[var(--vitrip-muted)]">
               Hospedagem
-            </p>
-            <p className="mt-0.5 text-xs font-semibold text-[var(--vitrip-text)] tabular-nums">
+            </dt>
+            <dd className="mt-0.5 text-xs font-semibold text-[var(--vitrip-text)] tabular-nums">
               {breakdown.lodging}
-            </p>
+            </dd>
           </div>
-          <div className="rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3 py-2.5">
-            <p className="text-[11px] font-medium text-[var(--vitrip-muted)]">
+          <div>
+            <dt className="text-xs font-medium text-[var(--vitrip-muted)]">
               Alimentação & Passeios
-            </p>
-            <p className="mt-0.5 text-xs font-semibold text-[var(--vitrip-text)] tabular-nums">
+            </dt>
+            <dd className="mt-0.5 text-xs font-semibold text-[var(--vitrip-text)] tabular-nums">
               {breakdown.foodAndActivities}
-            </p>
+            </dd>
           </div>
-        </div>
+        </dl>
       ) : null}
 
       {/* Concrete places & activities with direct Google Maps links */}
       {activities.length > 0 ? (
         <div className="mt-4 border-t border-[var(--vitrip-divider)] pt-4">
           <h4 className="text-xs font-semibold tracking-tight text-[var(--vitrip-text)]">
-            O que fazer lá ({activities.length} lugares concretos)
+            O que fazer lá ({pluralize(activities.length, "lugar concreto", "lugares concretos")})
           </h4>
           <ul
             data-testid={`next-trip-activities-${index + 1}`}
@@ -176,7 +219,7 @@ export function NextTripOptionCard({
                       <p className="text-sm font-semibold text-[var(--vitrip-text)]">
                         {act.name}
                       </p>
-                      <span className="rounded-full bg-[var(--vitrip-surface-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)] tabular-nums">
+                      <span className="rounded-full bg-[var(--vitrip-surface-subtle)] px-2 py-0.5 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
                         {act.estimatedCost}
                       </span>
                     </div>

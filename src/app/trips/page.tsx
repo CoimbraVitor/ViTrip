@@ -32,7 +32,21 @@ const STATUS_LABEL: Record<string, string> = {
   completed: "Concluída",
 };
 
-export default async function TripsPage() {
+function readQueryString(
+  value: string | string[] | undefined,
+  maxLen: number
+): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  return trimmed.slice(0, maxLen);
+}
+
+export default async function TripsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -41,6 +55,17 @@ export default async function TripsPage() {
   if (!user) {
     redirect("/login");
   }
+
+  const resolvedParams = searchParams ? await searchParams : {};
+  const initialDraft =
+    readQueryString(resolvedParams.plan, 8) === "1"
+      ? {
+          title: readQueryString(resolvedParams.title, 120),
+          destination: readQueryString(resolvedParams.destination, 120),
+          country: readQueryString(resolvedParams.country, 80),
+          notes: readQueryString(resolvedParams.notes, 600),
+        }
+      : null;
 
   let trips: Awaited<ReturnType<typeof listUserTrips>> = [];
   let exchangeRates: ExchangeRate[] = [];
@@ -104,7 +129,7 @@ export default async function TripsPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
             Minhas viagens
           </h1>
-          <NewTripForm />
+          <NewTripForm initialDraft={initialDraft} />
         </div>
 
         {exchangeRates.length > 0 || weatherSpots.length > 0 ? (
