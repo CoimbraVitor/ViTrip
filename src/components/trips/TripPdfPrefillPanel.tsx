@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Building2,
   CheckCircle2,
   FileUp,
   Loader2,
@@ -12,13 +11,18 @@ import {
 } from "lucide-react";
 import type { ExtractedTripPdfData } from "@/domain/ai";
 import { resolvePortugueseCountryName } from "@/domain/countries";
-import type { TripWithDetails } from "@/domain/trip";
+import {
+  buildDefaultExtractedHotelSelection,
+  pickSelectedExtractedHotels,
+  type TripWithDetails,
+} from "@/domain/trip";
 import { applyTripPdfExtractionAction } from "@/app/trips/actions";
 import {
   AiErrorCallout,
   type UiAiError,
 } from "@/components/ai/AiErrorCallout";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
+import { PdfHotelPicker } from "@/components/wallet/PdfHotelPicker";
 
 interface TripPdfPrefillPanelProps {
   trip: TripWithDetails;
@@ -42,7 +46,9 @@ export function TripPdfPrefillPanel({
 
   // Editable review state
   const [applyTripMeta, setApplyTripMeta] = useState(true);
-  const [applyHotels, setApplyHotels] = useState(true);
+  const [selectedHotelsByGroup, setSelectedHotelsByGroup] = useState<
+    Record<string, number | null>
+  >({});
   const [applyFlights, setApplyFlights] = useState(true);
   const [title, setTitle] = useState(trip.title);
   const [destination, setDestination] = useState(trip.destination);
@@ -111,7 +117,9 @@ export function TripPdfPrefillPanel({
       if (data.startDate) setStartDate(data.startDate);
       if (data.endDate) setEndDate(data.endDate);
       if (data.notes) setNotes(data.notes);
-      setApplyHotels(data.hotels.length > 0);
+      setSelectedHotelsByGroup(
+        buildDefaultExtractedHotelSelection(data.hotels)
+      );
       setApplyFlights(data.flights.length > 0);
     } catch {
       recordAiOutcome({ ok: false, code: "network" });
@@ -145,7 +153,10 @@ export function TripPdfPrefillPanel({
         agencyContact: extracted.agencyContact ?? undefined,
         agencyPhone: extracted.agencyPhone ?? undefined,
         notes,
-        addHotels: applyHotels ? extracted.hotels : [],
+        addHotels: pickSelectedExtractedHotels(
+          extracted.hotels,
+          selectedHotelsByGroup
+        ),
         addFlights: applyFlights ? extracted.flights : [],
       });
 
@@ -346,42 +357,11 @@ export function TripPdfPrefillPanel({
           ) : null}
 
           {extracted.hotels.length > 0 ? (
-            <div className="space-y-1.5">
-              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--vitrip-text)]">
-                <input
-                  type="checkbox"
-                  checked={applyHotels}
-                  onChange={(e) => setApplyHotels(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--vitrip-accent)]"
-                />
-                <Building2
-                  className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
-                  aria-hidden="true"
-                />
-                Adicionar {extracted.hotels.length} hotel(is) encontrado(s)
-              </label>
-              <ul className="divide-y divide-[var(--vitrip-divider)] rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] text-xs">
-                {extracted.hotels.map((h, idx) => (
-                  <li key={`${h.hotelName}-${idx}`} className="px-3 py-2">
-                    <span className="font-semibold text-[var(--vitrip-text)]">
-                      {h.hotelName}
-                    </span>
-                    {h.city ? (
-                      <span className="text-[var(--vitrip-accent-ink)]">
-                        {" "}
-                        · {h.city}
-                      </span>
-                    ) : null}
-                    {h.address ? (
-                      <span className="text-[var(--vitrip-muted)]">
-                        {" "}
-                        · {h.address}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <PdfHotelPicker
+              hotels={extracted.hotels}
+              selectedByGroup={selectedHotelsByGroup}
+              onChangeSelection={setSelectedHotelsByGroup}
+            />
           ) : null}
 
           {extracted.flights.length > 0 ? (

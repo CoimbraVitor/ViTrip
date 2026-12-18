@@ -1,14 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildDefaultExtractedHotelSelection,
   buildGoogleMapsUrl,
   buildUberUrl,
   formatTripDateRange,
   getSelectedHotel,
   getSelectedHotelForDay,
   getSelectedHotels,
+  groupExtractedHotelsForSelection,
   groupHotelsByStay,
   nextHotelOptionLabel,
+  pickSelectedExtractedHotels,
   selectHotelOptionInList,
   type HotelOption,
 } from "./trip";
@@ -171,4 +174,36 @@ test("buildGoogleMapsUrl prioritizes place name + city/country and falls back to
   });
   assert.ok(uber.startsWith("https://m.uber.com/ul/?"));
   assert.ok(uber.includes("dropoff%5Blatitude%5D=38.7139"));
+});
+
+test("groupExtractedHotelsForSelection and pickSelectedExtractedHotels choose one hotel per stay and discard unused quotes", () => {
+  const pdfHotels = [
+    { hotelName: "Smart Hotel Montevideo", city: "Montevidéu", address: "Andes 1240, Montevidéu", checkIn: "2026-05-10", checkOut: "2026-05-13" },
+    { hotelName: "Hotel Palacio", city: "Montevidéu", address: "Bartolomé Mitre 1364, Montevidéu", checkIn: "2026-05-10", checkOut: "2026-05-13" },
+    { hotelName: "Hotel Romimar", city: "Punta del Este", address: "Calle 20, Punta del Este", checkIn: "2026-05-13", checkOut: "2026-05-16" },
+    { hotelName: "Enjoy Punta del Este", city: "Punta del Este", address: "Rambla Williman, Punta del Este", checkIn: "2026-05-13", checkOut: "2026-05-16" },
+  ];
+
+  const groups = groupExtractedHotelsForSelection(pdfHotels);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].items.length, 2);
+  assert.equal(groups[1].items.length, 2);
+
+  const defaults = buildDefaultExtractedHotelSelection(pdfHotels);
+  const pickedDefault = pickSelectedExtractedHotels(pdfHotels, defaults);
+  assert.deepEqual(
+    pickedDefault.map((h) => h.hotelName),
+    ["Smart Hotel Montevideo", "Hotel Romimar"]
+  );
+
+  // User chooses 2nd option in Montevidéu and skips Punta del Este
+  const custom = {
+    [groups[0].key]: groups[0].items[1].index,
+    [groups[1].key]: null,
+  };
+  const pickedCustom = pickSelectedExtractedHotels(pdfHotels, custom);
+  assert.deepEqual(
+    pickedCustom.map((h) => h.hotelName),
+    ["Hotel Palacio"]
+  );
 });

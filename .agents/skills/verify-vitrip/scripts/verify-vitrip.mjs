@@ -333,11 +333,11 @@ async function driveDemoNavigation(page, baseUrl, outDir, vpName) {
   await demoLink.click();
   await page.waitForURL(/\/demo/);
 
-  await page.getByRole("tab", { name: "Hotéis" }).click();
-  assert.match(page.url(), /\?tab=hotels/);
+  await page.getByRole("tab", { name: "Carteira" }).click();
+  assert.match(page.url(), /\?tab=wallet/);
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(
-    await page.getByRole("tab", { name: "Hotéis" }).getAttribute("aria-selected"),
+    await page.getByRole("tab", { name: "Carteira" }).getAttribute("aria-selected"),
     "true"
   );
 
@@ -393,18 +393,25 @@ async function driveWeatherExchangePulse(page, baseUrl, outDir, vpName) {
 }
 
 async function driveHotelsMultistay(page, baseUrl, outDir, vpName) {
+  // Legacy ?tab=hotels must redirect seamlessly to Carteira (no dedicated Hotéis tab)
   await page.goto(`${baseUrl}/demo?tab=hotels`, { waitUntil: "networkidle" });
-  await page.getByTestId("hotel-stay-groups").waitFor({ state: "visible" });
+  const hotelsTabCount = await page.getByRole("tab", { name: /^Hotéis/i }).count();
+  assert.equal(hotelsTabCount, 0, "Dedicated Hotéis tab should be removed");
 
-  const text = await page.getByTestId("hotel-stay-groups").innerText();
+  await page.getByTestId("wallet-lodging-section").waitFor({ state: "visible" });
+  const text = await page.getByTestId("wallet-lodging-section").innerText();
   assert.match(text, /Lisboa/);
   assert.match(text, /Sintra/);
-  assert.match(text, /≈\s*R\$/);
+  assert.match(text, /Hotel Chiado Terraço/);
+  assert.doesNotMatch(text, /Opção [A-D]/i);
 
-  await page.getByRole("button", { name: /Escolher Opção A/i }).click();
+  // Inline edit hotel directly inside Carteira
+  await page.getByTestId("edit-hotel-demo-hotel-b").click();
+  await page.locator("#wallet-hotel-name").fill("Hotel Chiado Editado");
+  await page.getByTestId("wallet-hotel-save-btn").click();
   await page.waitForFunction(() => {
-    const el = document.querySelector('[data-testid="hotel-stay-groups"]');
-    return Boolean(el?.textContent?.includes("Principal: Baixa Prata"));
+    const el = document.querySelector('[data-testid="wallet-lodging-section"]');
+    return Boolean(el?.textContent?.includes("Hotel Chiado Editado"));
   });
 
   await assertNoOverflow(page, `${vpName}-hotels`);

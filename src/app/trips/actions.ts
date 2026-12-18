@@ -12,6 +12,7 @@ import {
   deleteTripFlight,
   deleteTripHotelOption,
   deleteUserTrip,
+  updateTripHotelOption,
   updateUserTripWallet,
 } from "@/application/trip-use-cases";
 import {
@@ -263,11 +264,6 @@ export async function applyTripPdfExtractionAction(
 
     let addedHotels = 0;
     const currentHotels = [...existing.hotelOptions];
-    const selectedGroups = new Set<string>(
-      currentHotels
-        .filter((h) => h.isSelected)
-        .map((h) => computeHotelStayGroup(h).key)
-    );
 
     for (let i = 0; i < payload.addHotels.length; i += 1) {
       const h = payload.addHotels[i];
@@ -281,8 +277,6 @@ export async function applyTripPdfExtractionAction(
         checkIn,
         checkOut,
       });
-      const shouldSelect = !selectedGroups.has(stay.key);
-      if (shouldSelect) selectedGroups.add(stay.key);
 
       const created = await addTripHotelOption(repo, userId, {
         tripId,
@@ -299,7 +293,7 @@ export async function applyTripPdfExtractionAction(
         currency: h.currency || "BRL",
         mealPlan: h.mealPlan ?? "",
         notes: h.notes ?? "",
-        isSelected: shouldSelect,
+        isSelected: true,
       });
       currentHotels.push(created);
       addedHotels += 1;
@@ -397,7 +391,6 @@ export async function addHotelOptionAction(
     const existingTrip = await repo.getById(userId, tripId);
     const existingOptions = existingTrip?.hotelOptions ?? [];
     const computedLabel = rawLabel || nextHotelOptionLabel(existingOptions);
-    const explicitSelected = formData.get("isSelected") === "on";
     const rawCity = String(formData.get("city") ?? "").trim();
     const rawAddress = String(formData.get("address") ?? "").trim();
     const rawCheckIn = String(formData.get("checkIn") ?? "").trim() || null;
@@ -408,9 +401,6 @@ export async function addHotelOptionAction(
       checkIn: rawCheckIn,
       checkOut: rawCheckOut,
     });
-    const groupAlreadyHasSelected = existingOptions.some(
-      (h) => h.isSelected && computeHotelStayGroup(h).key === stay.key
-    );
 
     await addTripHotelOption(repo, userId, {
       tripId,
@@ -427,7 +417,48 @@ export async function addHotelOptionAction(
       currency: formData.get("currency") || "BRL",
       mealPlan: formData.get("mealPlan") ?? "",
       notes: formData.get("notes") ?? "",
-      isSelected: !groupAlreadyHasSelected || explicitSelected,
+      isSelected: true,
+    });
+  } catch (err) {
+    return { ok: false, error: formatActionError(err) };
+  }
+
+  revalidatePath("/trips");
+  revalidatePath(`/trips/${tripId}`);
+  return { ok: true, error: null };
+}
+
+export async function updateHotelOptionAction(
+  tripId: string,
+  optionId: string,
+  formData: FormData
+): Promise<ActionResult> {
+  const { userId, repo } = await requireAuthenticatedRepo();
+  const rawLat = String(formData.get("latitude") ?? "").trim();
+  const rawLng = String(formData.get("longitude") ?? "").trim();
+  const rawCity = String(formData.get("city") ?? "").trim();
+  const rawAddress = String(formData.get("address") ?? "").trim();
+  const rawCheckIn = String(formData.get("checkIn") ?? "").trim() || null;
+  const rawCheckOut = String(formData.get("checkOut") ?? "").trim() || null;
+  const stay = computeHotelStayGroup({
+    address: rawAddress,
+    city: rawCity,
+    checkIn: rawCheckIn,
+    checkOut: rawCheckOut,
+  });
+
+  try {
+    await updateTripHotelOption(repo, userId, optionId, {
+      hotelName: formData.get("hotelName"),
+      city: rawCity || stay.city,
+      stayGroup: stay.key,
+      address: rawAddress,
+      latitude: rawLat === "" ? null : Number(rawLat),
+      longitude: rawLng === "" ? null : Number(rawLng),
+      checkIn: rawCheckIn ?? "",
+      checkOut: rawCheckOut ?? "",
+      mealPlan: formData.get("mealPlan") ?? "",
+      notes: formData.get("notes") ?? "",
     });
   } catch (err) {
     return { ok: false, error: formatActionError(err) };

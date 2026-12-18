@@ -14,13 +14,14 @@ import {
 } from "@/domain/trip";
 import {
   addFlightAction,
+  addHotelOptionAction,
   deleteFlightAction,
   deleteHotelOptionAction,
-  selectHotelOptionAction,
+  updateHotelOptionAction,
   type ActionResult,
 } from "@/app/trips/actions";
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
-import { TripHotelsSection } from "@/components/wallet/TripHotelsSection";
+import type { WalletHotelFormValues } from "@/components/wallet/WalletHotelForm";
 import { TripItineraryTab } from "@/components/trips/TripItineraryTab";
 import { TripPdfPrefillPanel } from "@/components/trips/TripPdfPrefillPanel";
 import { TripSummaryTab } from "@/components/trips/TripSummaryTab";
@@ -39,7 +40,6 @@ import { useOfflineWalletSync } from "@/components/pwa/use-offline-wallet-sync";
 type DetailTab =
   | "summary"
   | "wallet"
-  | "hotels"
   | "map"
   | "travelers"
   | "ai"
@@ -48,7 +48,6 @@ type DetailTab =
 const VALID_DETAIL_TABS: readonly DetailTab[] = [
   "summary",
   "wallet",
-  "hotels",
   "map",
   "travelers",
   "ai",
@@ -82,7 +81,6 @@ export function TripDetailClient({
   alerts,
   documents,
   initialSummary = null,
-  exchangeRates = [],
   tripWeather = null,
   phase2Warning,
 }: TripDetailClientProps) {
@@ -109,6 +107,7 @@ export function TripDetailClient({
   const summaryGenLockRef = useRef(false);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const [focusPdfSignal, setFocusPdfSignal] = useState(0);
+  const [openAddHotelSignal, setOpenAddHotelSignal] = useState(0);
 
   const effectiveDays = liveDays;
   const activeMapDayObj =
@@ -131,7 +130,11 @@ export function TripDetailClient({
     function syncFromUrl() {
       const params = new URLSearchParams(window.location.search);
       const paramTab = params.get("tab");
-      setTabState(isDetailTab(paramTab) ? paramTab : "map");
+      if (paramTab === "hotels") {
+        setTabState("wallet");
+      } else {
+        setTabState(isDetailTab(paramTab) ? paramTab : "map");
+      }
     }
     syncFromUrl();
     const params = new URLSearchParams(window.location.search);
@@ -170,14 +173,51 @@ export function TripDetailClient({
     initialResult
   );
 
-  function handleSelectHotel(optionId: string) {
+  function openWalletAddHotel() {
+    setTab("wallet");
+    setOpenAddHotelSignal((n) => n + 1);
+  }
+
+  async function handleAddHotel(values: WalletHotelFormValues): Promise<string | null> {
     setActionError(null);
-    setBusyOptionId(optionId);
-    startTransition(async () => {
-      const res = await selectHotelOptionAction(trip.id, optionId);
-      if (!res.ok) setActionError(res.error);
-      setBusyOptionId(null);
-    });
+    const fd = new FormData();
+    fd.set("hotelName", values.hotelName);
+    fd.set("city", values.city);
+    fd.set("address", values.address);
+    if (values.latitude !== null) fd.set("latitude", String(values.latitude));
+    if (values.longitude !== null) fd.set("longitude", String(values.longitude));
+    fd.set("checkIn", values.checkIn);
+    fd.set("checkOut", values.checkOut);
+    fd.set("mealPlan", values.mealPlan);
+    fd.set("notes", values.notes);
+    fd.set("isSelected", "on");
+
+    const res = await addHotelOptionAction(trip.id, initialResult, fd);
+    if (!res.ok) return res.error ?? "Não foi possível salvar o hotel.";
+    router.refresh();
+    return null;
+  }
+
+  async function handleUpdateHotel(
+    optionId: string,
+    values: WalletHotelFormValues
+  ): Promise<string | null> {
+    setActionError(null);
+    const fd = new FormData();
+    fd.set("hotelName", values.hotelName);
+    fd.set("city", values.city);
+    fd.set("address", values.address);
+    if (values.latitude !== null) fd.set("latitude", String(values.latitude));
+    if (values.longitude !== null) fd.set("longitude", String(values.longitude));
+    fd.set("checkIn", values.checkIn);
+    fd.set("checkOut", values.checkOut);
+    fd.set("mealPlan", values.mealPlan);
+    fd.set("notes", values.notes);
+
+    const res = await updateHotelOptionAction(trip.id, optionId, fd);
+    if (!res.ok) return res.error ?? "Não foi possível atualizar o hotel.";
+    router.refresh();
+    return null;
   }
 
   function handleDeleteHotel(optionId: string) {
@@ -187,6 +227,7 @@ export function TripDetailClient({
       const res = await deleteHotelOptionAction(trip.id, optionId);
       if (!res.ok) setActionError(res.error);
       setBusyOptionId(null);
+      router.refresh();
     });
   }
 
@@ -334,9 +375,13 @@ export function TripDetailClient({
               trip.startDate,
               trip.endDate
             );
-            const selectedHotels = trip.hotelOptions.filter(
+            const selectedHotelList = trip.hotelOptions.filter(
               (h) => h.isSelected
-            ).length;
+            );
+            const activeHotelList =
+              selectedHotelList.length > 0
+                ? selectedHotelList
+                : trip.hotelOptions.slice(0, 1);
             const totalAttractions = effectiveDays.reduce(
               (sum, d) => sum + d.attractions.length,
               0
@@ -361,10 +406,10 @@ export function TripDetailClient({
               {
                 label: "Hospedagem",
                 value:
-                  selectedHotels > 0
-                    ? `${selectedHotels} ${selectedHotels === 1 ? "hotel principal" : "hotéis principais"}`
-                    : trip.hotelOptions.length > 0
-                      ? `${trip.hotelOptions.length} em cotação`
+                  activeHotelList.length === 1
+                    ? activeHotelList[0].hotelName
+                    : activeHotelList.length > 1
+                      ? `${activeHotelList.length} hotéis`
                       : "Sem hotel ainda",
               },
               {
@@ -389,7 +434,6 @@ export function TripDetailClient({
           { id: "map", label: "Mapa & Roteiro", count: effectiveDays.length },
           { id: "summary", label: "Resumo" },
           { id: "wallet", label: "Carteira" },
-          { id: "hotels", label: "Hotéis", count: trip.hotelOptions.length },
           { id: "travelers", label: "Viajantes", count: linkedTravelers.length },
           { id: "ai", label: "IA & Docs", count: documents.length + alerts.length },
           { id: "settings", label: "Editar" },
@@ -448,7 +492,7 @@ export function TripDetailClient({
               setSelectedMapDay(dayNum);
               setTab("map");
             }}
-            onAddHotel={() => setTab("hotels")}
+            onAddHotel={openWalletAddHotel}
           />
         ) : null}
 
@@ -456,7 +500,11 @@ export function TripDetailClient({
           <div className="space-y-4">
             <TravelWalletSection
               trip={trip}
-              onSelectHotelsTab={() => setTab("hotels")}
+              onAddHotel={handleAddHotel}
+              onUpdateHotel={handleUpdateHotel}
+              onDeleteHotel={handleDeleteHotel}
+              busyHotelId={busyOptionId}
+              openAddHotelSignal={openAddHotelSignal}
               onDeleteFlight={handleDeleteFlight}
               deletingFlightId={deletingFlightId}
             />
@@ -624,20 +672,6 @@ export function TripDetailClient({
           </div>
         ) : null}
 
-        {tab === "hotels" ? (
-          <TripHotelsSection
-            tripId={trip.id}
-            tripStartDate={trip.startDate}
-            tripEndDate={trip.endDate}
-            countryHint={trip.country || trip.destination}
-            options={trip.hotelOptions}
-            exchangeRates={exchangeRates}
-            onSelect={handleSelectHotel}
-            onDelete={handleDeleteHotel}
-            busyOptionId={busyOptionId}
-          />
-        ) : null}
-
         {tab === "map" ? (
           <TripItineraryTab
             tripId={trip.id}
@@ -648,7 +682,7 @@ export function TripDetailClient({
             days={effectiveDays}
             selectedDayNumber={selectedMapDay}
             onSelectDayNumber={setSelectedMapDay}
-            onAddHotelClick={() => setTab("hotels")}
+            onAddHotelClick={openWalletAddHotel}
             onItineraryGenerated={({ days: nextDays, summary: nextSummary }) => {
               setLiveDays(nextDays);
               if (nextSummary) setSummary(nextSummary);

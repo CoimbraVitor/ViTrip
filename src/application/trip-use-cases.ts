@@ -9,6 +9,7 @@ import {
   createFlightSchema,
   createHotelOptionSchema,
   createTripSchema,
+  updateHotelOptionSchema,
   updateTripWalletSchema,
 } from "./trip-schemas";
 
@@ -61,6 +62,19 @@ export async function addTripHotelOption(
 ): Promise<HotelOption> {
   const input = createHotelOptionSchema.parse(rawInput);
   return repo.addHotelOption(userId, input);
+}
+
+export async function updateTripHotelOption(
+  repo: TripRepository,
+  userId: string,
+  optionId: string,
+  rawInput: unknown
+): Promise<HotelOption> {
+  if (!repo.updateHotelOption) {
+    throw new Error("Edição de hotel não suportada neste repositório.");
+  }
+  const input = updateHotelOptionSchema.parse(rawInput);
+  return repo.updateHotelOption(userId, optionId, input);
 }
 
 export async function chooseTripHotelOption(

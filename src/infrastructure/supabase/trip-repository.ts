@@ -11,6 +11,7 @@ import {
   type TripRepository,
   type TripStatus,
   type TripWithDetails,
+  type UpdateHotelOptionInput,
   type UpdateTripWalletInput,
 } from "@/domain/trip";
 
@@ -323,6 +324,61 @@ export class SupabaseTripRepository implements TripRepository {
     }
 
     if (error) throw new Error(`Erro ao salvar opção de hotel: ${error.message}`);
+    return mapHotelOption(data as HotelOptionRow);
+  }
+
+  async updateHotelOption(
+    userId: string,
+    optionId: string,
+    input: UpdateHotelOptionInput
+  ): Promise<HotelOption> {
+    const computedGroup = computeHotelStayGroup({
+      address: input.address,
+      city: input.city,
+      checkIn: input.checkIn,
+      checkOut: input.checkOut,
+    });
+    const city = input.city?.trim() || computedGroup.city;
+    const stayGroup = input.stayGroup?.trim() || computedGroup.key;
+
+    const basePayload = {
+      hotel_name: input.hotelName,
+      address: input.address,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      check_in: input.checkIn,
+      check_out: input.checkOut,
+      meal_plan: input.mealPlan,
+      notes: input.notes,
+    };
+
+    const { data, error } = await this.supabase
+      .from("trip_hotel_options")
+      .update({
+        ...basePayload,
+        city,
+        stay_group: stayGroup,
+      })
+      .eq("id", optionId)
+      .eq("user_id", userId)
+      .select("*")
+      .single();
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("trip_hotel_options")
+        .update(basePayload)
+        .eq("id", optionId)
+        .eq("user_id", userId)
+        .select("*")
+        .single();
+      if (retry.error) {
+        throw new Error(`Erro ao atualizar hotel: ${retry.error.message}`);
+      }
+      return mapHotelOption(retry.data as HotelOptionRow);
+    }
+
+    if (error) throw new Error(`Erro ao atualizar hotel: ${error.message}`);
     return mapHotelOption(data as HotelOptionRow);
   }
 

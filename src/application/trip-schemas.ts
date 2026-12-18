@@ -77,6 +77,31 @@ export const createHotelOptionSchema = z.object({
   isSelected: z.boolean().optional().default(false),
 });
 
+export const updateHotelOptionSchema = z.object({
+  hotelName: z.string().trim().min(2, "Informe o nome do hotel").max(140),
+  city: optionalTrimmed(80),
+  stayGroup: optionalTrimmed(80),
+  address: optionalTrimmed(240),
+  latitude: z.number().min(-90).max(90).nullable().optional().default(null),
+  longitude: z.number().min(-180).max(180).nullable().optional().default(null),
+  checkIn: z
+    .string()
+    .regex(isoDateRegex)
+    .nullable()
+    .optional()
+    .or(z.literal("").transform(() => null))
+    .default(null),
+  checkOut: z
+    .string()
+    .regex(isoDateRegex)
+    .nullable()
+    .optional()
+    .or(z.literal("").transform(() => null))
+    .default(null),
+  mealPlan: optionalTrimmed(120),
+  notes: optionalTrimmed(1000),
+});
+
 export const createFlightSchema = z.object({
   tripId: z.string().uuid("ID de viagem inválido"),
   direction: flightDirectionSchema.default("outbound"),

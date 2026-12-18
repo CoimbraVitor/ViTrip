@@ -118,6 +118,19 @@ export interface CreateHotelOptionInput {
   isSelected: boolean;
 }
 
+export interface UpdateHotelOptionInput {
+  hotelName: string;
+  city?: string;
+  stayGroup?: string;
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
+  checkIn: string | null;
+  checkOut: string | null;
+  mealPlan: string;
+  notes: string;
+}
+
 export interface CreateFlightInput {
   tripId: string;
   direction: FlightDirection;
@@ -138,6 +151,11 @@ export interface TripRepository {
   update(userId: string, tripId: string, input: UpdateTripWalletInput): Promise<Trip>;
   remove(userId: string, tripId: string): Promise<void>;
   addHotelOption(userId: string, input: CreateHotelOptionInput): Promise<HotelOption>;
+  updateHotelOption?(
+    userId: string,
+    optionId: string,
+    input: UpdateHotelOptionInput
+  ): Promise<HotelOption>;
   selectHotelOption(userId: string, tripId: string, optionId: string): Promise<void>;
   removeHotelOption(userId: string, optionId: string): Promise<void>;
   addFlight(userId: string, input: CreateFlightInput): Promise<FlightSegment>;
@@ -429,6 +447,84 @@ export function selectHotelOptionInList(
       isSelected: opt.id === optionId,
     };
   });
+}
+
+export interface ExtractedHotelGroup<T> {
+  key: string;
+  label: string;
+  items: Array<{ index: number; hotel: T }>;
+}
+
+/**
+ * Groups hotels extracted from an agency PDF by city/stay so the traveler picks
+ * a single hotel per stay right during import (instead of saving multiple quote options).
+ */
+export function groupExtractedHotelsForSelection<
+  T extends {
+    hotelName: string;
+    city?: string;
+    address?: string;
+    checkIn?: string | null;
+    checkOut?: string | null;
+  },
+>(hotels: T[]): ExtractedHotelGroup<T>[] {
+  const buckets = new Map<string, ExtractedHotelGroup<T>>();
+  hotels.forEach((hotel, index) => {
+    const stay = computeHotelStayGroup({
+      city: hotel.city,
+      address: hotel.address,
+      checkIn: hotel.checkIn,
+      checkOut: hotel.checkOut,
+    });
+    const key = stay.key || "default";
+    const label = stay.label || "Hospedagem";
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.items.push({ index, hotel });
+    } else {
+      buckets.set(key, { key, label, items: [{ index, hotel }] });
+    }
+  });
+  return Array.from(buckets.values());
+}
+
+export function buildDefaultExtractedHotelSelection<
+  T extends {
+    hotelName: string;
+    city?: string;
+    address?: string;
+    checkIn?: string | null;
+    checkOut?: string | null;
+  },
+>(hotels: T[]): Record<string, number | null> {
+  const groups = groupExtractedHotelsForSelection(hotels);
+  const selection: Record<string, number | null> = {};
+  for (const g of groups) {
+    selection[g.key] = g.items[0]?.index ?? null;
+  }
+  return selection;
+}
+
+export function pickSelectedExtractedHotels<
+  T extends {
+    hotelName: string;
+    city?: string;
+    address?: string;
+    checkIn?: string | null;
+    checkOut?: string | null;
+  },
+>(hotels: T[], selectedByGroup: Record<string, number | null>): T[] {
+  const groups = groupExtractedHotelsForSelection(hotels);
+  const picked: T[] = [];
+  for (const g of groups) {
+    const chosenIndex = selectedByGroup[g.key];
+    if (chosenIndex === null) continue;
+    const match =
+      g.items.find((it) => it.index === chosenIndex) ??
+      (chosenIndex === undefined ? g.items[0] : undefined);
+    if (match) picked.push(match.hotel);
+  }
+  return picked;
 }
 
 export function nextHotelOptionLabel(options: HotelOption[]): string {

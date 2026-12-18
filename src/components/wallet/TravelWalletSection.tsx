@@ -7,23 +7,36 @@ import {
   Copy,
   ExternalLink,
   Luggage,
+  Pencil,
   Phone,
+  Plus,
   WifiOff,
 } from "lucide-react";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { OFFLINE_WALLET_SYNCED_AT_KEY } from "@/components/pwa/use-offline-wallet-sync";
 import {
+  WalletHotelForm,
+  type WalletHotelFormValues,
+} from "@/components/wallet/WalletHotelForm";
+import {
   buildGoogleMapsUrl,
-  formatCurrencyValue,
   formatTripDateRange,
   getSelectedHotels,
   inferHotelCity,
+  type HotelOption,
   type TripWithDetails,
 } from "@/domain/trip";
 
 interface TravelWalletSectionProps {
   trip: TripWithDetails;
-  onSelectHotelsTab?: () => void;
+  onAddHotel?: (values: WalletHotelFormValues) => Promise<string | null> | string | null;
+  onUpdateHotel?: (
+    hotelId: string,
+    values: WalletHotelFormValues
+  ) => Promise<string | null> | string | null;
+  onDeleteHotel?: (hotelId: string) => void;
+  busyHotelId?: string | null;
+  openAddHotelSignal?: number;
   onDeleteFlight?: (flightId: string) => void;
   deletingFlightId?: string | null;
 }
@@ -36,15 +49,37 @@ const DIRECTION_LABEL: Record<string, string> = {
 
 export function TravelWalletSection({
   trip,
-  onSelectHotelsTab,
+  onAddHotel,
+  onUpdateHotel,
+  onDeleteHotel,
+  busyHotelId = null,
+  openAddHotelSignal = 0,
   onDeleteFlight,
   deletingFlightId,
 }: TravelWalletSectionProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [syncedTimeLabel, setSyncedTimeLabel] = useState<string | null>(null);
+  const [showAddHotel, setShowAddHotel] = useState(false);
+  const [editingHotelId, setEditingHotelId] = useState<string | null>(null);
+  const [hotelSaving, setHotelSaving] = useState(false);
+  const [hotelFormError, setHotelFormError] = useState<string | null>(null);
+
   const selectedHotels = getSelectedHotels(trip.hotelOptions);
-  const selectedHotel = selectedHotels[0] ?? null;
+  const activeHotels: HotelOption[] =
+    selectedHotels.length > 0
+      ? selectedHotels
+      : trip.hotelOptions.length > 0
+        ? [trip.hotelOptions[0]]
+        : [];
+
+  useEffect(() => {
+    if (openAddHotelSignal > 0 && onAddHotel) {
+      setEditingHotelId(null);
+      setHotelFormError(null);
+      setShowAddHotel(true);
+    }
+  }, [openAddHotelSignal, onAddHotel]);
 
   useEffect(() => {
     try {
@@ -75,6 +110,43 @@ export function TravelWalletSection({
     }
   }
 
+  async function handleSaveNewHotel(values: WalletHotelFormValues) {
+    if (!onAddHotel) return;
+    setHotelSaving(true);
+    setHotelFormError(null);
+    try {
+      const err = await onAddHotel(values);
+      if (err) {
+        setHotelFormError(err);
+      } else {
+        setShowAddHotel(false);
+      }
+    } finally {
+      setHotelSaving(false);
+    }
+  }
+
+  async function handleSaveEditedHotel(
+    hotelId: string,
+    values: WalletHotelFormValues
+  ) {
+    if (!onUpdateHotel) return;
+    setHotelSaving(true);
+    setHotelFormError(null);
+    try {
+      const err = await onUpdateHotel(hotelId, values);
+      if (err) {
+        setHotelFormError(err);
+      } else {
+        setEditingHotelId(null);
+      }
+    } finally {
+      setHotelSaving(false);
+    }
+  }
+
+  const countryHint = trip.country || trip.destination;
+
   return (
     <div className="space-y-4">
       <span className="sr-only" aria-live="polite">
@@ -100,45 +172,72 @@ export function TravelWalletSection({
           {copyError}
         </div>
       ) : null}
-      {/* Selected Hotel — essential info upfront, address/actions accessible cleanly */}
+
+      {/* Lodging — clean single-hotel or multi-city stay list with inline add/edit */}
       <section
         aria-labelledby="wallet-hotel-heading"
+        data-testid="wallet-lodging-section"
         className="vitrip-card rounded-2xl p-5"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2
-            id="wallet-hotel-heading"
-            className="text-xs font-semibold text-[var(--vitrip-muted)]"
-          >
-            {selectedHotels.length > 1 ? "Hotéis principais" : "Hotel principal"}
-          </h2>
-          {selectedHotels.length === 1 &&
-          selectedHotel &&
-          trip.hotelOptions.length > 1 ? (
-            <span className="rounded-full bg-[var(--vitrip-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
-              Opção {selectedHotel.optionLabel}
-            </span>
-          ) : selectedHotels.length > 1 ? (
-            <span className="text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-              {selectedHotels.length} estadias
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2
+              id="wallet-hotel-heading"
+              className="text-xs font-semibold text-[var(--vitrip-muted)]"
+            >
+              {activeHotels.length > 1 ? "Hospedagens" : "Hospedagem"}
+            </h2>
+            {activeHotels.length > 1 ? (
+              <p className="text-xs text-[var(--vitrip-muted)] tabular-nums">
+                {activeHotels.length} cidades / estadias
+              </p>
+            ) : null}
+          </div>
+
+          {onAddHotel && !showAddHotel ? (
+            <button
+              type="button"
+              data-testid="wallet-add-hotel-btn"
+              onClick={() => {
+                setEditingHotelId(null);
+                setHotelFormError(null);
+                setShowAddHotel(true);
+              }}
+              className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3.5 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {activeHotels.length === 0
+                ? "Adicionar hotel"
+                : "Outra cidade / hotel"}
+            </button>
           ) : null}
         </div>
 
-        {selectedHotels.length > 1 ? (
+        {activeHotels.length === 0 ? (
+          <p className="mt-3 text-sm text-[var(--vitrip-muted)]">
+            Nenhum hotel cadastrado ainda. Você pode adicionar um hotel para
+            referência no mapa ou deixar sem hospedagem.
+          </p>
+        ) : (
           <ul className="mt-3 divide-y divide-[var(--vitrip-divider)]">
-            {selectedHotels.map((hotel) => {
+            {activeHotels.map((hotel) => {
               const cityLabel = inferHotelCity(hotel) || trip.destination;
+              const isEditing = editingHotelId === hotel.id;
+
               return (
-                <li key={hotel.id} className="py-3.5 first:pt-1 last:pb-0">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
-                      {cityLabel ? (
+                <li
+                  key={hotel.id}
+                  data-testid={`wallet-hotel-item-${hotel.id}`}
+                  className="py-3.5 first:pt-1 last:pb-0"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      {activeHotels.length > 1 && cityLabel ? (
                         <p className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                           {cityLabel}
                         </p>
                       ) : null}
-                      <p className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
+                      <p className="text-base font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-lg">
                         {hotel.hotelName}
                       </p>
                       {hotel.checkIn && hotel.checkOut ? (
@@ -146,8 +245,19 @@ export function TravelWalletSection({
                           {formatTripDateRange(hotel.checkIn, hotel.checkOut)}
                         </p>
                       ) : null}
+                      {hotel.mealPlan ? (
+                        <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
+                          {hotel.mealPlan}
+                        </p>
+                      ) : null}
+                      {hotel.notes ? (
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--vitrip-muted)]">
+                          {hotel.notes}
+                        </p>
+                      ) : null}
                     </div>
-                    <div className="flex flex-wrap gap-2">
+
+                    <div className="flex flex-wrap items-center gap-2">
                       {hotel.address ||
                       (hotel.latitude !== null && hotel.longitude !== null) ? (
                         <a
@@ -166,6 +276,7 @@ export function TravelWalletSection({
                           Maps
                         </a>
                       ) : null}
+
                       {hotel.address ? (
                         <button
                           type="button"
@@ -193,123 +304,113 @@ export function TravelWalletSection({
                           )}
                         </button>
                       ) : null}
+
+                      {onUpdateHotel ? (
+                        <button
+                          type="button"
+                          data-testid={`edit-hotel-${hotel.id}`}
+                          aria-label={`Editar hotel ${hotel.hotelName}`}
+                          onClick={() => {
+                            setShowAddHotel(false);
+                            setHotelFormError(null);
+                            setEditingHotelId(isEditing ? null : hotel.id);
+                          }}
+                          className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)] hover:text-[var(--vitrip-text)]"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
+
+                      {onDeleteHotel ? (
+                        <ConfirmActionButton
+                          label={`Remover hotel ${hotel.hotelName}`}
+                          confirmLabel="Remover"
+                          ariaLabel={`Remover hotel ${hotel.hotelName}`}
+                          iconOnly
+                          disabled={busyHotelId === hotel.id}
+                          onConfirm={() => onDeleteHotel(hotel.id)}
+                        />
+                      ) : null}
                     </div>
                   </div>
+
+                  {hotel.address && !isEditing ? (
+                    <details className="vitrip-disclosure group mt-2.5 border-t border-[var(--vitrip-divider)] pt-2">
+                      <summary className="flex min-h-9 cursor-pointer items-center justify-between text-xs font-medium text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
+                        <span>Ver endereço completo</span>
+                        <ChevronDown
+                          className="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
+                          aria-hidden="true"
+                        />
+                      </summary>
+                      <p className="mt-1 text-xs text-[var(--vitrip-text)]">
+                        {hotel.address}
+                      </p>
+                    </details>
+                  ) : null}
+
+                  {isEditing ? (
+                    <WalletHotelForm
+                      title={`Editar ${hotel.hotelName}`}
+                      submitLabel="Salvar alterações"
+                      countryHint={countryHint}
+                      saving={hotelSaving}
+                      error={hotelFormError}
+                      testId={`edit-hotel-form-${hotel.id}`}
+                      initialValues={{
+                        hotelName: hotel.hotelName,
+                        city: inferHotelCity(hotel),
+                        address: hotel.address,
+                        latitude: hotel.latitude,
+                        longitude: hotel.longitude,
+                        checkIn: hotel.checkIn ?? trip.startDate,
+                        checkOut: hotel.checkOut ?? trip.endDate,
+                        mealPlan: hotel.mealPlan,
+                        notes: hotel.notes,
+                      }}
+                      onSubmit={(vals) => handleSaveEditedHotel(hotel.id, vals)}
+                      onCancel={() => {
+                        setEditingHotelId(null);
+                        setHotelFormError(null);
+                      }}
+                    />
+                  ) : null}
                 </li>
               );
             })}
           </ul>
-        ) : selectedHotel ? (
-          <div className="mt-2.5 space-y-3">
-            <div>
-              <p className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
-                {selectedHotel.hotelName}
-              </p>
-              {selectedHotel.checkIn && selectedHotel.checkOut ? (
-                <p className="mt-0.5 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-                  {formatTripDateRange(
-                    selectedHotel.checkIn,
-                    selectedHotel.checkOut
-                  )}
-                </p>
-              ) : null}
-              {selectedHotel.priceTotal !== null || selectedHotel.mealPlan ? (
-                <p className="mt-0.5 text-sm font-medium text-[var(--vitrip-muted)] tabular-nums">
-                  {selectedHotel.priceTotal !== null
-                    ? formatCurrencyValue(
-                        selectedHotel.priceTotal,
-                        selectedHotel.currency
-                      )
-                    : ""}
-                  {selectedHotel.priceTotal !== null && selectedHotel.mealPlan
-                    ? " · "
-                    : ""}
-                  {selectedHotel.mealPlan}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {selectedHotel.address ||
-              (selectedHotel.latitude !== null &&
-                selectedHotel.longitude !== null) ? (
-                <a
-                  href={buildGoogleMapsUrl({
-                    query: selectedHotel.hotelName,
-                    city: inferHotelCity(selectedHotel) || trip.destination,
-                    country: trip.country,
-                    latitude: selectedHotel.latitude,
-                    longitude: selectedHotel.longitude,
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
-                >
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  Abrir no Maps
-                </a>
-              ) : null}
-
-              {selectedHotel.address ? (
-                <button
-                  type="button"
-                  onClick={() => copyValue("hotel-addr", selectedHotel.address)}
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3.5 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
-                >
-                  {copiedKey === "hotel-addr" ? (
-                    <>
-                      <Check
-                        className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
-                        aria-hidden="true"
-                      />
-                      Copiado
-                    </>
-                  ) : (
-                    <>
-                      <Copy
-                        className="h-4 w-4 text-[var(--vitrip-muted)]"
-                        aria-hidden="true"
-                      />
-                      Copiar endereço
-                    </>
-                  )}
-                </button>
-              ) : null}
-            </div>
-
-            {selectedHotel.address ? (
-              <details className="vitrip-disclosure group border-t border-[var(--vitrip-divider)] pt-2">
-                <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-medium text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
-                  <span>Ver endereço completo</span>
-                  <ChevronDown
-                    className="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
-                    aria-hidden="true"
-                  />
-                </summary>
-                <p className="mt-1.5 text-sm text-[var(--vitrip-text)]">
-                  {selectedHotel.address}
-                </p>
-              </details>
-            ) : null}
-          </div>
-        ) : (
-          <div className="mt-3 space-y-3">
-            <p className="text-sm text-[var(--vitrip-muted)]">
-              Nenhum hotel selecionado ainda.
-            </p>
-            {onSelectHotelsTab ? (
-              <button
-                type="button"
-                onClick={onSelectHotelsTab}
-                className="vitrip-press inline-flex min-h-11 items-center rounded-xl bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
-              >
-                {trip.hotelOptions.length > 0
-                  ? "Ver hotéis"
-                  : "Adicionar hotel"}
-              </button>
-            ) : null}
-          </div>
         )}
+
+        {showAddHotel ? (
+          <WalletHotelForm
+            title={
+              activeHotels.length === 0
+                ? "Hotel da viagem"
+                : "Adicionar hospedagem"
+            }
+            submitLabel="Salvar hotel"
+            countryHint={countryHint}
+            saving={hotelSaving}
+            error={hotelFormError}
+            testId="wallet-add-hotel-form"
+            initialValues={{
+              hotelName: "",
+              city: activeHotels.length === 0 ? trip.destination : "",
+              address: "",
+              latitude: null,
+              longitude: null,
+              checkIn: trip.startDate,
+              checkOut: trip.endDate,
+              mealPlan: "",
+              notes: "",
+            }}
+            onSubmit={handleSaveNewHotel}
+            onCancel={() => {
+              setShowAddHotel(false);
+              setHotelFormError(null);
+            }}
+          />
+        ) : null}
       </section>
 
       {/* Flights — compact route + timing upfront */}
