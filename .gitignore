@@ -43,6 +43,9 @@ next-env.d.ts
 /supabase/.branches
 /supabase/.temp
 
+# Impeccable local machine overrides
+.impeccable/config.local.json
+
 # Logs & OS Artifacts
 npm-debug.log*
 yarn-debug.log*
