@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -8,8 +8,10 @@ import {
   ExternalLink,
   Luggage,
   Phone,
+  WifiOff,
 } from "lucide-react";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
+import { OFFLINE_WALLET_SYNCED_AT_KEY } from "@/components/pwa/use-offline-wallet-sync";
 import {
   buildGoogleMapsUrl,
   formatCurrencyValue,
@@ -40,8 +42,23 @@ export function TravelWalletSection({
 }: TravelWalletSectionProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [syncedTimeLabel, setSyncedTimeLabel] = useState<string | null>(null);
   const selectedHotels = getSelectedHotels(trip.hotelOptions);
   const selectedHotel = selectedHotels[0] ?? null;
+
+  useEffect(() => {
+    try {
+      const iso = window.localStorage.getItem(OFFLINE_WALLET_SYNCED_AT_KEY);
+      if (!iso) return;
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return;
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      setSyncedTimeLabel(`${hh}:${mm}`);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [trip]);
 
   async function copyValue(key: string, value: string) {
     if (!value) return;
@@ -63,6 +80,18 @@ export function TravelWalletSection({
       <span className="sr-only" aria-live="polite">
         {copiedKey ? "Copiado para a área de transferência." : ""}
       </span>
+      <div
+        data-testid="wallet-offline-status"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            Carteira disponível offline neste aparelho
+            {syncedTimeLabel ? ` · sincronizada às ${syncedTimeLabel}` : ""}
+          </span>
+        </span>
+      </div>
       {copyError ? (
         <div
           role="alert"

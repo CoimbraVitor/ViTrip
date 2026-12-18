@@ -55,14 +55,14 @@ export function TripWeatherCard({ weather }: TripWeatherCardProps) {
             Previsão do tempo · {weather.destination}
           </h2>
           {weather.hasSevereWeather ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-warning)]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--vitrip-warning)]">
               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
               Atenção ao clima
             </span>
           ) : null}
         </div>
         {updatedLabel ? (
-          <span className="text-[11px] font-medium text-[var(--vitrip-muted)] tabular-nums">
+          <span className="text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
             Open-Meteo · {updatedLabel}
           </span>
         ) : null}
@@ -84,10 +84,10 @@ export function TripWeatherCard({ weather }: TripWeatherCardProps) {
               <p className="mt-1.5 text-sm font-semibold text-[var(--vitrip-text)] tabular-nums">
                 {day.tempMin}° – {day.tempMax}°C
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-[var(--vitrip-muted)]">
+              <p className="mt-0.5 truncate text-xs text-[var(--vitrip-muted)]">
                 {day.label}
               </p>
-              <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--vitrip-muted)] tabular-nums">
+              <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
                 <Droplets className="h-3 w-3 text-[var(--vitrip-accent-ink)]" aria-hidden="true" />
                 {day.rainProb}%{day.rainMm > 0 ? ` · ${day.rainMm} mm` : ""}
               </p>

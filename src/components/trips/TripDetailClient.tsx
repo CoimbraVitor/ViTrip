@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileUp, Plus, Upload } from "lucide-react";
+import { ArrowLeft, FileUp, Plus } from "lucide-react";
 import type { TripAlert, TripDocument, TripEditorialSummary } from "@/domain/ai";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { ExchangeRate, TripWeatherSnapshot } from "@/domain/travel-pulse";
@@ -273,35 +273,42 @@ export function TripDetailClient({
           Minhas viagens
         </Link>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="open-pdf-prefill-btn"
-            onClick={() => setShowPdfPrefill((v) => !v)}
-            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
-          >
-            <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-            Preencher com PDF
-          </button>
-
-          <button
-            type="button"
-            data-testid="quick-upload-pdf-btn"
-            onClick={openQuickPdfUpload}
-            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
-          >
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            Enviar PDF
-          </button>
-        </div>
+        <button
+          type="button"
+          data-testid="open-pdf-prefill-btn"
+          aria-expanded={showPdfPrefill}
+          onClick={() => setShowPdfPrefill((v) => !v)}
+          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
+        >
+          <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+          Importar PDF
+        </button>
       </div>
 
       {showPdfPrefill ? (
-        <TripPdfPrefillPanel
-          trip={trip}
-          onClose={() => setShowPdfPrefill(false)}
-          onApplied={(msg) => setPrefillNotice(msg)}
-        />
+        <div className="mt-3 space-y-2">
+          <TripPdfPrefillPanel
+            trip={trip}
+            onClose={() => setShowPdfPrefill(false)}
+            onApplied={(msg) => setPrefillNotice(msg)}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] px-4 py-2.5 text-xs text-[var(--vitrip-muted)]">
+            <span>
+              Quer apenas guardar o voucher para consultar no chat com IA?
+            </span>
+            <button
+              type="button"
+              data-testid="quick-upload-pdf-btn"
+              onClick={() => {
+                setShowPdfPrefill(false);
+                openQuickPdfUpload();
+              }}
+              className="vitrip-press min-h-9 rounded-lg px-2.5 font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+            >
+              Anexar em IA & Docs →
+            </button>
+          </div>
+        </div>
       ) : null}
 
       {prefillNotice ? (

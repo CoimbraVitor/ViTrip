@@ -188,12 +188,13 @@ export function DayItineraryMapView({
         </div>
       </div>
 
-      {/* Interactive Apple Maps-style Leaflet Map (pins only, no connecting lines) */}
+      {/* Editorial Cartographic Map + Interactive Stop Sequence Rail */}
       <TripDayMap
         hotel={hotel}
         attractions={currentDay.attractions}
         diningPins={allDayDiningPins}
         selectedAttractionId={selectedAttractionId}
+        diningFilterActive={foodFilter !== "all"}
         destinationContext={destinationContext}
         onSelectAttraction={setSelectedAttractionId}
         onAddHotelClick={onAddHotelClick}
@@ -289,9 +290,9 @@ export function DayItineraryMapView({
                   aria-label={`Destacar parada ${attr.orderIndex} no mapa`}
                   className={`vitrip-press flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white tabular-nums ${
                     isSelected
-                      ? "bg-[#1D1D1F] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]"
+                      ? "bg-[var(--vitrip-text)] text-[var(--vitrip-surface)]"
                       : isVisited
-                        ? "bg-[var(--vitrip-muted)]"
+                        ? "bg-[var(--vitrip-secondary)]"
                         : "bg-[var(--vitrip-accent)]"
                   }`}
                 >

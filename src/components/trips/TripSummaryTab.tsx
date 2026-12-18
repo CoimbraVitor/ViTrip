@@ -3,6 +3,7 @@
 import { ChevronRight, Loader2, Plus, Route } from "lucide-react";
 import type { TripEditorialSummary } from "@/domain/ai";
 import type { TripWeatherSnapshot } from "@/domain/travel-pulse";
+import { pluralize } from "@/domain/format";
 import { formatTripDateRange } from "@/domain/trip";
 import type { ItineraryDayView } from "@/components/itinerary/DayItineraryMapView";
 import {
@@ -46,7 +47,7 @@ function buildFallbackSummary(
 
   return {
     aboutDestination: `${destination}${country ? `, em ${country},` : ""} reúne patrimônio local, bairros caminháveis e gastronomia autêntica para explorar em ritmo confortável.`,
-    whatYouWillDo: `O roteiro atual organiza ${days.length} dia(s) com ${totalStops} parada(s) e ${totalDining} sugestão(ões) gastronômica(s), passando por ${dayThemes}.`,
+    whatYouWillDo: `O roteiro atual organiza ${pluralize(days.length, "dia", "dias")} com ${pluralize(totalStops, "parada", "paradas")} e ${pluralize(totalDining, "sugestão gastronômica", "sugestões gastronômicas")}, passando por ${dayThemes}.`,
     whyDoIt:
       "As paradas estão distribuídas por proximidade e período do dia para reduzir deslocamentos longos e encaixar cada experiência no melhor horário.",
   };
@@ -205,8 +206,9 @@ export function TripSummaryTab({
               Sobre o destino
             </h2>
             <span className="text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-              {days.length} dia(s) · {totalAttractions} parada(s) ·{" "}
-              {totalDining} restaurante(s)
+              {pluralize(days.length, "dia", "dias")} ·{" "}
+              {pluralize(totalAttractions, "parada", "paradas")} ·{" "}
+              {pluralize(totalDining, "restaurante", "restaurantes")}
             </span>
           </div>
           <p className="mt-2.5 max-w-[68ch] text-[15px] leading-relaxed text-[var(--vitrip-text)]">
@@ -241,8 +243,8 @@ export function TripSummaryTab({
                           Dia {day.dayNumber} · {day.title}
                         </p>
                         <p className="mt-0.5 text-xs text-[var(--vitrip-muted)] tabular-nums">
-                          {day.attractions.length} atração(ões) · {diningCount}{" "}
-                          restaurante(s)
+                          {pluralize(day.attractions.length, "atração", "atrações")} ·{" "}
+                          {pluralize(diningCount, "restaurante", "restaurantes")}
                           {day.summary ? ` — ${day.summary}` : ""}
                         </p>
                       </div>

@@ -414,19 +414,25 @@ async function driveHotelsMultistay(page, baseUrl, outDir, vpName) {
 async function driveItineraryMap(page, baseUrl, outDir, vpName) {
   await page.goto(`${baseUrl}/demo?tab=itinerary`, { waitUntil: "networkidle" });
   await page.getByTestId("vitrip-leaflet-map").waitFor({ state: "visible" });
+  await page.getByTestId("map-stop-rail").waitFor({ state: "visible" });
+  await page.getByTestId("map-open-day-route-btn").waitFor({ state: "visible" });
   await page.getByTestId("day-visited-counter").waitFor({ state: "visible" });
 
   // Verify visited checkbox updates counter
   const beforeCounter = await page.getByTestId("day-visited-counter").innerText();
-  const firstCheckbox = page.locator('input[type="checkbox"][aria-label*="visitada"]').first();
+  const firstCheckbox = page.locator('[role="checkbox"][aria-label*="visitada"]').first();
   await firstCheckbox.click();
   const afterCounter = await page.getByTestId("day-visited-counter").innerText();
   assert.notEqual(afterCounter, beforeCounter, "Visited counter did not update");
 
-  // Switch to Dia 3 (Sintra) to verify multi-city day switch
-  await page.getByRole("button", { name: /Dia 3/i }).click();
-  await assertNoOverflow(page, `${vpName}-map`);
-  return captureEvidence(page, outDir, `${vpName}-itinerary-map`);
+  // Capture Dia 1 (Lisboa) with labeled editorial map + stop rail, then verify Dia 3 (Sintra) switch
+  await assertNoOverflow(page, `${vpName}-map-day1`);
+  const evidence = await captureEvidence(page, outDir, `${vpName}-itinerary-map`);
+
+  await page.getByRole("tab", { name: /Dia 3/i }).click();
+  await page.waitForFunction(() => document.body.innerText.includes("Sintra"));
+  await assertNoOverflow(page, `${vpName}-map-day3`);
+  return evidence;
 }
 
 async function driveNextTripAi(page, baseUrl, outDir, vpName) {

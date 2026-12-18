@@ -265,6 +265,121 @@ export function buildDayRouteCoordinates(
   return points;
 }
 
+export interface DayRouteLeg {
+  attractionId: string;
+  orderIndex: number;
+  distanceFromPrevKm: number | null;
+}
+
+export interface DayRouteSummary {
+  totalKm: number;
+  legs: DayRouteLeg[];
+}
+
+export function computeDayRouteSummary(
+  origin: { latitude: number; longitude: number } | null,
+  attractions: Array<{
+    id: string;
+    orderIndex: number;
+    latitude: number;
+    longitude: number;
+  }>
+): DayRouteSummary {
+  const ordered = [...attractions].sort((a, b) => a.orderIndex - b.orderIndex);
+  let totalKm = 0;
+  let prev = origin
+    ? { latitude: origin.latitude, longitude: origin.longitude }
+    : null;
+
+  const legs: DayRouteLeg[] = ordered.map((attr) => {
+    let dist: number | null = null;
+    if (prev) {
+      dist = Number(
+        haversineDistanceKm(
+          prev.latitude,
+          prev.longitude,
+          attr.latitude,
+          attr.longitude
+        ).toFixed(2)
+      );
+      totalKm += dist;
+    }
+    prev = { latitude: attr.latitude, longitude: attr.longitude };
+    return {
+      attractionId: attr.id,
+      orderIndex: attr.orderIndex,
+      distanceFromPrevKm: dist,
+    };
+  });
+
+  return {
+    totalKm: Number(totalKm.toFixed(1)),
+    legs,
+  };
+}
+
+/**
+ * Builds a single Google Maps Directions URL for the full day sequence
+ * (origin -> intermediate waypoints -> final destination).
+ */
+export function buildGoogleMapsDayRouteUrl(params: {
+  origin: {
+    name?: string;
+    latitude: number;
+    longitude: number;
+  } | null;
+  attractions: Array<{
+    orderIndex: number;
+    name: string;
+    latitude: number;
+    longitude: number;
+  }>;
+  city?: string;
+  country?: string;
+}): string | null {
+  const ordered = [...params.attractions].sort(
+    (a, b) => a.orderIndex - b.orderIndex
+  );
+  const formatPoint = (pt: {
+    name?: string;
+    latitude: number;
+    longitude: number;
+  }) => {
+    const label = pt.name?.trim();
+    if (label) {
+      const ctx = [params.city?.trim(), params.country?.trim()]
+        .filter(Boolean)
+        .join(", ");
+      return ctx ? `${label}, ${ctx}` : label;
+    }
+    return `${pt.latitude},${pt.longitude}`;
+  };
+
+  const stops: Array<{ name?: string; latitude: number; longitude: number }> =
+    [];
+  if (params.origin) {
+    stops.push(params.origin);
+  }
+  for (const attr of ordered) {
+    stops.push(attr);
+  }
+
+  if (stops.length < 2) return null;
+
+  const first = formatPoint(stops[0]);
+  const last = formatPoint(stops[stops.length - 1]);
+  const middle = stops.slice(1, -1).slice(0, 8).map(formatPoint);
+
+  const url = new URL("https://www.google.com/maps/dir/");
+  url.searchParams.set("api", "1");
+  url.searchParams.set("origin", first);
+  url.searchParams.set("destination", last);
+  if (middle.length > 0) {
+    url.searchParams.set("waypoints", middle.join("|"));
+  }
+  return url.toString();
+}
+
 export function nextDayNumber(days: Array<{ dayNumber: number }>): number {
   if (days.length === 0) return 1;
   return Math.max(...days.map((d) => d.dayNumber)) + 1;

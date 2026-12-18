@@ -259,14 +259,22 @@ details.vitrip-disclosure > summary::-webkit-details-marker {
   display: none;
 }
 
-/* Apple Maps-inspired Leaflet surface polish (Light + Dark) */
+/* Editorial Cartographic Leaflet surface polish (Light + Dark) */
 .vitrip-leaflet-shell .leaflet-container {
-  background: #e5e9ef;
+  background: #f2ece2;
   font-family: inherit;
 }
 
+.vitrip-leaflet-shell .leaflet-tile-pane {
+  filter: sepia(0.1) saturate(0.84) contrast(0.97) brightness(1.02);
+}
+
 .dark .vitrip-leaflet-shell .leaflet-container {
-  background: #262930;
+  background: #1b1917;
+}
+
+.dark .vitrip-leaflet-shell .leaflet-tile-pane {
+  filter: none;
 }
 
 /* Automatic fast fallback filter if dark tile server stalls */

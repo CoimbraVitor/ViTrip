@@ -2,15 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  BedDouble,
   ChevronDown,
-  FileText,
   Loader2,
-  Map,
   Plus,
   Route,
   ShieldCheck,
-  Wallet,
   X,
 } from "lucide-react";
 import type { DemoTripBundle } from "@/domain/demo";
@@ -399,7 +395,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
           return [...prev, ...uniqueNew];
         });
         setSelectedDay(added[0].dayNumber);
-        setDemoNotice(`Dia ${added[0].dayNumber} gerado no modo demonstração (0 tokens).`);
+        setDemoNotice(`Dia ${added[0].dayNumber} gerado na simulação local.`);
         recordAiOutcome({ ok: true, usedMockAi: true });
       }
     } catch {
@@ -430,7 +426,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
       const json = (await res.json()) as { alerts?: DemoAlertItem[] };
       if (json.alerts && json.alerts.length > 0) {
         setDemoAlerts(json.alerts);
-        setDemoNotice("Roteiro revalidado (clima, segurança e logística · 0 tokens).");
+        setDemoNotice("Roteiro revalidado (clima, segurança e logística).");
         recordAiOutcome({ ok: true, usedMockAi: true });
       }
     } catch {
@@ -477,35 +473,34 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   ] as const;
 
   return (
-    <>
-      <main
-        id="main-content"
-        className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16"
-      >
-        <TripHeroBanner
-          title={liveTrip.title}
-          destination={liveTrip.destination}
-          country={liveTrip.country}
-          startDate={liveTrip.startDate}
-          endDate={liveTrip.endDate}
-          subtitleSuffix="Exemplo interativo"
-          metrics={demoHeroMetrics}
-        />
+    <main
+      id="main-content"
+      className="mx-auto max-w-5xl px-4 py-6 pb-16"
+    >
+      <TripHeroBanner
+        title={liveTrip.title}
+        destination={liveTrip.destination}
+        country={liveTrip.country}
+        startDate={liveTrip.startDate}
+        endDate={liveTrip.endDate}
+        subtitleSuffix="Exemplo interativo"
+        metrics={demoHeroMetrics}
+      />
 
-        <TripTabs
-          ariaLabel="Seções da viagem de demonstração"
-          idPrefix="demo-tab"
-          activeTab={activeTab}
-          onSelect={setActiveTab}
-          items={[
-            { id: "summary", label: "Resumo" },
-            { id: "wallet", label: "Carteira" },
-            { id: "hotels", label: "Hotéis", count: hotelOptions.length },
-            { id: "itinerary", label: "Mapa & Comida", count: demoDays.length },
-            { id: "personas", label: "Personas & IA" },
-            { id: "nextTrip", label: "Próxima Viagem" },
-          ]}
-        />
+      <TripTabs
+        ariaLabel="Seções da viagem de demonstração"
+        idPrefix="demo-tab"
+        activeTab={activeTab}
+        onSelect={setActiveTab}
+        items={[
+          { id: "summary", label: "Resumo" },
+          { id: "wallet", label: "Carteira" },
+          { id: "hotels", label: "Hotéis", count: hotelOptions.length },
+          { id: "itinerary", label: "Mapa & Roteiro", count: demoDays.length },
+          { id: "personas", label: "Viajantes & IA" },
+          { id: "nextTrip", label: "Próxima Viagem" },
+        ]}
+      />
 
         {demoError ? (
           <div
@@ -539,6 +534,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                 <ExchangeRatesStrip
                   rates={DEMO_EXCHANGE_RATES}
                   label="Câmbio de referência (demo)"
+                  highlightCurrency="EUR"
                 />
                 <WeatherPulseStrip
                   initialSpots={DEMO_LIVE_WEATHER_SPOTS}
@@ -1088,46 +1084,5 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
           ) : null}
         </div>
       </main>
-
-      {/* Fixed native iOS-style mobile bottom tab bar for /demo (purposeful icons, zero sparkles) */}
-      <nav
-        aria-label="Navegação rápida da demonstração"
-        data-testid="mobile-bottom-nav"
-        className="vitrip-glass-strong fixed inset-x-0 bottom-0 z-40 border-t border-[var(--vitrip-border)] pb-[env(safe-area-inset-bottom)] md:hidden"
-      >
-        <div className="mx-auto grid max-w-lg grid-cols-4 px-1 py-1">
-          {(
-            [
-              { id: "wallet", label: "Carteira", Icon: Wallet },
-              { id: "hotels", label: "Hotéis", Icon: BedDouble },
-              { id: "itinerary", label: "Mapa", Icon: Map },
-              {
-                id: activeTab === "nextTrip" ? "nextTrip" : "personas",
-                label: activeTab === "nextTrip" ? "Próxima" : "Docs & IA",
-                Icon: activeTab === "nextTrip" ? Route : FileText,
-              },
-            ] as const
-          ).map(({ id, label, Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => setActiveTab(id)}
-                aria-current={active ? "page" : undefined}
-                className={`vitrip-press flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold ${
-                  active
-                    ? "text-[var(--vitrip-accent-ink)]"
-                    : "text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
-                }`}
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
-    </>
   );
 }

@@ -9,11 +9,13 @@ import {
 interface ExchangeRatesStripProps {
   rates: ExchangeRate[];
   label?: string;
+  highlightCurrency?: string;
 }
 
 export function ExchangeRatesStrip({
   rates,
   label = "Câmbio de referência",
+  highlightCurrency,
 }: ExchangeRatesStripProps) {
   if (rates.length === 0) return null;
 
@@ -40,7 +42,7 @@ export function ExchangeRatesStrip({
           </h2>
         </div>
         {updatedLabel ? (
-          <span className="text-[11px] font-medium text-[var(--vitrip-muted)] tabular-nums">
+          <span className="text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
             Atualizado em {updatedLabel}
           </span>
         ) : null}
@@ -49,10 +51,17 @@ export function ExchangeRatesStrip({
       <ul className="mt-2.5 flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {rates.map((rate) => {
           const meta = getTrackedCurrencyMeta(rate.code);
+          const highlighted =
+            highlightCurrency &&
+            rate.code.toUpperCase() === highlightCurrency.toUpperCase();
           return (
             <li
               key={rate.code}
-              className="flex shrink-0 items-baseline gap-1.5 rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] px-3 py-1.5 text-xs tabular-nums"
+              className={`flex shrink-0 items-baseline gap-1.5 rounded-xl border px-3 py-1.5 text-xs tabular-nums ${
+                highlighted
+                  ? "border-[var(--vitrip-accent)] bg-[var(--vitrip-accent-soft)]"
+                  : "border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)]"
+              }`}
             >
               <span className="font-semibold text-[var(--vitrip-text)]">
                 {rate.code}

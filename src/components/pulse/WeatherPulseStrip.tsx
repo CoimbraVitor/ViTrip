@@ -210,7 +210,7 @@ export function WeatherPulseStrip({
         ? "grid-cols-1 sm:grid-cols-2"
         : visibleSpots.length === 3
           ? "grid-cols-1 sm:grid-cols-3"
-          : "grid-cols-2 lg:grid-cols-4";
+          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
 
   return (
     <section
@@ -228,7 +228,7 @@ export function WeatherPulseStrip({
             {heading}
           </h2>
           {mode === "world" ? (
-            <span className="hidden text-[11px] font-medium text-[var(--vitrip-muted)] sm:inline">
+            <span className="hidden text-xs font-medium text-[var(--vitrip-muted)] sm:inline">
               · Principais destinos
             </span>
           ) : null}
@@ -303,7 +303,7 @@ export function WeatherPulseStrip({
           </form>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-[var(--vitrip-muted)]">
+            <span className="text-xs font-medium text-[var(--vitrip-muted)]">
               Rápido:
             </span>
             {QUICK_WEATHER_CITIES.map((city) => (
@@ -337,23 +337,23 @@ export function WeatherPulseStrip({
             const cardInner = (
               <>
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-xs font-semibold text-[var(--vitrip-text)]">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-sm font-semibold text-[var(--vitrip-text)]">
                         {spot.name}
                       </p>
                       {isManual ? (
-                        <span className="shrink-0 rounded-full bg-[var(--vitrip-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--vitrip-accent-ink)]">
+                        <span className="shrink-0 rounded-full bg-[var(--vitrip-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                           Manual
                         </span>
                       ) : spot.kind === "trip" ? (
-                        <span className="shrink-0 rounded-full bg-[var(--vitrip-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--vitrip-accent-ink)]">
+                        <span className="shrink-0 rounded-full bg-[var(--vitrip-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                           Viagem
                         </span>
                       ) : null}
                     </div>
                     {spot.country ? (
-                      <p className="truncate text-[11px] text-[var(--vitrip-muted)]">
+                      <p className="truncate text-xs text-[var(--vitrip-muted)]">
                         {spot.country}
                       </p>
                     ) : null}
@@ -379,12 +379,12 @@ export function WeatherPulseStrip({
                   <span className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)]">
                     {spot.currentTemp}°C
                   </span>
-                  <span className="truncate text-[11px] font-medium text-[var(--vitrip-muted)]">
+                  <span className="truncate text-xs font-medium text-[var(--vitrip-muted)]">
                     {spot.label}
                   </span>
                 </div>
 
-                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] font-medium text-[var(--vitrip-muted)] tabular-nums">
+                <div className="mt-1 flex items-center justify-between gap-2 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
                   <span>
                     {spot.tempMin}° / {spot.tempMax}°
                   </span>

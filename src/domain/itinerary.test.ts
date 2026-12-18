@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildDayRouteCoordinates,
+  buildGoogleMapsDayRouteUrl,
+  computeDayRouteSummary,
   filterDiningByCategory,
   haversineDistanceKm,
   nextDayNumber,
   resolveRouteOrigin,
 } from "./itinerary";
+import { formatDistanceKm, pluralize } from "./format";
 
 test("filterDiningByCategory filters strictly by category or returns all", () => {
   const items = [
@@ -118,4 +121,46 @@ test("resolveRouteOrigin uses GPS when user is near destination and falls back t
   });
   assert.equal(noHotelDenied.mode, "none");
   assert.equal(noHotelDenied.fallbackNotice, null);
+});
+
+test("computeDayRouteSummary calculates total distance and leg distances in order", () => {
+  const summary = computeDayRouteSummary(
+    { latitude: 38.7106, longitude: -9.1411 },
+    [
+      { id: "a2", orderIndex: 2, latitude: 38.7139, longitude: -9.1334 },
+      { id: "a1", orderIndex: 1, latitude: 38.7075, longitude: -9.1364 },
+    ]
+  );
+
+  assert.equal(summary.legs.length, 2);
+  assert.equal(summary.legs[0].attractionId, "a1");
+  assert.equal(summary.legs[1].attractionId, "a2");
+  assert.ok((summary.legs[0].distanceFromPrevKm ?? 0) > 0.3);
+  assert.ok(summary.totalKm > 1);
+});
+
+test("buildGoogleMapsDayRouteUrl encodes origin, waypoints and destination", () => {
+  const url = buildGoogleMapsDayRouteUrl({
+    origin: { name: "Hotel Chiado", latitude: 38.7106, longitude: -9.1411 },
+    attractions: [
+      { id: "a1", orderIndex: 1, name: "Praça do Comércio", latitude: 38.7075, longitude: -9.1364 } as { orderIndex: number; name: string; latitude: number; longitude: number },
+      { id: "a2", orderIndex: 2, name: "Castelo de São Jorge", latitude: 38.7139, longitude: -9.1334 } as { orderIndex: number; name: string; latitude: number; longitude: number },
+    ],
+    city: "Lisboa",
+    country: "Portugal",
+  });
+  assert.ok(url);
+  const parsed = new URL(url);
+  assert.equal(parsed.origin + parsed.pathname, "https://www.google.com/maps/dir/");
+  assert.match(parsed.searchParams.get("origin") ?? "", /Hotel Chiado/);
+  assert.match(parsed.searchParams.get("waypoints") ?? "", /Praça do Comércio/);
+  assert.match(parsed.searchParams.get("destination") ?? "", /Castelo de São Jorge/);
+});
+
+test("pluralize and formatDistanceKm format PT-BR labels cleanly", () => {
+  assert.equal(pluralize(1, "dia", "dias"), "1 dia");
+  assert.equal(pluralize(4, "dia", "dias"), "4 dias");
+  assert.equal(pluralize(1, "atração", "atrações"), "1 atração");
+  assert.equal(formatDistanceKm(0.42), "400 m");
+  assert.equal(formatDistanceKm(2.36), "2,4 km");
 });

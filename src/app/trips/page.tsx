@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Building2, CalendarDays, ChevronRight, Plane } from "lucide-react";
 import { listUserTrips } from "@/application/trip-use-cases";
 import { formatTripDateRange, getSelectedHotel } from "@/domain/trip";
+import { pluralize } from "@/domain/format";
 import {
   FEATURED_WORLD_CITIES,
   backfillWorldWeatherSpots,
@@ -196,14 +197,14 @@ export default async function TripsPage() {
                         />
                         {selectedHotel
                           ? selectedHotel.hotelName
-                          : `${trip.hotelOptions.length} hotel(is)`}
+                          : pluralize(trip.hotelOptions.length, "hotel", "hotéis")}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Plane
                           className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
                           aria-hidden="true"
                         />
-                        {trip.flights.length} voo(s)
+                        {pluralize(trip.flights.length, "voo", "voos")}
                       </span>
                     </div>
                   </Link>
