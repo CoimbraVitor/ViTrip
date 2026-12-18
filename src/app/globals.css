@@ -75,6 +75,7 @@
   html {
     background-color: var(--vitrip-bg);
     color: var(--vitrip-text);
+    overflow-x: clip;
     scroll-padding-top: 76px;
     scroll-padding-bottom: 84px;
     -webkit-font-smoothing: antialiased;
@@ -88,7 +89,7 @@
     font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system,
       "Segoe UI", Roboto, sans-serif;
     line-height: 1.5;
-    overflow-x: hidden;
+    overflow-x: clip;
     caret-color: var(--vitrip-accent-ink);
   }
 

@@ -114,7 +114,7 @@ export default async function TripsPage({
   }
 
   return (
-    <div className="min-h-screen bg-[var(--vitrip-bg)]">
+    <div className="min-h-screen overflow-x-clip bg-[var(--vitrip-bg)]">
       <AppHeader
         mode="auth"
         userEmail={user.email}
@@ -189,14 +189,14 @@ export default async function TripsPage({
                 <article
                   key={trip.id}
                   data-testid={`trip-card-${trip.id}`}
-                  className="vitrip-card flex flex-col justify-between rounded-2xl p-5 transition-[border-color] duration-150 hover:border-[var(--vitrip-accent-ink)]"
+                  className="vitrip-card flex min-w-0 flex-col justify-between rounded-2xl p-5 transition-[border-color] duration-150 hover:border-[var(--vitrip-accent-ink)]"
                 >
                   <Link
                     href={`/trips/${trip.id}`}
                     prefetch={true}
-                    className="group block flex-1 focus-visible:rounded-xl"
+                    className="group block min-w-0 flex-1 focus-visible:rounded-xl"
                   >
-                    <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                         {STATUS_LABEL[trip.status] ?? trip.status}
                       </span>

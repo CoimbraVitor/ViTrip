@@ -29,12 +29,12 @@ export function ExchangeRatesStrip({
     <section
       aria-label={label}
       data-testid="exchange-rates-strip"
-      className="vitrip-card rounded-2xl px-4 py-3.5 sm:px-5"
+      className="vitrip-card relative max-w-full overflow-hidden rounded-2xl px-4 py-3.5 sm:px-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5">
+        <div className="inline-flex min-w-0 items-center gap-1.5">
           <ArrowUpDown
-            className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
+            className="h-3.5 w-3.5 shrink-0 text-[var(--vitrip-accent-ink)]"
             aria-hidden="true"
           />
           <h2 className="text-xs font-semibold tracking-tight text-[var(--vitrip-text)]">
@@ -48,7 +48,7 @@ export function ExchangeRatesStrip({
         ) : null}
       </div>
 
-      <ul className="mt-2.5 flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ul className="mt-2.5 flex max-w-full gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {rates.map((rate) => {
           const meta = getTrackedCurrencyMeta(rate.code);
           const highlighted =
@@ -57,7 +57,13 @@ export function ExchangeRatesStrip({
           return (
             <li
               key={rate.code}
-              className={`flex shrink-0 items-baseline gap-1.5 rounded-xl border px-3 py-1.5 text-xs tabular-nums ${
+              title={meta?.label}
+              aria-label={
+                meta
+                  ? `${meta.label} (${rate.code}): ${formatExchangeRateBrl(rate.rateToBrl)}`
+                  : undefined
+              }
+              className={`relative flex shrink-0 items-baseline gap-1.5 rounded-xl border px-3 py-1.5 text-xs tabular-nums ${
                 highlighted
                   ? "border-[var(--vitrip-accent)] bg-[var(--vitrip-accent-soft)]"
                   : "border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)]"
@@ -69,9 +75,6 @@ export function ExchangeRatesStrip({
               <span className="font-semibold text-[var(--vitrip-accent-ink)]">
                 {formatExchangeRateBrl(rate.rateToBrl)}
               </span>
-              {meta ? (
-                <span className="sr-only">{meta.label}</span>
-              ) : null}
             </li>
           );
         })}
