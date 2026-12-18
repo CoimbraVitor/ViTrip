@@ -91,9 +91,9 @@ function escapeHtml(text: string): string {
 }
 
 function createHotelIcon(label: string, isActive: boolean, isDark: boolean) {
-  const bg = isActive ? "#0066CC" : isDark ? "#F5F5F7" : "#1D1D1F";
-  const fg = isActive ? "#FFFFFF" : isDark ? "#1D1D1F" : "#FFFFFF";
-  const halo = isDark ? "#16161B" : "#FFFFFF";
+  const bg = isActive ? "#B84A27" : isDark ? "#F4EFE8" : "#1C1917";
+  const fg = isActive ? "#FFFFFF" : isDark ? "#1C1917" : "#FFFFFF";
+  const halo = isDark ? "#1C1A17" : "#FFFDF9";
   const scale = isActive ? "transform:scale(1.08);" : "";
   return L.divIcon({
     className: "vitrip-map-pin vitrip-map-pin-icon vitrip-pin-hotel",
@@ -110,11 +110,11 @@ function createAttractionIcon(
 ) {
   const bg = isActive
     ? isDark
-      ? "#F5F5F7"
-      : "#1D1D1F"
-    : "#0066CC";
-  const fg = isActive && isDark ? "#1D1D1F" : "#FFFFFF";
-  const halo = isDark ? "#16161B" : "#FFFFFF";
+      ? "#F4EFE8"
+      : "#1C1917"
+    : "#B84A27";
+  const fg = isActive && isDark ? "#1C1917" : "#FFFFFF";
+  const halo = isDark ? "#1C1A17" : "#FFFDF9";
   const scale = isActive ? "transform:scale(1.14);" : "";
   return L.divIcon({
     className: "vitrip-map-pin vitrip-map-pin-icon vitrip-pin-attraction",
@@ -131,15 +131,15 @@ function createDiningIcon(
 ) {
   const bg = isActive
     ? isDark
-      ? "#F5F5F7"
-      : "#1D1D1F"
+      ? "#F4EFE8"
+      : "#1C1917"
     : category === "must_try"
-      ? "#B94A00"
+      ? "#A64B00"
       : category === "cost_benefit"
-        ? "#0F766E"
-        : "#515154";
-  const fg = isActive && isDark ? "#1D1D1F" : "#FFFFFF";
-  const halo = isDark ? "#16161B" : "#FFFFFF";
+        ? "#2D5A4C"
+        : "#5C554E";
+  const fg = isActive && isDark ? "#1C1917" : "#FFFFFF";
+  const halo = isDark ? "#1C1A17" : "#FFFDF9";
   const scale = isActive ? "transform:scale(1.14);" : "";
   return L.divIcon({
     className: "vitrip-map-pin vitrip-map-pin-icon vitrip-pin-dining",
@@ -680,7 +680,7 @@ export default function TripDayMapClient({
                   data-testid="map-origin-hotel-checkbox"
                   checked={useHotelAsOrigin}
                   onChange={(e) => setUseHotelAsOrigin(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#0066CC]"
+                  className="h-4 w-4 rounded accent-[var(--vitrip-accent)]"
                 />
                 <span>Não estou no local (usar hotel como referência)</span>
               </label>
@@ -758,7 +758,7 @@ export default function TripDayMapClient({
           aria-pressed={interactive}
           className={`vitrip-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold ${
             interactive
-              ? "bg-[#0066CC] text-white hover:bg-[#004FA3]"
+              ? "bg-[var(--vitrip-accent)] text-white hover:bg-[var(--vitrip-accent-hover)]"
               : "border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-tint)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
           }`}
         >
@@ -816,7 +816,7 @@ export default function TripDayMapClient({
             onClick={() => setShowAttractions((v) => !v)}
             className={`vitrip-press pointer-events-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold tabular-nums shadow-[0_2px_8px_rgba(0,0,0,0.14)] ${
               showAttractions
-                ? "border-[#0066CC] bg-[#0066CC] text-white"
+                ? "border-[var(--vitrip-accent)] bg-[var(--vitrip-accent)] text-white"
                 : "vitrip-glass border-[var(--vitrip-border)] text-[var(--vitrip-muted)]"
             }`}
           >
@@ -932,7 +932,7 @@ export default function TripDayMapClient({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-3 text-xs font-semibold text-white hover:bg-[#004FA3]"
+                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-3 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
                   >
                     <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                     Google Maps
@@ -1005,7 +1005,7 @@ export default function TripDayMapClient({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-3 text-xs font-semibold text-white hover:bg-[#004FA3]"
+                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-3 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
                   >
                     <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                     Google Maps
@@ -1070,7 +1070,7 @@ export default function TripDayMapClient({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-3 text-xs font-semibold text-white hover:bg-[#004FA3]"
+                    className="vitrip-press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-3 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
                   >
                     <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                     Google Maps
@@ -1099,7 +1099,7 @@ export default function TripDayMapClient({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] bg-[var(--vitrip-surface)] px-4 py-2 text-[11px] text-[var(--vitrip-muted)]">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#0066CC]" />
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--vitrip-accent)]" />
             Atrações
           </span>
           <span className="inline-flex items-center gap-1">

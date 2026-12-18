@@ -306,7 +306,7 @@ export function TripAiRagTab({
             aria-busy={auditing}
             data-testid="revalidate-itinerary-btn"
             onClick={handleRunAudit}
-            className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {auditing ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -394,7 +394,7 @@ export function TripAiRagTab({
             type="submit"
             disabled={uploading}
             aria-busy={uploading}
-            className="vitrip-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
             {uploading ? "Enviando…" : "Enviar PDF"}
@@ -498,7 +498,7 @@ export function TripAiRagTab({
             type="submit"
             disabled={asking || question.trim().length < 3}
             aria-busy={asking}
-            className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-50"
+            className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-50"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
             {asking ? "Buscando…" : "Perguntar"}

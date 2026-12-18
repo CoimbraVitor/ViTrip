@@ -48,7 +48,7 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
             <Link
               href="/login"
               prefetch={true}
-              className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
+              className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
             >
               Entrar
             </Link>

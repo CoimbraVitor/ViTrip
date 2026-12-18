@@ -19,7 +19,7 @@ const HEALTH_META: Record<
   },
   demo: {
     label: "Modo Demo",
-    dotClass: "bg-[#0066CC]",
+    dotClass: "bg-[var(--vitrip-accent)]",
     badgeClass:
       "bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)] border-[var(--vitrip-curiosity-border)]",
   },

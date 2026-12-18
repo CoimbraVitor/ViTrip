@@ -83,10 +83,27 @@ function checkNoClientSecrets() {
   return violations;
 }
 
+function checkNoMojibake() {
+  const violations = [];
+  const mojibakeRe =
+    /\u00C3[\u0080-\u00BF]|\u00C2[\u00A0-\u00BF]|\u00E2\u0080[\u0093\u0094\u0098\u0099\u009C\u009D\u00A2\u00A6]|\u00E2\u0082\u00AC|\u00E2\u0086\u0092|\u00E2\u0098\u0085|\u00E2\u0089\u0088/;
+  for (const file of walk(SRC)) {
+    const content = fs.readFileSync(file, "utf8");
+    if (mojibakeRe.test(content)) {
+      violations.push({
+        file: path.relative(ROOT, file),
+        specifier: "UTF-8 mojibake sequence detected (corrupted encoding)",
+      });
+    }
+  }
+  return violations;
+}
+
 const violations = [
   ...checkLayer("domain", DOMAIN_FORBIDDEN),
   ...checkLayer("application", APPLICATION_FORBIDDEN),
   ...checkNoClientSecrets(),
+  ...checkNoMojibake(),
 ];
 
 if (violations.length > 0) {

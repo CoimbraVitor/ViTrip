@@ -145,7 +145,7 @@ export function DemoRagChatCard() {
           type="submit"
           disabled={loading || question.trim().length < 3}
           aria-busy={loading}
-          className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-50"
+          className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-50"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
           {loading ? "Buscando…" : "Perguntar"}

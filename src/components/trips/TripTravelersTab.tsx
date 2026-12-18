@@ -53,7 +53,7 @@ export function TripTravelersTab({
         <Link
           href="/travelers"
           prefetch={true}
-          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
+          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           Gerenciar Personas
@@ -174,7 +174,7 @@ export function TripTravelersTab({
                   type="button"
                   disabled={busyId === t.id}
                   onClick={() => handleLink(t.id)}
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3] disabled:opacity-50"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-50"
                 >
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
                   Vincular

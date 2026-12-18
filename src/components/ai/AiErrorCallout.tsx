@@ -45,7 +45,7 @@ export function AiErrorCallout({
                 type="button"
                 disabled={retrying}
                 onClick={onRetry}
-                className="vitrip-press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#0066CC] px-3.5 text-xs font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+                className="vitrip-press inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Tentar novamente

@@ -178,7 +178,7 @@ export function DayItineraryMapView({
               aria-pressed={foodFilter === item.id}
               className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold ${
                 foodFilter === item.id
-                  ? "bg-[#0066CC] text-white"
+                  ? "bg-[var(--vitrip-accent)] text-white"
                   : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
               }`}
             >
@@ -249,7 +249,7 @@ export function DayItineraryMapView({
             data-selected={isSelected ? "true" : "false"}
             data-visited={isVisited ? "true" : "false"}
             className={`vitrip-card rounded-2xl p-5 transition-[opacity,border-color] duration-150 ${
-              isSelected ? "ring-2 ring-[#0066CC]" : ""
+              isSelected ? "ring-2 ring-[var(--vitrip-accent)]" : ""
             } ${isVisited ? "opacity-75" : ""}`}
           >
             {/* Essential header: Visited Checkbox, Stop #, Name, Best Time, Edit & Delete */}
@@ -272,7 +272,7 @@ export function DayItineraryMapView({
                     <span
                       className={`flex h-5 w-5 items-center justify-center rounded-md border transition-colors ${
                         isVisited
-                          ? "border-[#0066CC] bg-[#0066CC] text-white"
+                          ? "border-[var(--vitrip-accent)] bg-[var(--vitrip-accent)] text-white"
                           : "border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)]"
                       }`}
                     >
@@ -292,7 +292,7 @@ export function DayItineraryMapView({
                       ? "bg-[#1D1D1F] dark:bg-[#F5F5F7] dark:text-[#1D1D1F]"
                       : isVisited
                         ? "bg-[var(--vitrip-muted)]"
-                        : "bg-[#0066CC]"
+                        : "bg-[var(--vitrip-accent)]"
                   }`}
                 >
                   {attr.orderIndex}
@@ -426,7 +426,7 @@ export function DayItineraryMapView({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid={`attraction-maps-link-${attr.id}`}
-                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
               >
                 <MapPin className="h-4 w-4" aria-hidden="true" />
                 Google Maps

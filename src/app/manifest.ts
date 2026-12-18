@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Carteira de viagem offline, cotações A/B/C, mapas interativos, personas e IA auditora.",
     start_url: "/",
     display: "standalone",
-    background_color: "#F2F2F7",
-    theme_color: "#0066CC",
+    background_color: "#FAF7F2",
+    theme_color: "#B84A27",
     lang: "pt-BR",
     icons: [
       {

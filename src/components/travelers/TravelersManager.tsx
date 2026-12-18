@@ -152,7 +152,7 @@ function TravelerFormCard({
           <button
             type="submit"
             disabled={pending}
-            className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {pending ? "Salvando…" : editing ? "Salvar alterações" : "Criar persona"}
           </button>
@@ -193,7 +193,7 @@ export function TravelersManager({
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
+            className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Nova Persona

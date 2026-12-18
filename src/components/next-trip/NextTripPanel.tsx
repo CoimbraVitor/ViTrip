@@ -29,12 +29,20 @@ interface NextTripPanelProps {
   mode: "auth" | "demo";
   travelers: NextTripTravelerOption[];
   initialRecords: NextTripSuggestionRecord[];
+  embedded?: boolean;
+}
+
+function clampDurationDays(raw: string): number {
+  const parsed = Number.parseInt(raw.trim(), 10);
+  if (!Number.isFinite(parsed)) return 5;
+  return Math.min(30, Math.max(2, parsed));
 }
 
 export function NextTripPanel({
   mode,
   travelers,
   initialRecords,
+  embedded = false,
 }: NextTripPanelProps) {
   const { recordAiOutcome } = useAiStatus();
   const genLockRef = useRef(false);
@@ -43,7 +51,7 @@ export function NextTripPanel({
   );
   const [budget, setBudget] = useState<BudgetLevel>("moderate");
   const [noCar, setNoCar] = useState(true);
-  const [durationDays, setDurationDays] = useState(5);
+  const [durationInput, setDurationInput] = useState("5");
   const [originCity, setOriginCity] = useState("");
   const [preferredSeason, setPreferredSeason] = useState("");
   const [extraNotes, setExtraNotes] = useState("");
@@ -51,15 +59,29 @@ export function NextTripPanel({
     useState<NextTripSuggestionRecord[]>(initialRecords);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<UiAiError | null>(null);
+  const [travelerError, setTravelerError] = useState<string | null>(null);
 
   function toggleTraveler(id: string) {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    setSelectedIds((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((item) => item !== id)
+        : [...prev, id];
+      if (next.length > 0) setTravelerError(null);
+      return next;
+    });
   }
 
   async function runGenerate() {
     if (genLockRef.current) return;
+    if (travelers.length > 0 && selectedIds.length === 0) {
+      setTravelerError(
+        "Selecione pelo menos um viajante para personalizar as sugestões."
+      );
+      return;
+    }
+    const normalizedDuration = clampDurationDays(durationInput);
+    setDurationInput(String(normalizedDuration));
+    setTravelerError(null);
     genLockRef.current = true;
     setLoading(true);
     setError(null);
@@ -70,7 +92,7 @@ export function NextTripPanel({
       const constraints = {
         budget,
         noCar,
-        durationDays,
+        durationDays: normalizedDuration,
         originCity,
         preferredSeason,
         extraNotes,
@@ -156,9 +178,15 @@ export function NextTripPanel({
       <section className="vitrip-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-[var(--vitrip-text)]">
-              Próxima viagem
-            </h1>
+            {embedded ? (
+              <h2 className="font-editorial text-xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-2xl">
+                Próxima viagem
+              </h2>
+            ) : (
+              <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
+                Próxima viagem
+              </h1>
+            )}
             <p className="mt-1 text-xs text-[var(--vitrip-muted)]">
               Receba 3 destinos distintos com rota de chegada, custo estimado de
               passagem/transporte, orçamento aproximado e lugares concretos no
@@ -189,7 +217,7 @@ export function NextTripPanel({
                       aria-pressed={checked}
                       className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold tabular-nums ${
                         checked
-                          ? "bg-[#0066CC] text-white"
+                          ? "bg-[var(--vitrip-accent)] text-white"
                           : "border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                       }`}
                     >
@@ -198,6 +226,14 @@ export function NextTripPanel({
                   );
                 })}
               </div>
+              {travelerError ? (
+                <p
+                  role="alert"
+                  className="mt-2 text-xs font-medium text-[var(--vitrip-danger)]"
+                >
+                  {travelerError}
+                </p>
+              ) : null}
             </fieldset>
           ) : null}
 
@@ -248,13 +284,24 @@ export function NextTripPanel({
               </label>
               <input
                 id="next-days"
-                type="number"
-                min={2}
-                max={30}
-                value={durationDays}
-                onChange={(e) => setDurationDays(Number(e.target.value) || 5)}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={2}
+                value={durationInput}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/[^\d]/g, "");
+                  setDurationInput(digits);
+                }}
+                onBlur={() =>
+                  setDurationInput(String(clampDurationDays(durationInput)))
+                }
+                aria-describedby="next-days-hint"
                 className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
               />
+              <span id="next-days-hint" className="sr-only">
+                Entre 2 e 30 dias
+              </span>
             </div>
 
             <div>
@@ -280,7 +327,7 @@ export function NextTripPanel({
                 type="checkbox"
                 checked={noCar}
                 onChange={(e) => setNoCar(e.target.checked)}
-                className="h-4 w-4 accent-[#0066CC]"
+                className="h-4 w-4 accent-[var(--vitrip-accent)]"
               />
               Sem carro (transporte público / a pé)
             </label>
@@ -307,7 +354,7 @@ export function NextTripPanel({
             disabled={loading}
             aria-busy={loading}
             data-testid="next-trip-generate-btn"
-            className="vitrip-press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

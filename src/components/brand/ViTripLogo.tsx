@@ -11,7 +11,7 @@ export function ViTripMark({
       className={className}
       aria-hidden="true"
     >
-      <rect width="36" height="36" rx="10" fill="#0066CC" />
+      <rect width="36" height="36" rx="10" fill="#B84A27" />
       {/* Geometric V monogram whose ascending stroke suggests a flight/route fold */}
       <path
         d="M9.5 11.25L16.35 25.5C16.82 26.48 18.2 26.5 18.7 25.54L26.6 10.6"
@@ -23,7 +23,7 @@ export function ViTripMark({
       {/* Subtle cross-route fold bar forming an understated VT geometry */}
       <path
         d="M21.4 10.6H26.8"
-        stroke="#93C5FD"
+        stroke="#FCD5C5"
         strokeWidth="2.4"
         strokeLinecap="round"
       />

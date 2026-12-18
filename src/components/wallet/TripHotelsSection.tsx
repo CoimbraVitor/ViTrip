@@ -401,7 +401,7 @@ export function TripHotelsSection({
                     name="isSelected"
                     checked={makePrimary}
                     onChange={(e) => setMakePrimary(e.target.checked)}
-                    className="h-4 w-4 accent-[#0066CC]"
+                    className="h-4 w-4 accent-[var(--vitrip-accent)]"
                   />
                   Definir como principal
                 </label>
@@ -438,7 +438,7 @@ export function TripHotelsSection({
               disabled={hotelFormPending || datesInvalid}
               aria-busy={hotelFormPending}
               data-testid="save-hotel-btn"
-              className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+              className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
             >
               {hotelFormPending
                 ? "Salvando…"

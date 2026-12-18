@@ -17,7 +17,6 @@ import type { DemoTripBundle } from "@/domain/demo";
 import { MOBILITY_LABELS } from "@/domain/traveler";
 import {
   computeHotelStayGroup,
-  formatTripDateRange,
   getSelectedHotelMapPointForDay,
   nextHotelOptionLabel,
   selectHotelOptionInList,
@@ -32,6 +31,11 @@ import type {
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import { HotelOptionsBoard } from "@/components/wallet/HotelOptionsBoard";
 import { TripSummaryTab } from "@/components/trips/TripSummaryTab";
+import {
+  TripHeroBanner,
+  computeTripDurationDays,
+} from "@/components/trips/TripHeroBanner";
+import { TripTabs } from "@/components/ui/TripTabs";
 import { CountryCombobox } from "@/components/ui/CountryCombobox";
 import {
   PlaceAutocomplete,
@@ -100,18 +104,23 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const param = new URLSearchParams(window.location.search).get("tab");
-    if (isDemoTab(param)) {
-      setActiveTabState(param);
+    function syncFromUrl() {
+      const param = new URLSearchParams(window.location.search).get("tab");
+      setActiveTabState(isDemoTab(param) ? param : "summary");
     }
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
   function setActiveTab(next: DemoTab) {
     setActiveTabState(next);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      url.searchParams.set("tab", next);
-      window.history.replaceState(null, "", url.toString());
+      if (url.searchParams.get("tab") !== next) {
+        url.searchParams.set("tab", next);
+        window.history.pushState({ tab: next }, "", url.toString());
+      }
     }
   }
   // Show multi-city stay groups in demo (Lisboa + Sintra) so users can test per-city hotel selection
@@ -161,6 +170,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   const [generatingDay, setGeneratingDay] = useState(false);
   const [revalidating, setRevalidating] = useState(false);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
+  const [demoError, setDemoError] = useState<string | null>(null);
   const genLockRef = useRef(false);
   const revalLockRef = useRef(false);
 
@@ -360,6 +370,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
     genLockRef.current = true;
     setGeneratingDay(true);
     setDemoNotice(null);
+    setDemoError(null);
 
     try {
       const nextNum =
@@ -369,7 +380,12 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nextDayNumber: nextNum }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setDemoError(
+          "Não foi possível gerar o próximo dia no modo demonstração. Tente novamente."
+        );
+        return;
+      }
       const json = (await res.json()) as {
         days?: ItineraryDayView[];
         summary?: TripEditorialSummary;
@@ -386,6 +402,10 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         setDemoNotice(`Dia ${added[0].dayNumber} gerado no modo demonstração (0 tokens).`);
         recordAiOutcome({ ok: true, usedMockAi: true });
       }
+    } catch {
+      setDemoError(
+        "Falha de rede ao gerar o roteiro de demonstração. Verifique sua conexão."
+      );
     } finally {
       setGeneratingDay(false);
       genLockRef.current = false;
@@ -397,21 +417,64 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
     revalLockRef.current = true;
     setRevalidating(true);
     setDemoNotice(null);
+    setDemoError(null);
 
     try {
       const res = await fetch("/api/demo/revalidate", { method: "POST" });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setDemoError(
+          "Não foi possível revalidar o roteiro agora. Tente novamente."
+        );
+        return;
+      }
       const json = (await res.json()) as { alerts?: DemoAlertItem[] };
       if (json.alerts && json.alerts.length > 0) {
         setDemoAlerts(json.alerts);
         setDemoNotice("Roteiro revalidado (clima, segurança e logística · 0 tokens).");
         recordAiOutcome({ ok: true, usedMockAi: true });
       }
+    } catch {
+      setDemoError(
+        "Falha de rede ao revalidar alertas. Verifique sua conexão."
+      );
     } finally {
       setRevalidating(false);
       revalLockRef.current = false;
     }
   }
+
+  const totalDemoAttractions = demoDays.reduce(
+    (sum, d) => sum + d.attractions.length,
+    0
+  );
+  const selectedHotelsCount = hotelOptions.filter((h) => h.isSelected).length;
+  const demoDurationDays = computeTripDurationDays(
+    liveTrip.startDate,
+    liveTrip.endDate
+  );
+  const demoHeroMetrics = [
+    {
+      label: "Duração",
+      value: demoDurationDays ? `${demoDurationDays} dias` : `${demoDays.length} dias`,
+    },
+    {
+      label: "Hospedagem",
+      value:
+        selectedHotelsCount > 0
+          ? `${selectedHotelsCount} ${selectedHotelsCount === 1 ? "hotel principal" : "hotéis principais"}`
+          : `${hotelOptions.length} em cotação`,
+    },
+    {
+      label: "Roteiro",
+      value: `${demoDays.length} ${demoDays.length === 1 ? "dia" : "dias"} · ${totalDemoAttractions} paradas`,
+    },
+    {
+      label: "Clima previsto",
+      value: DEMO_TRIP_WEATHER.dailyForecast[0]
+        ? `${Math.round(DEMO_TRIP_WEATHER.dailyForecast[0].tempMin)}–${Math.round(DEMO_TRIP_WEATHER.dailyForecast[0].tempMax)}°C`
+        : `${bundle.travelers.length} viajantes`,
+    },
+  ] as const;
 
   return (
     <>
@@ -419,51 +482,39 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         id="main-content"
         className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16"
       >
-        {/* Crisp compact Trip Header */}
-        <section className="vitrip-card rounded-2xl p-5 sm:p-6">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
-            {liveTrip.title}
-          </h1>
-          <p className="mt-1 text-sm font-medium text-[var(--vitrip-accent-ink)] tabular-nums">
-            {formatTripDateRange(liveTrip.startDate, liveTrip.endDate)} · Exemplo interativo
-          </p>
-        </section>
+        <TripHeroBanner
+          title={liveTrip.title}
+          destination={liveTrip.destination}
+          country={liveTrip.country}
+          startDate={liveTrip.startDate}
+          endDate={liveTrip.endDate}
+          subtitleSuffix="Exemplo interativo"
+          metrics={demoHeroMetrics}
+        />
 
-        {/* Clean horizontal underline tabs — synced with URL ?tab=... */}
-        <nav
-          aria-label="Seções da viagem de demonstração"
-          role="tablist"
-          className="vitrip-tabs-scroll mt-5 flex gap-1 border-b border-[var(--vitrip-border)]"
-        >
-          {(
-            [
-              { id: "summary", label: "Resumo" },
-              { id: "wallet", label: "Carteira" },
-              { id: "hotels", label: "Hotéis" },
-              { id: "itinerary", label: "Mapa & Comida" },
-              { id: "personas", label: "Personas & IA" },
-              { id: "nextTrip", label: "Próxima Viagem" },
-            ] as const
-          ).map(({ id, label }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(id)}
-                className={`vitrip-press min-h-11 shrink-0 snap-start border-b-2 px-3.5 text-sm font-semibold ${
-                  active
-                    ? "border-[var(--vitrip-accent-ink)] text-[var(--vitrip-accent-ink)]"
-                    : "border-transparent text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </nav>
+        <TripTabs
+          ariaLabel="Seções da viagem de demonstração"
+          idPrefix="demo-tab"
+          activeTab={activeTab}
+          onSelect={setActiveTab}
+          items={[
+            { id: "summary", label: "Resumo" },
+            { id: "wallet", label: "Carteira" },
+            { id: "hotels", label: "Hotéis", count: hotelOptions.length },
+            { id: "itinerary", label: "Mapa & Comida", count: demoDays.length },
+            { id: "personas", label: "Personas & IA" },
+            { id: "nextTrip", label: "Próxima Viagem" },
+          ]}
+        />
+
+        {demoError ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-danger-bg)] px-4 py-2.5 text-xs font-semibold text-[var(--vitrip-danger)]"
+          >
+            {demoError}
+          </div>
+        ) : null}
 
         {demoNotice ? (
           <div
@@ -476,7 +527,12 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         ) : null}
 
         {/* Tab Content */}
-        <div className="mt-6">
+        <div
+          role="tabpanel"
+          id={`demo-tab-panel-${activeTab}`}
+          aria-labelledby={`demo-tab-${activeTab}`}
+          className="mt-6"
+        >
           {activeTab === "summary" ? (
             <div className="space-y-4">
               <div className="space-y-3">
@@ -721,7 +777,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                     <button
                       type="submit"
                       data-testid="demo-save-hotel-btn"
-                      className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3]"
+                      className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
                     >
                       {hotelOptions.length === 0
                         ? "Salvar hotel"
@@ -751,7 +807,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                   aria-busy={generatingDay}
                   data-testid="demo-generate-itinerary-btn"
                   onClick={handleDemoGenerateDay}
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
                 >
                   {generatingDay ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -866,7 +922,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                     <button
                       type="submit"
                       data-testid="demo-save-attraction-btn"
-                      className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3]"
+                      className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
                     >
                       Adicionar atração
                     </button>
@@ -985,7 +1041,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                     aria-busy={revalidating}
                     data-testid="demo-revalidate-btn"
                     onClick={handleDemoRevalidate}
-                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+                    className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
                   >
                     {revalidating ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -1020,6 +1076,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
           {activeTab === "nextTrip" ? (
             <NextTripPanel
               mode="demo"
+              embedded
               travelers={bundle.travelers.map((t) => ({
                 id: t.id,
                 name: t.name,

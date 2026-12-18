@@ -28,9 +28,14 @@ export default async function NextTripPage() {
 
   try {
     records = await nextTripRepo.listByUser(user.id);
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[ViTrip NextTrip] Failed to load saved suggestions: ${
+        err instanceof Error ? err.message : "unknown error"
+      }`
+    );
     migrationWarning =
-      "Tabela next_trip_suggestions aguardando aplicação da migration da Fase 4 no Supabase.";
+      "Não foi possível carregar seu histórico salvo agora. Você ainda pode gerar novas sugestões abaixo.";
   }
 
   return (

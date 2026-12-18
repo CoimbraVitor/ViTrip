@@ -187,7 +187,7 @@ export function LoginForm() {
             type="submit"
             disabled={isPending}
             aria-busy={isPending}
-            className="vitrip-press flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0066CC] px-4 text-base font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press flex min-h-12 w-full items-center justify-center rounded-xl bg-[var(--vitrip-accent)] px-4 text-base font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {isPending
               ? mode === "signin"

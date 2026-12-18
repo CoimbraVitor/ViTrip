@@ -49,7 +49,7 @@ function SingleHotelCard({
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
               hotel.isSelected
-                ? "bg-[#0066CC] text-white"
+                ? "bg-[var(--vitrip-accent)] text-white"
                 : "bg-[var(--vitrip-surface-subtle)] text-[var(--vitrip-text)]"
             }`}
           >
@@ -131,7 +131,7 @@ function SingleHotelCard({
             type="button"
             disabled={isBusy}
             onClick={() => onSelect(hotel.id)}
-            className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {isBusy ? "Definindo…" : "Definir como hotel principal"}
           </button>
@@ -174,7 +174,7 @@ function HotelComparisonGrid({
             key={option.id}
             data-selected={option.isSelected ? "true" : "false"}
             className={`vitrip-card flex flex-col justify-between rounded-2xl p-5 transition-[border-color] duration-150 ${
-              option.isSelected ? "ring-2 ring-[#0066CC]" : ""
+              option.isSelected ? "ring-2 ring-[var(--vitrip-accent)]" : ""
             }`}
           >
             <div>
@@ -182,7 +182,7 @@ function HotelComparisonGrid({
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     option.isSelected
-                      ? "bg-[#0066CC] text-white"
+                      ? "bg-[var(--vitrip-accent)] text-white"
                       : "bg-[var(--vitrip-surface-subtle)] text-[var(--vitrip-text)]"
                   }`}
                 >
@@ -277,7 +277,7 @@ function HotelComparisonGrid({
                   type="button"
                   disabled={isBusy}
                   onClick={() => onSelect(option.id)}
-                  className="vitrip-press flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#0066CC] px-3 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+                  className="vitrip-press flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[var(--vitrip-accent)] px-3 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
                 >
                   {isBusy
                     ? "Selecionando…"

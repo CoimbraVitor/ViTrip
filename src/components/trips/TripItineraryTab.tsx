@@ -143,7 +143,7 @@ function AddDiningInlineForm({
           type="submit"
           disabled={pending}
           aria-busy={pending}
-          className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+          className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
         >
           {pending ? "Salvando…" : "Salvar restaurante"}
         </button>
@@ -501,7 +501,7 @@ export function TripItineraryTab({
               aria-busy={generating}
               data-testid="generate-itinerary-btn"
               onClick={handleGenerateItinerary}
-              className="vitrip-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+              className="vitrip-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
             >
               {generating ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -556,7 +556,7 @@ export function TripItineraryTab({
               setShowAddDay(false);
               setShowAddAttraction((v) => !v);
             }}
-            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Nova Atração (Dia {currentDay.dayNumber})
@@ -660,7 +660,7 @@ export function TripItineraryTab({
             type="submit"
             disabled={dayPending}
             aria-busy={dayPending}
-            className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {dayPending ? "Salvando…" : "Salvar dia"}
           </button>
@@ -847,7 +847,7 @@ export function TripItineraryTab({
             type="submit"
             disabled={attrPending}
             aria-busy={attrPending}
-            className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {attrPending ? "Salvando…" : "Adicionar atração"}
           </button>

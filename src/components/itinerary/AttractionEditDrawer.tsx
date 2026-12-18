@@ -350,7 +350,7 @@ export function AttractionEditDrawer({
               disabled={saving}
               aria-busy={saving}
               data-testid="save-edit-attraction-btn"
-              className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+              className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

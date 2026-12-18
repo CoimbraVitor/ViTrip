@@ -199,7 +199,7 @@ export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
               key={item.step}
               className="rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] p-3.5"
             >
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#0066CC] text-xs font-bold text-white tabular-nums">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--vitrip-accent)] text-xs font-bold text-white tabular-nums">
                 {item.step}
               </span>
               <p className="mt-2 text-sm font-semibold text-[var(--vitrip-text)]">
@@ -304,7 +304,7 @@ export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
               type="submit"
               disabled={pending}
               aria-busy={pending}
-              className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+              className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
             >
               {pending ? "Salvando…" : "Salvar chave"}
             </button>
@@ -452,7 +452,7 @@ export function ByokSettingsForm({ status }: { status: UserAiKeyStatus }) {
             type="submit"
             disabled={pwdPending || !passwordReady}
             aria-busy={pwdPending}
-            className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {pwdPending ? "Atualizando…" : "Atualizar senha"}
           </button>

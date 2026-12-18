@@ -3,65 +3,72 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --vitrip-bg: #f2f2f7;
-  --vitrip-surface: #ffffff;
-  --vitrip-surface-subtle: #e9e9f0;
-  --vitrip-surface-tint: #f8f8fc;
-  --vitrip-glass: rgba(255, 255, 255, 0.84);
-  --vitrip-glass-strong: rgba(255, 255, 255, 0.94);
-  --vitrip-border: rgba(29, 29, 31, 0.11);
-  --vitrip-border-strong: rgba(29, 29, 31, 0.19);
-  --vitrip-divider: rgba(29, 29, 31, 0.08);
-  --vitrip-text: #1d1d1f;
-  --vitrip-muted: #515154;
-  --vitrip-accent: #0066cc;
-  --vitrip-accent-hover: #004fa3;
-  --vitrip-accent-ink: #0066cc;
-  --vitrip-accent-soft: rgba(0, 102, 204, 0.1);
-  --vitrip-warning: #b94a00;
+  --vitrip-bg: #faf7f2;
+  --vitrip-surface: #fffdf9;
+  --vitrip-surface-subtle: #efe9df;
+  --vitrip-surface-tint: #f5f0e7;
+  --vitrip-hero-tint: #f4e4d8;
+  --vitrip-glass: rgba(250, 247, 242, 0.86);
+  --vitrip-glass-strong: rgba(255, 253, 249, 0.94);
+  --vitrip-border: rgba(44, 34, 24, 0.12);
+  --vitrip-border-strong: rgba(44, 34, 24, 0.22);
+  --vitrip-divider: rgba(44, 34, 24, 0.08);
+  --vitrip-text: #1c1917;
+  --vitrip-muted: #5c554e;
+  --vitrip-accent: #b84a27;
+  --vitrip-accent-hover: #993a1c;
+  --vitrip-accent-ink: #a23f1f;
+  --vitrip-accent-soft: rgba(184, 74, 39, 0.11);
+  --vitrip-secondary: #2d5a4c;
+  --vitrip-secondary-soft: rgba(45, 90, 76, 0.11);
+  --vitrip-warning: #a64b00;
   --vitrip-warning-bg: #fff5eb;
-  --vitrip-warning-border: rgba(185, 74, 0, 0.26);
-  --vitrip-danger: #c91d2a;
+  --vitrip-warning-border: rgba(166, 75, 0, 0.26);
+  --vitrip-danger: #b91c2c;
+  --vitrip-danger-solid: #b91c2c;
+  --vitrip-danger-solid-hover: #991522;
   --vitrip-danger-bg: #fef2f2;
-  --vitrip-danger-border: rgba(201, 29, 42, 0.26);
-  --vitrip-success: #046c4e;
-  --vitrip-success-bg: #ecfdf5;
-  --vitrip-success-border: rgba(4, 108, 78, 0.24);
-  --vitrip-curiosity-bg: #f4f7fc;
-  --vitrip-curiosity-border: rgba(0, 102, 204, 0.2);
-  --vitrip-card-shadow: 0 1px 2px rgba(29, 29, 31, 0.05),
-    0 4px 12px rgba(29, 29, 31, 0.03);
+  --vitrip-danger-border: rgba(185, 28, 44, 0.26);
+  --vitrip-success: #1f6b4e;
+  --vitrip-success-bg: #edf7f2;
+  --vitrip-success-border: rgba(31, 107, 78, 0.24);
+  --vitrip-curiosity-bg: #f6efe6;
+  --vitrip-curiosity-border: rgba(184, 74, 39, 0.22);
   --vitrip-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  --vitrip-bg: #0b0b0f;
-  --vitrip-surface: #16161b;
-  --vitrip-surface-subtle: #23232b;
-  --vitrip-surface-tint: #1c1c23;
-  --vitrip-glass: rgba(22, 22, 27, 0.84);
-  --vitrip-glass-strong: rgba(22, 22, 27, 0.94);
-  --vitrip-border: rgba(255, 255, 255, 0.11);
-  --vitrip-border-strong: rgba(255, 255, 255, 0.2);
-  --vitrip-divider: rgba(255, 255, 255, 0.08);
-  --vitrip-text: #f5f5f7;
-  --vitrip-muted: #a1a1aa;
-  --vitrip-accent: #0066cc;
-  --vitrip-accent-hover: #0077ed;
-  --vitrip-accent-ink: #60a5fa;
-  --vitrip-accent-soft: rgba(96, 165, 250, 0.15);
-  --vitrip-warning: #ffb340;
-  --vitrip-warning-bg: rgba(255, 159, 10, 0.13);
-  --vitrip-warning-border: rgba(255, 179, 64, 0.3);
-  --vitrip-danger: #ff7b7b;
-  --vitrip-danger-bg: rgba(255, 69, 58, 0.14);
-  --vitrip-danger-border: rgba(255, 123, 123, 0.32);
-  --vitrip-success: #4ade80;
-  --vitrip-success-bg: rgba(74, 222, 128, 0.12);
-  --vitrip-success-border: rgba(74, 222, 128, 0.28);
-  --vitrip-curiosity-bg: #1a2130;
-  --vitrip-curiosity-border: rgba(96, 165, 250, 0.24);
-  --vitrip-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  --vitrip-bg: #121110;
+  --vitrip-surface: #1c1a17;
+  --vitrip-surface-subtle: #272420;
+  --vitrip-surface-tint: #211e1a;
+  --vitrip-hero-tint: #2d221c;
+  --vitrip-glass: rgba(24, 22, 19, 0.86);
+  --vitrip-glass-strong: rgba(28, 26, 23, 0.94);
+  --vitrip-border: rgba(244, 239, 232, 0.12);
+  --vitrip-border-strong: rgba(244, 239, 232, 0.22);
+  --vitrip-divider: rgba(244, 239, 232, 0.08);
+  --vitrip-text: #f4efe8;
+  --vitrip-muted: #b3aaa0;
+  --vitrip-accent: #b84a27;
+  --vitrip-accent-hover: #c04d28;
+  --vitrip-accent-ink: #f08a64;
+  --vitrip-accent-soft: rgba(240, 138, 100, 0.16);
+  --vitrip-secondary: #6db59f;
+  --vitrip-secondary-soft: rgba(109, 181, 159, 0.15);
+  --vitrip-warning: #fbb35b;
+  --vitrip-warning-bg: rgba(251, 179, 91, 0.13);
+  --vitrip-warning-border: rgba(251, 179, 91, 0.3);
+  --vitrip-danger: #ff8585;
+  --vitrip-danger-solid: #b91c2c;
+  --vitrip-danger-solid-hover: #991522;
+  --vitrip-danger-bg: rgba(255, 100, 90, 0.14);
+  --vitrip-danger-border: rgba(255, 133, 133, 0.32);
+  --vitrip-success: #63d4a3;
+  --vitrip-success-bg: rgba(99, 212, 163, 0.12);
+  --vitrip-success-border: rgba(99, 212, 163, 0.28);
+  --vitrip-curiosity-bg: #26201a;
+  --vitrip-curiosity-border: rgba(240, 138, 100, 0.26);
 }
 
 @layer base {
@@ -78,9 +85,8 @@
   body {
     background-color: var(--vitrip-bg);
     color: var(--vitrip-text);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
-      "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-      sans-serif;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system,
+      "Segoe UI", Roboto, sans-serif;
     line-height: 1.5;
     overflow-x: hidden;
     caret-color: var(--vitrip-accent-ink);
@@ -92,12 +98,18 @@
   }
 
   h1,
-  h2,
-  h3 {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
-      "Inter", ui-sans-serif, system-ui, sans-serif;
+  h2 {
+    font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
+    font-optical-sizing: auto;
     text-wrap: balance;
     letter-spacing: -0.02em;
+    scroll-margin-top: 84px;
+  }
+
+  h3 {
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    text-wrap: balance;
+    letter-spacing: -0.015em;
     scroll-margin-top: 84px;
   }
 
@@ -139,10 +151,23 @@
 }
 
 @layer components {
+  .font-editorial {
+    font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
+    font-optical-sizing: auto;
+  }
+
   .vitrip-card {
     background-color: var(--vitrip-surface);
     border: 1px solid var(--vitrip-border);
-    box-shadow: var(--vitrip-card-shadow);
+  }
+
+  .vitrip-hero-surface {
+    background: linear-gradient(
+      135deg,
+      var(--vitrip-surface) 0%,
+      var(--vitrip-surface-tint) 62%,
+      var(--vitrip-hero-tint) 100%
+    );
   }
 
   .vitrip-input {

@@ -39,17 +39,22 @@ export function TravelWalletSection({
   deletingFlightId,
 }: TravelWalletSectionProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const selectedHotels = getSelectedHotels(trip.hotelOptions);
   const selectedHotel = selectedHotels[0] ?? null;
 
   async function copyValue(key: string, value: string) {
     if (!value) return;
+    setCopyError(null);
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 2000);
     } catch {
-      // Clipboard API may be unavailable on restricted origins.
+      setCopyError(
+        `Não foi possível copiar automaticamente. Selecione manualmente: ${value}`
+      );
+      setTimeout(() => setCopyError(null), 5000);
     }
   }
 
@@ -58,6 +63,14 @@ export function TravelWalletSection({
       <span className="sr-only" aria-live="polite">
         {copiedKey ? "Copiado para a área de transferência." : ""}
       </span>
+      {copyError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-2.5 text-xs font-medium text-[var(--vitrip-text)]"
+        >
+          {copyError}
+        </div>
+      ) : null}
       {/* Selected Hotel — essential info upfront, address/actions accessible cleanly */}
       <section
         aria-labelledby="wallet-hotel-heading"
@@ -118,7 +131,7 @@ export function TravelWalletSection({
                           })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0066CC] px-3.5 text-xs font-semibold text-white hover:bg-[#004FA3]"
+                          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
                         >
                           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                           Maps
@@ -201,7 +214,7 @@ export function TravelWalletSection({
                   })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
                 >
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                   Abrir no Maps
@@ -259,7 +272,7 @@ export function TravelWalletSection({
               <button
                 type="button"
                 onClick={onSelectHotelsTab}
-                className="vitrip-press inline-flex min-h-11 items-center rounded-xl bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
+                className="vitrip-press inline-flex min-h-11 items-center rounded-xl bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
               >
                 {trip.hotelOptions.length > 0
                   ? "Ver hotéis"

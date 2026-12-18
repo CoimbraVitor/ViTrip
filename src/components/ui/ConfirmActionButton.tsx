@@ -80,7 +80,7 @@ export function ConfirmActionButton({
             type="submit"
             disabled={disabled}
             data-testid={testId ? `${testId}-confirm` : undefined}
-            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#C91D2A] px-3.5 text-xs font-semibold text-white hover:bg-[#A61621] disabled:opacity-60"
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-danger-solid)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--vitrip-danger-solid-hover)] disabled:opacity-60"
           >
             <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{confirmLabel}</span>
@@ -95,7 +95,7 @@ export function ConfirmActionButton({
             setArmed(false);
             onConfirm?.();
           }}
-          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#C91D2A] px-3.5 text-xs font-semibold text-white hover:bg-[#A61621] disabled:opacity-60"
+          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-danger-solid)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--vitrip-danger-solid-hover)] disabled:opacity-60"
         >
           <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{confirmLabel}</span>

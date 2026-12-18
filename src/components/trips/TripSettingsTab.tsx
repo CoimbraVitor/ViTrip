@@ -256,7 +256,7 @@ export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
           type="submit"
           disabled={walletFormPending || dateInvalid}
           aria-busy={walletFormPending}
-          className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+          className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
         >
           {walletFormPending ? "Salvando…" : "Salvar alterações"}
         </button>

@@ -291,7 +291,7 @@ export function WeatherPulseStrip({
               disabled={loading}
               aria-busy={loading}
               data-testid="weather-manual-submit-btn"
-              className="vitrip-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+              className="vitrip-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
             >
               {loading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

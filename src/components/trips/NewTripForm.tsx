@@ -333,7 +333,7 @@ export function NewTripForm() {
         type="button"
         data-testid="open-new-trip-btn"
         onClick={() => setOpen(true)}
-        className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0066CC] px-4 text-sm font-semibold text-white hover:bg-[#004FA3]"
+        className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
         Nova Viagem
@@ -377,7 +377,7 @@ export function NewTripForm() {
 
           <label
             data-testid="new-trip-pdf-prefill-label"
-            className={`vitrip-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3] ${
+            className={`vitrip-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] ${
               extractingPdf ? "pointer-events-none opacity-70" : ""
             }`}
           >
@@ -904,7 +904,7 @@ export function NewTripForm() {
             disabled={submitting || extractingPdf || dateInvalid}
             aria-busy={submitting}
             data-testid="create-trip-submit-btn"
-            className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+            className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {progressLabel ??
               (files.length > 0

@@ -221,7 +221,7 @@ export function TripPdfPrefillPanel({
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <label
-          className={`vitrip-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3] ${
+          className={`vitrip-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] ${
             extracting ? "pointer-events-none opacity-70" : ""
           }`}
         >
@@ -272,7 +272,7 @@ export function TripPdfPrefillPanel({
               type="checkbox"
               checked={applyTripMeta}
               onChange={(e) => setApplyTripMeta(e.target.checked)}
-              className="h-4 w-4 accent-[#0066CC]"
+              className="h-4 w-4 accent-[var(--vitrip-accent)]"
             />
             Atualizar dados principais, seguro e agência
           </label>
@@ -352,7 +352,7 @@ export function TripPdfPrefillPanel({
                   type="checkbox"
                   checked={applyHotels}
                   onChange={(e) => setApplyHotels(e.target.checked)}
-                  className="h-4 w-4 accent-[#0066CC]"
+                  className="h-4 w-4 accent-[var(--vitrip-accent)]"
                 />
                 <Building2
                   className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
@@ -391,7 +391,7 @@ export function TripPdfPrefillPanel({
                   type="checkbox"
                   checked={applyFlights}
                   onChange={(e) => setApplyFlights(e.target.checked)}
-                  className="h-4 w-4 accent-[#0066CC]"
+                  className="h-4 w-4 accent-[var(--vitrip-accent)]"
                 />
                 <Plane
                   className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
@@ -429,7 +429,7 @@ export function TripPdfPrefillPanel({
               aria-busy={applying}
               data-testid="apply-pdf-extraction-btn"
               onClick={handleConfirmApply}
-              className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+              className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
             >
               {applying ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

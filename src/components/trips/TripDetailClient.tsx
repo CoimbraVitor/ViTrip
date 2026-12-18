@@ -3,13 +3,12 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronDown, FileUp, Plus, Upload } from "lucide-react";
+import { ArrowLeft, FileUp, Plus, Upload } from "lucide-react";
 import type { TripAlert, TripDocument, TripEditorialSummary } from "@/domain/ai";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { ExchangeRate, TripWeatherSnapshot } from "@/domain/travel-pulse";
 import type { TravelerProfile } from "@/domain/traveler";
 import {
-  formatTripDateRange,
   getSelectedHotelMapPointForDay,
   type TripWithDetails,
 } from "@/domain/trip";
@@ -25,6 +24,11 @@ import { TripHotelsSection } from "@/components/wallet/TripHotelsSection";
 import { TripItineraryTab } from "@/components/trips/TripItineraryTab";
 import { TripPdfPrefillPanel } from "@/components/trips/TripPdfPrefillPanel";
 import { TripSummaryTab } from "@/components/trips/TripSummaryTab";
+import {
+  TripHeroBanner,
+  computeTripDurationDays,
+} from "@/components/trips/TripHeroBanner";
+import { TripTabs } from "@/components/ui/TripTabs";
 import { TripTravelersTab } from "@/components/trips/TripTravelersTab";
 import { TripAiRagTab } from "@/components/trips/TripAiRagTab";
 import { TripSettingsTab } from "@/components/trips/TripSettingsTab";
@@ -124,26 +128,33 @@ export function TripDetailClient({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const paramTab = params.get("tab");
-    if (isDetailTab(paramTab)) {
-      setTabState(paramTab);
+    function syncFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const paramTab = params.get("tab");
+      setTabState(isDetailTab(paramTab) ? paramTab : "summary");
     }
+    syncFromUrl();
+    const params = new URLSearchParams(window.location.search);
     const failedCount = Number(params.get("uploadWarning") ?? "0");
     if (Number.isFinite(failedCount) && failedCount > 0) {
       setUploadNotice(
         `${failedCount} PDF(s) não puderam ser enviados na criação. Você pode anexá-los novamente abaixo.`
       );
     }
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
   function setTab(next: DetailTab) {
     setTabState(next);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      url.searchParams.set("tab", next);
-      url.searchParams.delete("uploadWarning");
-      window.history.replaceState(null, "", url.toString());
+      const hadUploadWarning = url.searchParams.has("uploadWarning");
+      if (url.searchParams.get("tab") !== next || hadUploadWarning) {
+        url.searchParams.set("tab", next);
+        url.searchParams.delete("uploadWarning");
+        window.history.pushState({ tab: next }, "", url.toString());
+      }
     }
   }
   const [showAddFlight, setShowAddFlight] = useState(false);
@@ -277,7 +288,7 @@ export function TripDetailClient({
             type="button"
             data-testid="quick-upload-pdf-btn"
             onClick={openQuickPdfUpload}
-            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
             Enviar PDF
@@ -303,73 +314,80 @@ export function TripDetailClient({
         </div>
       ) : null}
 
-      {/* Crisp compact trip header — essential title + dates only */}
-      <section className="vitrip-card mt-2 rounded-2xl p-5 sm:p-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
-          {trip.title}
-        </h1>
-        <p className="mt-1 text-sm font-medium text-[var(--vitrip-accent-ink)] tabular-nums">
-          {trip.destination}
-          {trip.country ? `, ${trip.country}` : ""} ·{" "}
-          {formatTripDateRange(trip.startDate, trip.endDate)}
-        </p>
-        {trip.notes ? (
-          <details className="vitrip-disclosure group mt-2">
-            <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-medium text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
-              <span>Notas da viagem</span>
-              <ChevronDown
-                className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"
-                aria-hidden="true"
-              />
-            </summary>
-            <p className="mt-1 max-w-2xl text-sm text-[var(--vitrip-muted)]">
-              {trip.notes}
-            </p>
-          </details>
-        ) : null}
-      </section>
+      <div className="mt-2">
+        <TripHeroBanner
+          title={trip.title}
+          destination={trip.destination}
+          country={trip.country}
+          startDate={trip.startDate}
+          endDate={trip.endDate}
+          notes={trip.notes}
+          metrics={(() => {
+            const duration = computeTripDurationDays(
+              trip.startDate,
+              trip.endDate
+            );
+            const selectedHotels = trip.hotelOptions.filter(
+              (h) => h.isSelected
+            ).length;
+            const totalAttractions = effectiveDays.reduce(
+              (sum, d) => sum + d.attractions.length,
+              0
+            );
+            const fourthMetric = tripWeather?.dailyForecast?.[0]
+              ? {
+                  label: "Clima previsto",
+                  value: `${Math.round(tripWeather.dailyForecast[0].tempMin)}–${Math.round(tripWeather.dailyForecast[0].tempMax)}°C`,
+                }
+              : {
+                  label: "Carteira",
+                  value:
+                    trip.flights.length > 0
+                      ? `${trip.flights.length} ${trip.flights.length === 1 ? "voo" : "voos"}`
+                      : `${linkedTravelers.length} ${linkedTravelers.length === 1 ? "viajante" : "viajantes"}`,
+                };
+            return [
+              {
+                label: "Duração",
+                value: duration ? `${duration} dias` : "A definir",
+              },
+              {
+                label: "Hospedagem",
+                value:
+                  selectedHotels > 0
+                    ? `${selectedHotels} ${selectedHotels === 1 ? "hotel principal" : "hotéis principais"}`
+                    : trip.hotelOptions.length > 0
+                      ? `${trip.hotelOptions.length} em cotação`
+                      : "Sem hotel ainda",
+              },
+              {
+                label: "Roteiro",
+                value:
+                  effectiveDays.length > 0
+                    ? `${effectiveDays.length} ${effectiveDays.length === 1 ? "dia" : "dias"} · ${totalAttractions} paradas`
+                    : "Ainda não gerado",
+              },
+              fourthMetric,
+            ];
+          })()}
+        />
+      </div>
 
-      {/* Clean horizontal underline tabs — synced with URL ?tab=... */}
-      <nav
-        aria-label="Seções da viagem"
-        role="tablist"
-        className="vitrip-tabs-scroll mt-5 flex gap-1 border-b border-[var(--vitrip-border)]"
-      >
-        {(
-          [
-            { id: "summary", label: "Resumo", count: null },
-            { id: "wallet", label: "Carteira", count: null },
-            { id: "hotels", label: "Hotéis", count: trip.hotelOptions.length },
-            { id: "map", label: "Mapa & Roteiro", count: effectiveDays.length },
-            { id: "travelers", label: "Viajantes", count: linkedTravelers.length },
-            { id: "ai", label: "IA & Docs", count: documents.length + alerts.length },
-            { id: "settings", label: "Editar", count: null },
-          ] as const
-        ).map(({ id, label, count }) => {
-          const active = tab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(id)}
-              className={`vitrip-press inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 border-b-2 px-3.5 text-sm font-semibold ${
-                active
-                  ? "border-[var(--vitrip-accent-ink)] text-[var(--vitrip-accent-ink)]"
-                  : "border-transparent text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
-              }`}
-            >
-              <span>{label}</span>
-              {count !== null && count > 0 ? (
-                <span className="rounded-full bg-[var(--vitrip-surface-subtle)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)] tabular-nums">
-                  {count}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
+      <TripTabs
+        ariaLabel="Seções da viagem"
+        idPrefix="trip-tab"
+        activeTab={tab}
+        onSelect={setTab}
+        items={[
+          { id: "summary", label: "Resumo" },
+          { id: "wallet", label: "Carteira" },
+          { id: "hotels", label: "Hotéis", count: trip.hotelOptions.length },
+          { id: "map", label: "Mapa & Roteiro", count: effectiveDays.length },
+          { id: "travelers", label: "Viajantes", count: linkedTravelers.length },
+          { id: "ai", label: "IA & Docs", count: documents.length + alerts.length },
+          { id: "settings", label: "Editar" },
+        ]}
+      />
 
       {uploadNotice ? (
         <div
@@ -399,7 +417,12 @@ export function TripDetailClient({
         </div>
       ) : null}
 
-      <div className="mt-6">
+      <div
+        role="tabpanel"
+        id={`trip-tab-panel-${tab}`}
+        aria-labelledby={`trip-tab-${tab}`}
+        className="mt-6"
+      >
         {tab === "summary" ? (
           <TripSummaryTab
             destination={trip.destination}
@@ -439,7 +462,7 @@ export function TripDetailClient({
                 <button
                   type="button"
                   onClick={() => setShowAddFlight((v) => !v)}
-                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0066CC] px-4 text-xs font-semibold text-white hover:bg-[#004FA3]"
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   {showAddFlight ? "Fechar" : "Novo voo"}
@@ -499,9 +522,12 @@ export function TripDetailClient({
                         id="flight-dep-airport"
                         name="departureAirport"
                         required
+                        maxLength={3}
+                        pattern="[A-Za-z]{3}"
+                        title="Código IATA de 3 letras (ex.: GRU)"
                         autoComplete="off"
                         spellCheck={false}
-                        placeholder="Ex.: GRU…"
+                        placeholder="Ex.: GRU"
                         className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
                       />
                     </div>
@@ -513,9 +539,12 @@ export function TripDetailClient({
                         id="flight-arr-airport"
                         name="arrivalAirport"
                         required
+                        maxLength={3}
+                        pattern="[A-Za-z]{3}"
+                        title="Código IATA de 3 letras (ex.: LIS)"
                         autoComplete="off"
                         spellCheck={false}
-                        placeholder="Ex.: LIS…"
+                        placeholder="Ex.: LIS"
                         className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
                       />
                     </div>
@@ -578,7 +607,7 @@ export function TripDetailClient({
                     type="submit"
                     disabled={flightFormPending}
                     aria-busy={flightFormPending}
-                    className="vitrip-press min-h-11 rounded-xl bg-[#0066CC] px-5 text-sm font-semibold text-white hover:bg-[#004FA3] disabled:opacity-60"
+                    className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
                   >
                     {flightFormPending ? "Salvando…" : "Salvar voo"}
                   </button>
