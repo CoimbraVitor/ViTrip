@@ -5,7 +5,7 @@ Use este checklist antes de conectar o repositório à Netlify e publicar em pro
 ---
 
 ## 1. Pré-requisitos no Supabase (Produção)
-- [ ] Todas as 4 migrations aplicadas em ordem no projeto Supabase (`vposrdiuzpqubinjvcra`):
+- [ ] Todas as 4 migrations aplicadas em ordem no projeto Supabase (`<SEU_PROJECT_REF>`):
   1. `202612060001_phase1_foundation.sql`
   2. `202612060002_phase2_personas_map_dining.sql`
   3. `202612060003_phase3_ai_rag_pgvector.sql`
