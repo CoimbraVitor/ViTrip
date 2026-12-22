@@ -58,3 +58,11 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Local AI agent tooling & session continuity logs
+CONTINUITY.md
+.agent/
+.agents/
+.claude/
+.codex/
+.impeccable/
