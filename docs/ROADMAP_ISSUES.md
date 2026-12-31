@@ -13,7 +13,7 @@
   - Portões técnicos: `npm run arch:check`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` e `scripts/verify-vitrip.mjs` (`MOCK_AI=true`, mobile `390×844` e desktop `1280×800`, Light e Dark).
   - **Skill `zero-lero` (`.agents/skills/zero-lero/SKILL.md`):** revisar toda copy em pt-BR (UI, labels, erros, prompts e docs) antes de fechar qualquer Issue. Sem travessões artificiais, sem contrastes binários, sem gerúndios vazios e pontuação >= 35/50.
   - Nunca usar `next/font/google` (quebra na Vercel com Next 15.5.29; manter `next/font/local`).
-  - Zero menção a "portfólio" na seção do criador; zero jargão "PNG" na interface do Passaporte.
+  - Zero menção a "portfólio" na seção do criador; zero jargão "PNG" na interface do Passaporte; **zero emojis** (`👋`, `⭐`, `✨`, `🚀`, etc.) em toda a UI e textos do app.
   - Zero dados inventados: sem preços fictícios de transporte ou locais sem confirmação.
 
 ---
