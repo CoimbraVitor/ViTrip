@@ -9,8 +9,9 @@
 - **Direção Visual:** Proposta A — **Sol & Terracota** (`DESIGN.md`, fontes self-hosted `Rubik` + `Plus Jakarta Sans` + `Spline Sans Mono` em `src/app/fonts/*.woff2`).
 - **Mascote / Logo Oficial:** **Pino** (`screens/mascote-e-logo/MascoteConcepts.html` · `node_4668215425779077738`).
 - **Stack Mantida (R$ 0):** Next.js 15 App Router na **Vercel** (`netlify.toml` preservado) + **Supabase** (Postgres, Auth, Storage, `pgvector`, RLS estrito). Sem migração para Cloudflare neste ciclo.
-- **Regras Obrigatórias:**
+- **Regras Obrigatórias (aplicadas em TODAS as Issues):**
   - `npm run arch:check`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` e `scripts/verify-vitrip.mjs` (`MOCK_AI=true`, mobile `390×844` + desktop `1280×800`, Light + Dark).
+  - **Skill `zero-lero` (`.agents/skills/zero-lero/SKILL.md`):** revisar toda copy em pt-BR (UI, botões, estados vazios, erros, prompts e docs) antes de concluir qualquer Issue. Sem travessões artificiais, sem contrastes binários, sem gerúndios vazios e pontuação >= 35/50.
   - Nunca usar `next/font/google` (quebra na Vercel com Next 15.5.29 — manter `next/font/local`).
   - Zero menção a "portfólio" na seção do criador (tom profissional, focado no produto).
   - Zero jargão técnico ("PNG") na interface do Passaporte/Stories (usar `"Compartilhar"`, `"Postar nos Stories"`, `"Postar no Instagram"`, `"Salvar"`).
