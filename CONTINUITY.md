@@ -6,9 +6,9 @@ Documento vivo de estado do projeto, decisões arquiteturais, controle de fases 
 
 ## Estado Atual
 
-- **Fase Atual:** Todas as 4 Fases (`v0.1.0` a `v0.4.0`) concluídas + IA sob demanda (Gerador de Roteiro + Revalidação 3 Pilares com Open-Meteo + Indicador de Status/Consumo de IA + Idempotência), Menu Lateral Mobile (`createPortal`), Mapa Dark Mode sem tela preta e Origem GPS/Hotel publicados em produção (`https://vitrip-app.netlify.app`).
+- **Fase Atual:** Rebrand **Proposta A ("Sol & Terracota")** implementado e verificado no local `main` (`ea28f91`). Próxima onda de produto organizada e pré-aprovada no Stitch (`projects/4347710117535480192`) e mapeada em 7 Issues autocontidas em [`docs/ROADMAP_ISSUES.md`](./docs/ROADMAP_ISSUES.md) (Pino + Landing Pública, Mapa CartoDB + Seletor Ícone+Rótulo, Download de PDF + 5 MB/`%PDF-`, Autocomplete em todos os formulários, BYOK Multi-IA + Fallback, Passaporte + Postar no Instagram).
 - **Última Tag:** `v0.4.0`
-- **Bloqueios / Aguardando:** Nenhum.
+- **Bloqueios / Aguardando:** Pré-aprovação final das telas ajustadas no Stitch (`05`, `06`, `07`, `08`) e criação opcional das Issues no GitHub antes de iniciar a implementação da Issue #1.
 
 ---
 
