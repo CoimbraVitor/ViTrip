@@ -6,9 +6,9 @@ Documento vivo de estado do projeto, decisões arquiteturais, controle de fases 
 
 ## Estado Atual
 
-- **Fase Atual:** Rebrand **Proposta A ("Sol & Terracota")** implementado e verificado no local `main` (`ea28f91`). Próxima onda de produto organizada e pré-aprovada no Stitch (`projects/4347710117535480192`) e mapeada em 7 Issues autocontidas em [`docs/ROADMAP_ISSUES.md`](./docs/ROADMAP_ISSUES.md) (Pino + Landing Pública, Mapa CartoDB + Seletor Ícone+Rótulo, Download de PDF + 5 MB/`%PDF-`, Autocomplete em todos os formulários, BYOK Multi-IA + Fallback, Passaporte + Postar no Instagram).
+- **Fase Atual:** Rebrand **Proposta A ("Sol & Terracota")** implementado e verificado no local `main` (`ea28f91`). Próxima onda de produto desenhada no Stitch (`projects/4347710117535480192`, telas `00` a `09`) e mapeada em **8 Issues autocontidas** em [`docs/ROADMAP_ISSUES.md`](./docs/ROADMAP_ISSUES.md) e no GitHub (`CoimbraVitor/ViTrip`): Pino + Landing Pública, Mapa CartoDB + Seletor Ícone+Rótulo, Download de PDF + 5 MB/`%PDF-`, Perfil desta Viagem (substituindo `Viajantes` global + Barra Mobile 4 Abas), Autocomplete em todos os formulários, BYOK Multi-IA + Fallback, Passaporte + Sticker Transparente estilo Strava e QA/Deploy.
 - **Última Tag:** `v0.4.0`
-- **Bloqueios / Aguardando:** Pré-aprovação final das telas ajustadas no Stitch (`05`, `06`, `07`, `08`) e criação opcional das Issues no GitHub antes de iniciar a implementação da Issue #1.
+- **Bloqueios / Aguardando:** Pré-aprovação final das telas `07`, `08` (stickers transparentes Strava) e `09` (Perfil desta Viagem) no Stitch antes de iniciar a implementação da Issue #1.
 
 ---
 
