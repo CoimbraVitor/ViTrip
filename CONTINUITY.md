@@ -6,7 +6,7 @@ Documento vivo de estado do projeto, decisões arquiteturais, controle de fases 
 
 ## Estado Atual
 
-- **Fase Atual:** Rebrand **Proposta A ("Sol & Terracota")** implementado e verificado no local `main` (`ea28f91`). Toda a Onda 4 está unificada e pré-aprovada no Stitch (`projects/4347710117535480192`, telas `00` a `13`), com a skill `zero-lero` instalada e **10 Issues sincronizadas** no GitHub (`CoimbraVitor/ViTrip`, `#1` a `#10`) e em [`docs/ROADMAP_ISSUES.md`](./docs/ROADMAP_ISSUES.md).
+- **Fase Atual:** Rebrand **Proposta A ("Sol & Terracota")** implementado e verificado no local `main` (`ea28f91`). Toda a Onda 4 está unificada e pré-aprovada no Stitch (`projects/4347710117535480192`, telas `00` a `13`), com as skills `zero-lero` e `vitrip-taste-guard` ativas e **11 Issues sincronizadas** no GitHub (`CoimbraVitor/ViTrip`, `#1` a `#11`) e em [`docs/ROADMAP_ISSUES.md`](./docs/ROADMAP_ISSUES.md).
 - **Última Tag:** `v0.4.0`
 - **Bloqueios / Aguardando:** Validação da Tela `13` (Nova Viagem Multi-Destino / Eurotrip) e sinal verde para iniciar a implementação pela Issue #1.
 

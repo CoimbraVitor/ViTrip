@@ -1,6 +1,6 @@
 # ViTrip | Roadmap e Backlog de Issues (Onda 4)
 
-> Documento vivo de handoff e planejamento, espelhado 1:1 nas 10 GitHub Issues abertas em `CoimbraVitor/ViTrip`.
+> Documento vivo de handoff e planejamento, espelhado 1:1 nas 11 GitHub Issues abertas em `CoimbraVitor/ViTrip`.
 > Qualquer conversa ou agente novo pode ler este arquivo e o `CONTINUITY.md` para executar qualquer Issue com contexto completo.
 
 ## Referências Globais
@@ -46,3 +46,5 @@
    - Tela Stitch `11`: Clássicos obrigatórios via Wikidata/Wikipedia + cache Supabase, busca Wikipedia/Wikidata por interesse (ex.: *Freud Museum* para Psicologia), correção do corte da seção `Comer` no Wikivoyage, remoção do ruído aleatório do OSM, busca web real por provedor, Porteiro de Existência pós-geração, consciência de dia da semana, `trip_legs`, **Golden Evals** (`npm run eval:itinerary`) e tela de carregamento editorial do Pino.
 10. **[#10](https://github.com/CoimbraVitor/ViTrip/issues/10) — Aba `Essenciais` da Viagem (Avisos Descartáveis, Lista de Mala, Reservas e Trajetos OSRM):**
     - Tela Stitch `12`: Catálogo estático verificado de países (`country-essentials.ts`) + clima Open-Meteo na faixa descartável (`Marcar como lido` apaga bolinha da aba), **Lista de Mala** em 1º lugar (filtros, marcar, adicionar e excluir), **Reservar antes** (marcar, adicionar e excluir) e **Trajetos da viagem** reais via OSRM a partir de `trip_legs` + Voos/Hotéis da Carteira com links para Google Maps e Rome2Rio.
+11. **[#11](https://github.com/CoimbraVitor/ViTrip/issues/11) — SEO Técnico, Open Graph, iOS PWA Fix e Páginas Legais (Privacidade LGPD e Termos):**
+    - Metadados completos (`metadataBase`, canonical, Open Graph `1200×630` com Pino, `robots.ts`, `sitemap.ts`, JSON-LD `WebApplication`), correção do `apple-touch-icon.png` real `180×180` para Safari/iOS e páginas públicas `/privacidade` (LGPD, sem banner chato de cookies pois só usa sessão Auth) e `/termos` ligadas no rodapé da Landing e no `/login`.
