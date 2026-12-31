@@ -17,9 +17,9 @@ interface TripTabsProps<T extends string> {
 }
 
 /**
- * Accessible horizontal underline tab bar implementing WAI-ARIA Tabs:
+ * Accessible horizontal pill tab bar (Proposta A — Sol & Terracota) implementing WAI-ARIA Tabs:
  * roving tabindex, ArrowLeft/ArrowRight/Home/End keyboard navigation,
- * and a right-edge fade cue on horizontal overflow.
+ * and a subtle right-edge fade cue on horizontal overflow.
  */
 export function TripTabs<T extends string>({
   ariaLabel,
@@ -51,11 +51,11 @@ export function TripTabs<T extends string>({
   }
 
   return (
-    <div className="relative mt-5">
+    <div className="relative mt-4">
       <nav
         aria-label={ariaLabel}
         role="tablist"
-        className="vitrip-tabs-scroll flex gap-1 border-b border-[var(--vitrip-border)] pr-8"
+        className="vitrip-tabs-scroll flex gap-1.5 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] p-1 pr-6"
       >
         {items.map((item, idx) => {
           const active = activeTab === item.id;
@@ -73,15 +73,21 @@ export function TripTabs<T extends string>({
               aria-controls={`${idPrefix}-panel-${item.id}`}
               onClick={() => onSelect(item.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`vitrip-press inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 border-b-2 px-3.5 text-sm font-semibold transition-colors ${
+              className={`vitrip-press vitrip-tab-slide inline-flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-xs font-bold sm:text-sm ${
                 active
-                  ? "border-[var(--vitrip-accent-ink)] text-[var(--vitrip-accent-ink)]"
-                  : "border-transparent text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
+                  ? "bg-[var(--vitrip-accent)] text-white shadow-sm"
+                  : "text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface)]/70 hover:text-[var(--vitrip-text)]"
               }`}
             >
               <span>{item.label}</span>
               {typeof item.count === "number" && item.count > 0 ? (
-                <span className="rounded-full bg-[var(--vitrip-surface-subtle)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)] tabular-nums">
+                <span
+                  className={`font-mono-spec rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-[var(--vitrip-surface)] text-[var(--vitrip-muted)]"
+                  }`}
+                >
                   {item.count}
                 </span>
               ) : null}
@@ -92,7 +98,7 @@ export function TripTabs<T extends string>({
       {/* Subtle right-edge scroll cue on mobile when tabs overflow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--vitrip-bg)] to-transparent md:hidden"
+        className="pointer-events-none absolute inset-y-1 right-1 w-7 rounded-r-full bg-gradient-to-l from-[var(--vitrip-surface-low)] to-transparent md:hidden"
       />
     </div>
   );

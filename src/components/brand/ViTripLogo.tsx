@@ -1,35 +1,42 @@
 export function ViTripMark({
-  className = "h-8 w-8",
+  className = "h-9 w-9",
 }: {
   className?: string;
 }) {
   return (
-    <svg
-      viewBox="0 0 36 36"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-[11px] bg-[#B12400] shadow-sm dark:bg-[#FD5832] ${className}`}
       aria-hidden="true"
     >
-      <rect width="36" height="36" rx="10" fill="#B84A27" />
-      {/* Geometric V monogram whose ascending stroke suggests a flight/route fold */}
-      <path
-        d="M9.5 11.25L16.35 25.5C16.82 26.48 18.2 26.5 18.7 25.54L26.6 10.6"
-        stroke="#FFFFFF"
-        strokeWidth="3.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Subtle cross-route fold bar forming an understated VT geometry */}
-      <path
-        d="M21.4 10.6H26.8"
-        stroke="#FCD5C5"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      {/* Destination waypoint dot in negative space */}
-      <circle cx="17.8" cy="13.2" r="2.1" fill="#FFFFFF" />
-    </svg>
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="h-[62%] w-[62%]"
+      >
+        {/* Símbolo Rota-V (Proposta A — Sol & Terracota) */}
+        <path
+          d="M5.5 7.5L13.6 25.5C14.5 27.5 17.5 27.5 18.4 25.5L26.5 7.5"
+          className="stroke-white dark:stroke-[#280300]"
+          strokeWidth="3.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M11 7.5L16 18.5L21 7.5"
+          className="stroke-[#FFB4A3] dark:stroke-[#742412]"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle
+          cx="25.5"
+          cy="7.5"
+          r="2.6"
+          className="fill-[#FFDAD2] dark:fill-white"
+        />
+      </svg>
+    </span>
   );
 }
 
@@ -42,17 +49,17 @@ export function ViTripWordmark({
 }) {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <ViTripMark className={size === "lg" ? "h-10 w-10" : "h-8 w-8"} />
+      <ViTripMark className={size === "lg" ? "h-11 w-11 rounded-[14px]" : "h-9 w-9"} />
       <span className="flex flex-col leading-none">
         <span
-          className={`font-semibold tracking-tight text-[var(--vitrip-text)] ${
-            size === "lg" ? "text-2xl" : "text-base"
+          className={`font-display font-bold tracking-tight text-[var(--vitrip-text)] ${
+            size === "lg" ? "text-[26px]" : "text-[18px]"
           }`}
         >
           Vi<span className="text-[var(--vitrip-accent-ink)]">Trip</span>
         </span>
         {subtitle ? (
-          <span className="mt-0.5 text-[11px] font-medium text-[var(--vitrip-muted)]">
+          <span className="mt-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)]">
             {subtitle}
           </span>
         ) : null}

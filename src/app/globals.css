@@ -2,73 +2,139 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ============================================================================
+ * ViTrip Design System — Proposta A: Sol & Terracota (WCAG AA Outdoor)
+ * Hybrid Airbnb (spatial map + bottom sheet) + GetYourGuide (editorial photo-first)
+ * ============================================================================ */
 :root {
-  --vitrip-bg: #faf7f2;
-  --vitrip-surface: #fffdf9;
-  --vitrip-surface-subtle: #efe9df;
-  --vitrip-surface-tint: #f5f0e7;
-  --vitrip-hero-tint: #f4e4d8;
-  --vitrip-glass: rgba(250, 247, 242, 0.86);
-  --vitrip-glass-strong: rgba(255, 253, 249, 0.94);
-  --vitrip-border: rgba(44, 34, 24, 0.12);
-  --vitrip-border-strong: rgba(44, 34, 24, 0.22);
-  --vitrip-divider: rgba(44, 34, 24, 0.08);
-  --vitrip-text: #1c1917;
-  --vitrip-muted: #5c554e;
-  --vitrip-accent: #b84a27;
-  --vitrip-accent-hover: #993a1c;
-  --vitrip-accent-ink: #a23f1f;
-  --vitrip-accent-soft: rgba(184, 74, 39, 0.11);
-  --vitrip-secondary: #2d5a4c;
-  --vitrip-secondary-soft: rgba(45, 90, 76, 0.11);
-  --vitrip-warning: #a64b00;
-  --vitrip-warning-bg: #fff5eb;
-  --vitrip-warning-border: rgba(166, 75, 0, 0.26);
-  --vitrip-danger: #b91c2c;
-  --vitrip-danger-solid: #b91c2c;
-  --vitrip-danger-solid-hover: #991522;
-  --vitrip-danger-bg: #fef2f2;
-  --vitrip-danger-border: rgba(185, 28, 44, 0.26);
-  --vitrip-success: #1f6b4e;
-  --vitrip-success-bg: #edf7f2;
-  --vitrip-success-border: rgba(31, 107, 78, 0.24);
-  --vitrip-curiosity-bg: #f6efe6;
-  --vitrip-curiosity-border: rgba(184, 74, 39, 0.22);
+  /* Core Surfaces */
+  --vitrip-bg: #fff8f6;
+  --vitrip-surface: #ffffff;
+  --vitrip-surface-low: #fff0ed;
+  --vitrip-surface-subtle: #ffe9e4;
+  --vitrip-surface-high: #ffe2db;
+  --vitrip-surface-tint: #fff0ed;
+  --vitrip-hero-tint: #ffe2db;
+  --vitrip-glass: rgba(255, 248, 246, 0.88);
+  --vitrip-glass-strong: rgba(255, 255, 255, 0.94);
+
+  /* Borders & Dividers */
+  --vitrip-border: #e4beb6;
+  --vitrip-border-strong: rgba(143, 112, 105, 0.45);
+  --vitrip-divider: rgba(228, 190, 182, 0.6);
+
+  /* Ink & Hierarchy */
+  --vitrip-text: #271814;
+  --vitrip-muted: #5b403a;
+  --vitrip-outline: #8f7069;
+
+  /* Brand Primary (Terracota Solar) & Tertiary (Azul Atlântico) */
+  --vitrip-accent: #b12400;
+  --vitrip-accent-bright: #fd5832;
+  --vitrip-accent-hover: #961e00;
+  --vitrip-accent-container: #d63c18;
+  --vitrip-accent-ink: #b12400;
+  --vitrip-accent-soft: #ffede9;
+  --vitrip-secondary: #005f9d;
+  --vitrip-secondary-soft: #e0f2fe;
+
+  /* Semantic Feedback */
+  --vitrip-warning: #92400e;
+  --vitrip-warning-bg: #fef3c7;
+  --vitrip-warning-border: rgba(146, 64, 14, 0.28);
+  --vitrip-danger: #ba1a1a;
+  --vitrip-danger-solid: #ba1a1a;
+  --vitrip-danger-solid-hover: #93000a;
+  --vitrip-danger-bg: #ffede9;
+  --vitrip-danger-border: rgba(186, 26, 26, 0.28);
+  --vitrip-success: #0f766e;
+  --vitrip-success-bg: #ccfbf1;
+  --vitrip-success-border: rgba(15, 118, 110, 0.26);
+  --vitrip-curiosity-bg: #fff0ed;
+  --vitrip-curiosity-border: #e4beb6;
+
+  /* 4-Tier Dining Badges (Proposta A) */
+  --vitrip-badge-economico-bg: #ccfbf1;
+  --vitrip-badge-economico-fg: #0f766e;
+  --vitrip-badge-custo-bg: #e0f2fe;
+  --vitrip-badge-custo-fg: #005f9d;
+  --vitrip-badge-indispensavel-bg: #ffede9;
+  --vitrip-badge-indispensavel-fg: #b12400;
+  --vitrip-badge-especial-bg: #fef3c7;
+  --vitrip-badge-especial-fg: #92400e;
+
+  /* Elevation */
+  --vitrip-shadow-card: 0 4px 16px rgba(39, 24, 20, 0.06);
+  --vitrip-shadow-float: 0 8px 24px rgba(39, 24, 20, 0.12);
+  --vitrip-shadow-sheet: 0 -10px 30px rgba(39, 24, 20, 0.12);
+
+  /* Motion Curves */
+  --vitrip-ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --vitrip-ease-tab: cubic-bezier(0.32, 0.72, 0, 1);
   --vitrip-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  --vitrip-bg: #121110;
-  --vitrip-surface: #1c1a17;
-  --vitrip-surface-subtle: #272420;
-  --vitrip-surface-tint: #211e1a;
-  --vitrip-hero-tint: #2d221c;
-  --vitrip-glass: rgba(24, 22, 19, 0.86);
-  --vitrip-glass-strong: rgba(28, 26, 23, 0.94);
-  --vitrip-border: rgba(244, 239, 232, 0.12);
-  --vitrip-border-strong: rgba(244, 239, 232, 0.22);
-  --vitrip-divider: rgba(244, 239, 232, 0.08);
-  --vitrip-text: #f4efe8;
-  --vitrip-muted: #b3aaa0;
-  --vitrip-accent: #b84a27;
-  --vitrip-accent-hover: #c04d28;
-  --vitrip-accent-ink: #f08a64;
-  --vitrip-accent-soft: rgba(240, 138, 100, 0.16);
-  --vitrip-secondary: #6db59f;
-  --vitrip-secondary-soft: rgba(109, 181, 159, 0.15);
-  --vitrip-warning: #fbb35b;
-  --vitrip-warning-bg: rgba(251, 179, 91, 0.13);
-  --vitrip-warning-border: rgba(251, 179, 91, 0.3);
-  --vitrip-danger: #ff8585;
-  --vitrip-danger-solid: #b91c2c;
-  --vitrip-danger-solid-hover: #991522;
-  --vitrip-danger-bg: rgba(255, 100, 90, 0.14);
-  --vitrip-danger-border: rgba(255, 133, 133, 0.32);
-  --vitrip-success: #63d4a3;
-  --vitrip-success-bg: rgba(99, 212, 163, 0.12);
-  --vitrip-success-border: rgba(99, 212, 163, 0.28);
-  --vitrip-curiosity-bg: #26201a;
-  --vitrip-curiosity-border: rgba(240, 138, 100, 0.26);
+  /* Core Surfaces */
+  --vitrip-bg: #1e100c;
+  --vitrip-surface: #271814;
+  --vitrip-surface-low: #271814;
+  --vitrip-surface-subtle: #2b1c18;
+  --vitrip-surface-high: #372622;
+  --vitrip-surface-tint: #2b1c18;
+  --vitrip-hero-tint: #372622;
+  --vitrip-glass: rgba(30, 16, 12, 0.88);
+  --vitrip-glass-strong: rgba(39, 24, 20, 0.94);
+
+  /* Borders & Dividers */
+  --vitrip-border: #5b403a;
+  --vitrip-border-strong: rgba(171, 137, 129, 0.42);
+  --vitrip-divider: rgba(91, 64, 58, 0.55);
+
+  /* Ink & Hierarchy */
+  --vitrip-text: #f9dcd6;
+  --vitrip-muted: #e4beb6;
+  --vitrip-outline: #ab8981;
+
+  /* Brand Primary & Tertiary */
+  --vitrip-accent: #d63c18;
+  --vitrip-accent-bright: #fd5832;
+  --vitrip-accent-hover: #fd5832;
+  --vitrip-accent-container: #fd5832;
+  --vitrip-accent-ink: #ffb4a3;
+  --vitrip-accent-soft: rgba(253, 88, 50, 0.18);
+  --vitrip-secondary: #9ccaff;
+  --vitrip-secondary-soft: rgba(51, 149, 231, 0.18);
+
+  /* Semantic Feedback */
+  --vitrip-warning: #fcd34d;
+  --vitrip-warning-bg: rgba(245, 158, 11, 0.15);
+  --vitrip-warning-border: rgba(252, 211, 77, 0.32);
+  --vitrip-danger: #ffb4ab;
+  --vitrip-danger-solid: #ba1a1a;
+  --vitrip-danger-solid-hover: #93000a;
+  --vitrip-danger-bg: rgba(255, 180, 171, 0.14);
+  --vitrip-danger-border: rgba(255, 180, 171, 0.34);
+  --vitrip-success: #5eead4;
+  --vitrip-success-bg: rgba(20, 184, 166, 0.16);
+  --vitrip-success-border: rgba(94, 234, 212, 0.3);
+  --vitrip-curiosity-bg: #2b1c18;
+  --vitrip-curiosity-border: rgba(255, 180, 163, 0.28);
+
+  /* 4-Tier Dining Badges (Dark Mode WCAG AA) */
+  --vitrip-badge-economico-bg: rgba(20, 184, 166, 0.18);
+  --vitrip-badge-economico-fg: #5eead4;
+  --vitrip-badge-custo-bg: rgba(56, 189, 248, 0.18);
+  --vitrip-badge-custo-fg: #9ccaff;
+  --vitrip-badge-indispensavel-bg: rgba(253, 88, 50, 0.22);
+  --vitrip-badge-indispensavel-fg: #ffb4a3;
+  --vitrip-badge-especial-bg: rgba(245, 158, 11, 0.2);
+  --vitrip-badge-especial-fg: #fcd34d;
+
+  /* Elevation */
+  --vitrip-shadow-card: 0 4px 18px rgba(0, 0, 0, 0.32);
+  --vitrip-shadow-float: 0 10px 28px rgba(0, 0, 0, 0.44);
+  --vitrip-shadow-sheet: 0 -10px 32px rgba(0, 0, 0, 0.5);
 }
 
 @layer base {
@@ -100,8 +166,8 @@
 
   h1,
   h2 {
-    font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
-    font-optical-sizing: auto;
+    font-family: var(--font-display), var(--font-sans), ui-sans-serif, system-ui,
+      sans-serif;
     text-wrap: balance;
     letter-spacing: -0.02em;
     scroll-margin-top: 84px;
@@ -152,46 +218,72 @@
 }
 
 @layer components {
+  .font-display,
   .font-editorial {
-    font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
-    font-optical-sizing: auto;
+    font-family: var(--font-display), var(--font-sans), ui-sans-serif, system-ui,
+      sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-spec {
+    font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
   }
 
   .vitrip-card {
     background-color: var(--vitrip-surface);
     border: 1px solid var(--vitrip-border);
+    box-shadow: var(--vitrip-shadow-card);
   }
 
   .vitrip-hero-surface {
     background: linear-gradient(
-      135deg,
+      145deg,
       var(--vitrip-surface) 0%,
-      var(--vitrip-surface-tint) 62%,
+      var(--vitrip-surface-low) 58%,
       var(--vitrip-hero-tint) 100%
     );
   }
 
   .vitrip-input {
     background-color: var(--vitrip-surface);
-    border: 1px solid var(--vitrip-border-strong);
+    border: 1px solid var(--vitrip-border);
     color: var(--vitrip-text);
   }
 
   .vitrip-input::placeholder {
     color: var(--vitrip-muted);
-    opacity: 0.85;
+    opacity: 0.78;
   }
 
   .vitrip-glass {
     background-color: var(--vitrip-glass);
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
   }
 
   .vitrip-glass-strong {
     background-color: var(--vitrip-glass-strong);
-    backdrop-filter: blur(22px) saturate(160%);
-    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+  }
+
+  /* 4-Tier Dining Badges */
+  .vitrip-badge-economico {
+    background-color: var(--vitrip-badge-economico-bg);
+    color: var(--vitrip-badge-economico-fg);
+  }
+  .vitrip-badge-custo {
+    background-color: var(--vitrip-badge-custo-bg);
+    color: var(--vitrip-badge-custo-fg);
+  }
+  .vitrip-badge-indispensavel {
+    background-color: var(--vitrip-badge-indispensavel-bg);
+    color: var(--vitrip-badge-indispensavel-fg);
+  }
+  .vitrip-badge-especial {
+    background-color: var(--vitrip-badge-especial-bg);
+    color: var(--vitrip-badge-especial-fg);
   }
 
   @media (prefers-reduced-transparency: reduce) {
@@ -204,20 +296,32 @@
   }
 }
 
+/* Native-App Tactile Motion (GPU-only transform + opacity) */
 .vitrip-press {
   transition-property: transform, background-color, border-color, color, opacity;
-  transition-duration: 180ms;
-  transition-timing-function: var(--vitrip-ease-fluid);
+  transition-duration: 120ms;
+  transition-timing-function: var(--vitrip-ease-press);
 }
 
 .vitrip-press:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
+}
+
+.vitrip-tab-slide {
+  transition-property: transform, background-color, color;
+  transition-duration: 240ms;
+  transition-timing-function: var(--vitrip-ease-tab);
+}
+
+.vitrip-sheet-spring {
+  transition: transform 380ms var(--vitrip-ease-fluid);
+  will-change: transform;
 }
 
 @keyframes vitrip-sheet-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(14px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -226,29 +330,76 @@
 }
 
 .vitrip-sheet-enter {
-  animation: vitrip-sheet-in 220ms var(--vitrip-ease-fluid) both;
+  animation: vitrip-sheet-in 260ms var(--vitrip-ease-fluid) both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .vitrip-press {
-    transition-duration: 0ms;
+@keyframes vitrip-modal-up {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
   }
-  .vitrip-press:active {
-    transform: none;
-  }
-  .vitrip-sheet-enter {
-    animation: none;
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-.vitrip-tabs-scroll {
+.vitrip-modal-up {
+  animation: vitrip-modal-up 300ms var(--vitrip-ease-fluid) both;
+}
+
+@keyframes vitrip-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.vitrip-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--vitrip-surface-subtle);
+}
+
+.vitrip-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.4) 50%,
+    transparent 100%
+  );
+  animation: vitrip-shimmer 1.6s linear infinite;
+}
+
+.dark .vitrip-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 180, 163, 0.14) 50%,
+    transparent 100%
+  );
+}
+
+/* Horizontal Snap Carousel (Airbnb + GetYourGuide peek) */
+.vitrip-tabs-scroll,
+.vitrip-snap-carousel {
   overflow-x: auto;
-  scroll-snap-type: x proximity;
+  scroll-snap-type: x mandatory;
   scroll-padding-inline: 16px;
   scrollbar-width: none;
 }
 
-.vitrip-tabs-scroll::-webkit-scrollbar {
+.vitrip-tabs-scroll {
+  scroll-snap-type: x proximity;
+}
+
+.vitrip-tabs-scroll::-webkit-scrollbar,
+.vitrip-snap-carousel::-webkit-scrollbar {
   display: none;
 }
 
@@ -260,25 +411,24 @@ details.vitrip-disclosure > summary::-webkit-details-marker {
   display: none;
 }
 
-/* Editorial Cartographic Leaflet surface polish (Light + Dark) */
+/* Warm Editorial Cartographic Leaflet surface polish (Light + Dark) */
 .vitrip-leaflet-shell .leaflet-container {
-  background: #f2ece2;
+  background: #fff0ed;
   font-family: inherit;
 }
 
 .vitrip-leaflet-shell .leaflet-tile-pane {
-  filter: sepia(0.1) saturate(0.84) contrast(0.97) brightness(1.02);
+  filter: sepia(0.08) saturate(0.92) contrast(0.98) brightness(1.01);
 }
 
 .dark .vitrip-leaflet-shell .leaflet-container {
-  background: #1b1917;
+  background: #1e100c;
 }
 
 .dark .vitrip-leaflet-shell .leaflet-tile-pane {
   filter: none;
 }
 
-/* Automatic fast fallback filter if dark tile server stalls */
 .vitrip-leaflet-shell[data-dark-filter="true"] .leaflet-tile-pane {
   filter: invert(92%) hue-rotate(180deg) brightness(0.92) contrast(0.92);
 }
@@ -302,12 +452,6 @@ details.vitrip-disclosure > summary::-webkit-details-marker {
   animation: vitrip-gps-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .vitrip-gps-ring {
-    animation: none;
-  }
-}
-
 /* Slide-over drawer animation (Apple Fluid easing) */
 @keyframes vitrip-drawer-in {
   from {
@@ -323,7 +467,19 @@ details.vitrip-disclosure > summary::-webkit-details-marker {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vitrip-drawer-enter {
+  .vitrip-press,
+  .vitrip-tab-slide,
+  .vitrip-sheet-spring {
+    transition-duration: 0ms;
+  }
+  .vitrip-press:active {
+    transform: none;
+  }
+  .vitrip-sheet-enter,
+  .vitrip-modal-up,
+  .vitrip-drawer-enter,
+  .vitrip-gps-ring,
+  .vitrip-shimmer::after {
     animation: none;
   }
 }

@@ -50,8 +50,10 @@ export interface InitialTripDraft {
 
 export function NewTripForm({
   initialDraft,
+  variant = "button",
 }: {
   initialDraft?: InitialTripDraft | null;
+  variant?: "button" | "pill";
 } = {}) {
   const router = useRouter();
   const { recordAiOutcome } = useAiStatus();
@@ -364,12 +366,44 @@ export function NewTripForm({
   }
 
   if (!open) {
+    if (variant === "pill") {
+      return (
+        <button
+          type="button"
+          data-testid="open-new-trip-btn"
+          onClick={() => setOpen(true)}
+          className="vitrip-press flex min-h-[52px] w-full items-center gap-3 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-4 py-2.5 text-left shadow-[var(--vitrip-shadow-float)] transition-colors hover:border-[var(--vitrip-accent-ink)]"
+        >
+          <span
+            aria-hidden="true"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--vitrip-accent)] text-white shadow-sm"
+          >
+            <Plus className="h-4 w-4 stroke-[2.5]" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold text-[var(--vitrip-text)]">
+              Nova viagem ou importar PDF
+            </span>
+            <span className="block truncate text-xs font-medium text-[var(--vitrip-muted)]">
+              Criar manualmente ou extrair roteiro, voos e hotel
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)]"
+          >
+            <FileUp className="h-4 w-4" />
+          </span>
+        </button>
+      );
+    }
+
     return (
       <button
         type="button"
         data-testid="open-new-trip-btn"
         onClick={() => setOpen(true)}
-        className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--vitrip-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
+        className="vitrip-press inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--vitrip-accent)] px-4 text-sm font-bold text-white shadow-sm hover:bg-[var(--vitrip-accent-hover)]"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
         Nova Viagem

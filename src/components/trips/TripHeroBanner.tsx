@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MapPin } from "lucide-react";
 import { formatTripDateRange } from "@/domain/trip";
 
 export interface TripHeroMetric {
@@ -48,36 +48,35 @@ export function TripHeroBanner({
   return (
     <section
       aria-label="Cabeçalho da viagem"
-      className="vitrip-hero-surface rounded-2xl border border-[var(--vitrip-border)] p-5 sm:p-7"
+      className="vitrip-hero-surface rounded-[24px] border border-[var(--vitrip-border)] p-4 shadow-[var(--vitrip-shadow-card)] sm:p-6"
     >
-      <h1 className="font-editorial text-3xl font-semibold tracking-tight text-[var(--vitrip-text)] leading-[1.12] sm:text-4xl">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--vitrip-accent-soft)] px-3 py-1 text-xs font-bold text-[var(--vitrip-accent-ink)]">
+          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{locationText}</span>
+        </span>
+        <span className="font-mono-spec rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3 py-1 text-xs font-semibold text-[var(--vitrip-muted)]">
+          {dateRangeText}
+        </span>
+        {subtitleSuffix ? (
+          <span className="text-xs font-semibold text-[var(--vitrip-muted)]">
+            {subtitleSuffix}
+          </span>
+        ) : null}
+      </div>
+
+      <h1 className="font-display mt-2.5 text-[26px] font-bold leading-[1.12] tracking-tight text-[var(--vitrip-text)] sm:text-4xl">
         {title}
       </h1>
 
-      <p className="mt-2 text-sm font-medium text-[var(--vitrip-accent-ink)] tabular-nums">
-        <span>{locationText}</span>
-        <span aria-hidden="true" className="mx-1.5 opacity-55">
-          ·
-        </span>
-        <span>{dateRangeText}</span>
-        {subtitleSuffix ? (
-          <>
-            <span aria-hidden="true" className="mx-1.5 opacity-55">
-              ·
-            </span>
-            <span className="text-[var(--vitrip-muted)]">{subtitleSuffix}</span>
-          </>
-        ) : null}
-      </p>
-
       {metrics.length > 0 ? (
-        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-[var(--vitrip-divider)] pt-4 sm:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-2.5 border-t border-[var(--vitrip-divider)] pt-3.5 sm:grid-cols-4">
           {metrics.map((metric) => (
             <div key={metric.label} className="min-w-0">
               <dt className="text-xs font-medium text-[var(--vitrip-muted)]">
                 {metric.label}
               </dt>
-              <dd className="mt-0.5 truncate text-sm font-semibold text-[var(--vitrip-text)] tabular-nums">
+              <dd className="font-mono-spec mt-0.5 truncate text-xs font-bold text-[var(--vitrip-text)] sm:text-sm">
                 {metric.value}
               </dd>
             </div>
@@ -86,8 +85,8 @@ export function TripHeroBanner({
       ) : null}
 
       {notes ? (
-        <details className="vitrip-disclosure group mt-4 border-t border-[var(--vitrip-divider)] pt-3">
-          <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-semibold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
+        <details className="vitrip-disclosure group mt-3.5 border-t border-[var(--vitrip-divider)] pt-2.5">
+          <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-bold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
             <span>Notas da viagem</span>
             <ChevronDown
               className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"

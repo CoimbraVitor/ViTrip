@@ -1,7 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertTriangle, ChevronDown, History, Loader2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  History,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 import {
   BUDGET_LABELS,
   collectRecentSuggestedDestinations,
@@ -179,36 +185,52 @@ export function NextTripPanel({
   }
 
   return (
-    <div className="space-y-8">
-      <section className="vitrip-card rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <div className="space-y-7">
+      {/* GetYourGuide-Inspired Editorial Discovery Header */}
+      <section className="vitrip-card rounded-[24px] p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             {embedded ? (
-              <h2 className="font-editorial text-xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-2xl">
-                Próxima viagem
+              <h2 className="font-display text-[26px] font-bold leading-tight tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
+                Para onde vamos?
               </h2>
             ) : (
-              <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
-                Próxima viagem
+              <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight text-[var(--vitrip-text)] sm:text-4xl">
+                Para onde vamos?
               </h1>
             )}
-            <p className="mt-1 text-xs text-[var(--vitrip-muted)]">
-              Receba 3 destinos distintos com rota de chegada, custo estimado de
-              passagem/transporte, orçamento aproximado e lugares concretos no
-              Google Maps.
+            {/* Signature Sol & Terracota graphic curve underline */}
+            <svg
+              width="124"
+              height="9"
+              viewBox="0 0 124 9"
+              fill="none"
+              className="mt-1"
+              aria-hidden="true"
+            >
+              <path
+                d="M2 6C34 1.5 82 1.5 122 6"
+                stroke="#FD5832"
+                strokeWidth="3.6"
+                strokeLinecap="round"
+              />
+            </svg>
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[var(--vitrip-muted)] sm:text-sm">
+              Receba 3 destinos sob medida com rota de chegada, custo estimado
+              em R$ e atrações reais no Google Maps.
             </p>
           </div>
           {mode === "demo" ? (
-            <span className="text-xs font-medium text-[var(--vitrip-muted)]">
+            <span className="font-mono-spec rounded-full bg-[var(--vitrip-surface-low)] px-3 py-1 text-[11px] font-semibold text-[var(--vitrip-accent-ink)]">
               Simulação local
             </span>
           ) : null}
         </div>
 
-        <form onSubmit={handleGenerate} className="mt-4 space-y-4">
+        <form onSubmit={handleGenerate} className="mt-5 space-y-4">
           {travelers.length > 0 ? (
             <fieldset>
-              <legend className="text-xs font-semibold text-[var(--vitrip-text)] tabular-nums">
+              <legend className="text-xs font-bold text-[var(--vitrip-text)] tabular-nums">
                 Viajantes ({selectedIds.length}/{travelers.length})
               </legend>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -220,10 +242,10 @@ export function NextTripPanel({
                       type="button"
                       onClick={() => toggleTraveler(t.id)}
                       aria-pressed={checked}
-                      className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold tabular-nums ${
+                      className={`vitrip-press min-h-10 rounded-full px-3.5 text-xs font-bold tabular-nums ${
                         checked
-                          ? "bg-[var(--vitrip-accent)] text-white"
-                          : "border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+                          ? "bg-[var(--vitrip-text)] text-[var(--vitrip-surface)] shadow-sm"
+                          : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
                       }`}
                     >
                       {t.name}, {t.age} · {MOBILITY_LABELS[t.mobilityLevel]}
@@ -234,7 +256,7 @@ export function NextTripPanel({
               {travelerError ? (
                 <p
                   role="alert"
-                  className="mt-2 text-xs font-medium text-[var(--vitrip-danger)]"
+                  className="mt-2 text-xs font-semibold text-[var(--vitrip-danger)]"
                 >
                   {travelerError}
                 </p>
@@ -246,7 +268,7 @@ export function NextTripPanel({
             <div>
               <label
                 htmlFor="next-origin"
-                className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                className="mb-1 block text-xs font-bold text-[var(--vitrip-text)]"
               >
                 Cidade de saída
               </label>
@@ -255,14 +277,14 @@ export function NextTripPanel({
                 value={originCity}
                 onChange={(e) => setOriginCity(e.target.value)}
                 placeholder="Ex.: Juiz de Fora, MG"
-                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                className="vitrip-input min-h-11 w-full rounded-2xl px-3.5 text-sm"
               />
             </div>
 
             <div>
               <label
                 htmlFor="next-budget"
-                className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                className="mb-1 block text-xs font-bold text-[var(--vitrip-text)]"
               >
                 Orçamento
               </label>
@@ -270,7 +292,7 @@ export function NextTripPanel({
                 id="next-budget"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value as BudgetLevel)}
-                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                className="vitrip-input min-h-11 w-full rounded-2xl px-3.5 text-sm"
               >
                 {(Object.keys(BUDGET_LABELS) as BudgetLevel[]).map((level) => (
                   <option key={level} value={level}>
@@ -283,7 +305,7 @@ export function NextTripPanel({
             <div>
               <label
                 htmlFor="next-days"
-                className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                className="mb-1 block text-xs font-bold text-[var(--vitrip-text)]"
               >
                 Duração (dias)
               </label>
@@ -302,7 +324,7 @@ export function NextTripPanel({
                   setDurationInput(String(clampDurationDays(durationInput)))
                 }
                 aria-describedby="next-days-hint"
-                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
+                className="vitrip-input font-mono-spec min-h-11 w-full rounded-2xl px-3.5 text-sm"
               />
               <span id="next-days-hint" className="sr-only">
                 Entre 2 e 30 dias
@@ -312,7 +334,7 @@ export function NextTripPanel({
             <div>
               <label
                 htmlFor="next-season"
-                className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+                className="mb-1 block text-xs font-bold text-[var(--vitrip-text)]"
               >
                 Época ou clima
               </label>
@@ -321,13 +343,13 @@ export function NextTripPanel({
                 value={preferredSeason}
                 onChange={(e) => setPreferredSeason(e.target.value)}
                 placeholder="Ex.: Outono ou Maio"
-                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                className="vitrip-input min-h-11 w-full rounded-2xl px-3.5 text-sm"
               />
             </div>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <label className="vitrip-input inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3.5 text-sm font-medium">
+            <label className="vitrip-input inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl px-3.5 text-sm font-semibold">
               <input
                 type="checkbox"
                 checked={noCar}
@@ -340,9 +362,9 @@ export function NextTripPanel({
             <input
               value={extraNotes}
               onChange={(e) => setExtraNotes(e.target.value)}
-              placeholder="Outras preferências (ex.: fácil de chegar, gastronomia, serra)"
+              placeholder="Preferências extras (ex.: fácil de chegar, gastronomia, serra)"
               aria-label="Outras preferências"
-              className="vitrip-input min-h-11 flex-1 rounded-xl px-3.5 text-sm"
+              className="vitrip-input min-h-11 flex-1 rounded-2xl px-3.5 text-sm"
             />
           </div>
 
@@ -350,7 +372,7 @@ export function NextTripPanel({
             <div
               role="status"
               data-testid="next-trip-degraded-banner"
-              className="flex items-start gap-2.5 rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--vitrip-text)]"
+              className="flex items-start gap-2.5 rounded-2xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--vitrip-text)]"
             >
               <AlertTriangle
                 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--vitrip-warning)]"
@@ -373,27 +395,29 @@ export function NextTripPanel({
             disabled={loading}
             aria-busy={loading}
             data-testid="next-trip-generate-btn"
-            className="vitrip-press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
+            className="vitrip-press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--vitrip-accent)] px-6 text-sm font-bold text-white shadow-sm hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60 sm:w-auto"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : null}
+            ) : (
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            )}
             {loading
-              ? "Gerando 3 destinos detalhados…"
-              : "Gerar 3 sugestões de próxima viagem"}
+              ? "Buscando 3 destinos sob medida…"
+              : "Descobrir 3 destinos"}
           </button>
         </form>
       </section>
 
-      {/* Latest suggestion batch open in full; older batches collapsed cleanly */}
+      {/* Latest suggestion batch open in full */}
       {records.length > 0 ? (
         <section
           key={records[0].id}
           data-testid="next-trip-result"
           className="space-y-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--vitrip-border)] pb-2.5">
-            <h2 className="font-editorial text-base font-semibold text-[var(--vitrip-accent-ink)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <h2 className="font-display text-base font-bold text-[var(--vitrip-accent-ink)]">
               {summarizeConstraints(records[0].constraints)}
             </h2>
             <ConfirmActionButton
@@ -405,7 +429,7 @@ export function NextTripPanel({
             />
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-5">
             {records[0].suggestions.map((opt, idx) => (
               <NextTripOptionCard
                 key={`${records[0].id}-opt-${idx}`}
@@ -424,7 +448,7 @@ export function NextTripPanel({
           aria-label="Consultas anteriores de próxima viagem"
           className="space-y-3"
         >
-          <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--vitrip-muted)]">
+          <h2 className="inline-flex items-center gap-1.5 px-1 text-sm font-bold text-[var(--vitrip-muted)]">
             <History className="h-4 w-4" aria-hidden="true" />
             Consultas anteriores ({records.length - 1})
           </h2>
@@ -438,14 +462,14 @@ export function NextTripPanel({
                 <details
                   key={rec.id}
                   data-testid="next-trip-result"
-                  className="vitrip-disclosure vitrip-card group rounded-2xl"
+                  className="vitrip-disclosure vitrip-card group rounded-[20px]"
                 >
                   <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-5 py-3.5">
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
+                      <p className="font-mono-spec text-xs font-semibold text-[var(--vitrip-accent-ink)]">
                         {summarizeConstraints(rec.constraints)}
                       </p>
-                      <p className="mt-0.5 truncate text-sm font-medium text-[var(--vitrip-text)]">
+                      <p className="mt-0.5 truncate text-sm font-bold text-[var(--vitrip-text)]">
                         {destList}
                       </p>
                     </div>

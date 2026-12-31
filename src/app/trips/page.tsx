@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarDays, ChevronRight, Plane } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  ChevronRight,
+  Compass,
+  MapPin,
+  Plane,
+  Sparkles,
+} from "lucide-react";
 import { listUserTrips } from "@/application/trip-use-cases";
 import { formatTripDateRange } from "@/domain/trip";
 import { pluralize } from "@/domain/format";
@@ -13,6 +21,7 @@ import {
   type LiveWeatherSpot,
 } from "@/domain/travel-pulse";
 import { isMockAiEnabled } from "@/infrastructure/ai/resolve-ai-config";
+import { fetchVerifiedPlacePhoto } from "@/infrastructure/places/wikimedia-photo-client";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseTravelPulseReader } from "@/infrastructure/supabase/travel-pulse-repository";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
@@ -32,6 +41,49 @@ const STATUS_LABEL: Record<string, string> = {
   completed: "Concluída",
 };
 
+const HOLIDAY_IDEAS = [
+  {
+    id: "buzios",
+    title: "Búzios & Arraial",
+    destination: "Búzios",
+    country: "Brasil",
+    daysLabel: "3 dias",
+    budgetLabel: "R$ 1.850",
+    gradient: "from-[#005F9D] via-[#0B779B] to-[#0F766E]",
+    queryName: "Armação dos Búzios",
+  },
+  {
+    id: "santiago",
+    title: "Santiago & Andes",
+    destination: "Santiago",
+    country: "Chile",
+    daysLabel: "5 dias",
+    budgetLabel: "R$ 5.400",
+    gradient: "from-[#9D422D] via-[#B12400] to-[#4A1C12]",
+    queryName: "Santiago",
+  },
+  {
+    id: "mendoza",
+    title: "Mendoza & Vinícolas",
+    destination: "Mendoza",
+    country: "Argentina",
+    daysLabel: "4 dias",
+    budgetLabel: "R$ 4.200",
+    gradient: "from-[#742412] via-[#92400E] to-[#372622]",
+    queryName: "Mendoza",
+  },
+  {
+    id: "ouro-preto",
+    title: "Ouro Preto & Tiradentes",
+    destination: "Ouro Preto",
+    country: "Brasil",
+    daysLabel: "3 dias",
+    budgetLabel: "R$ 1.450",
+    gradient: "from-[#B12400] via-[#D63C18] to-[#742412]",
+    queryName: "Ouro Preto",
+  },
+] as const;
+
 function readQueryString(
   value: string | string[] | undefined,
   maxLen: number
@@ -40,6 +92,60 @@ function readQueryString(
   const trimmed = raw?.trim();
   if (!trimmed) return undefined;
   return trimmed.slice(0, maxLen);
+}
+
+function primaryDestinationName(destination: string): string {
+  return (
+    destination
+      .split(/[/,&•|-]|\be\b/i)
+      .map((s) => s.trim())
+      .find((s) => s.length >= 2) ?? destination.trim()
+  );
+}
+
+function computeTripDays(startDate: string, endDate: string): number | null {
+  const start = Date.parse(`${startDate}T12:00:00Z`);
+  const end = Date.parse(`${endDate}T12:00:00Z`);
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
+  return Math.round((end - start) / (24 * 60 * 60 * 1000)) + 1;
+}
+
+function computeTripBadge(
+  status: string,
+  startDate: string,
+  endDate: string
+): { label: string; highlight: boolean } {
+  if (status === "completed") {
+    return { label: "Concluída", highlight: false };
+  }
+  const today = new Date();
+  const todayMidnight = Date.UTC(
+    today.getUTCFullYear(),
+    today.getUTCMonth(),
+    today.getUTCDate()
+  );
+  const startMs = Date.parse(`${startDate}T00:00:00Z`);
+  const endMs = Date.parse(`${endDate}T00:00:00Z`);
+
+  if (!Number.isNaN(startMs) && !Number.isNaN(endMs)) {
+    if (todayMidnight >= startMs && todayMidnight <= endMs) {
+      return { label: "Em andamento", highlight: true };
+    }
+    const diffDays = Math.round(
+      (startMs - todayMidnight) / (24 * 60 * 60 * 1000)
+    );
+    if (diffDays > 0 && diffDays <= 90) {
+      return {
+        label: diffDays === 1 ? "Amanhã" : `Em ${diffDays} dias`,
+        highlight: true,
+      };
+    }
+  }
+
+  return {
+    label: STATUS_LABEL[status] ?? status,
+    highlight: status === "confirmed",
+  };
 }
 
 export default async function TripsPage({
@@ -72,6 +178,8 @@ export default async function TripsPage({
   let weatherSpots: LiveWeatherSpot[] = [];
   let weatherMode: "trip" | "world" = "world";
   let loadError: string | null = null;
+  const tripPhotos = new Map<string, string>();
+  const ideaPhotos = new Map<string, string>();
 
   try {
     const repo = new SupabaseTripRepository(supabase);
@@ -93,9 +201,47 @@ export default async function TripsPage({
     const combinedTargets = backfillWorldWeatherTargets(tripTargets, 4);
     const isMock = isMockAiEnabled();
 
-    weatherSpots = await fetchLiveWeatherSpots(combinedTargets, { isMock });
+    // Fetch live weather + verified Wikimedia destination covers in parallel (0 cost)
+    const [weatherRes, coverResults, ideaCoverResults] = await Promise.all([
+      fetchLiveWeatherSpots(combinedTargets, { isMock }),
+      Promise.allSettled(
+        trips.slice(0, 8).map(async (trip) => {
+          const city = primaryDestinationName(trip.destination);
+          const photo = await fetchVerifiedPlacePhoto({
+            name: city,
+            cityName: city,
+            isCityQuery: true,
+            isMock,
+          });
+          return { id: trip.id, url: photo?.imageUrl ?? null };
+        })
+      ),
+      Promise.allSettled(
+        HOLIDAY_IDEAS.map(async (idea) => {
+          const photo = await fetchVerifiedPlacePhoto({
+            name: idea.queryName,
+            cityName: idea.destination,
+            isCityQuery: true,
+            isMock,
+          });
+          return { id: idea.id, url: photo?.imageUrl ?? null };
+        })
+      ),
+    ]);
 
-    // If any trip destination couldn't be geocoded, backfill remaining slots with world cities
+    weatherSpots = weatherRes;
+
+    for (const res of coverResults) {
+      if (res.status === "fulfilled" && res.value.url) {
+        tripPhotos.set(res.value.id, res.value.url);
+      }
+    }
+    for (const res of ideaCoverResults) {
+      if (res.status === "fulfilled" && res.value.url) {
+        ideaPhotos.set(res.value.id, res.value.url);
+      }
+    }
+
     if (weatherSpots.length < 4) {
       const worldFallback = await fetchLiveWeatherSpots(FEATURED_WORLD_CITIES, {
         isMock,
@@ -123,17 +269,16 @@ export default async function TripsPage({
 
       <main
         id="main-content"
-        className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-16"
+        className="mx-auto max-w-5xl space-y-6 px-4 py-5 pb-28 md:pb-16"
       >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--vitrip-text)] sm:text-3xl">
-            Minhas viagens
-          </h1>
-          <NewTripForm initialDraft={initialDraft} />
-        </div>
+        {/* Airbnb-style Floating Search / Action Pill */}
+        <section aria-label="Criar ou importar viagem">
+          <NewTripForm initialDraft={initialDraft} variant="pill" />
+        </section>
 
+        {/* Compact Live Travel Pulse (Exchange + Collapsible Weather) */}
         {exchangeRates.length > 0 || weatherSpots.length > 0 ? (
-          <div className="mt-5 space-y-3">
+          <div className="space-y-2.5">
             {exchangeRates.length > 0 ? (
               <ExchangeRatesStrip rates={exchangeRates} />
             ) : null}
@@ -147,107 +292,262 @@ export default async function TripsPage({
         {loadError ? (
           <div
             role="alert"
-            className="mt-6 rounded-2xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] p-4 text-sm text-[var(--vitrip-text)]"
+            className="rounded-[20px] border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] p-4 text-sm text-[var(--vitrip-text)]"
           >
-            <p className="font-semibold">Erro ao consultar viagens</p>
+            <p className="font-bold">Erro ao consultar viagens</p>
             <p className="mt-1">{loadError}</p>
           </div>
         ) : null}
 
-        {!loadError && trips.length === 0 ? (
-          <section className="vitrip-card mt-8 rounded-2xl border-dashed p-8 text-center">
-            <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
-              Nenhuma viagem cadastrada ainda
-            </h2>
-            <p className="mx-auto mt-1.5 max-w-md text-sm text-[var(--vitrip-muted)]">
-              Clique em Nova Viagem acima para informar destino, datas e PDFs, ou explore o roteiro completo de demonstração.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              <Link
-                href="/demo"
-                prefetch={true}
-                className="vitrip-press inline-flex min-h-11 items-center rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-sm font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
-              >
-                Abrir demonstração
-              </Link>
-              <Link
-                href="/travelers"
-                prefetch={true}
-                className="vitrip-press inline-flex min-h-11 items-center rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
-              >
-                Cadastrar viajantes
-              </Link>
-            </div>
-          </section>
-        ) : null}
-
-        {trips.length > 0 ? (
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {trips.map((trip) => (
-              <article
-                key={trip.id}
-                data-testid={`trip-card-${trip.id}`}
-                className="vitrip-card flex min-w-0 flex-col justify-between rounded-2xl p-5 transition-[border-color] duration-150 hover:border-[var(--vitrip-accent-ink)]"
-              >
-                <Link
-                  href={`/trips/${trip.id}`}
-                  prefetch={true}
-                  className="group block min-w-0 flex-1 focus-visible:rounded-xl"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
-                      {STATUS_LABEL[trip.status] ?? trip.status}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-                      <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                      {formatTripDateRange(trip.startDate, trip.endDate)}
-                    </span>
-                  </div>
-
-                  <h2 className="mt-2 text-lg font-semibold tracking-tight text-[var(--vitrip-text)] transition-colors group-hover:text-[var(--vitrip-accent-ink)]">
-                    {trip.title}
-                  </h2>
-                  <p className="text-sm text-[var(--vitrip-muted)]">
-                    {trip.destination}
-                    {trip.country ? `, ${trip.country}` : ""}
-                  </p>
-
-                  {trip.flights.length > 0 ? (
-                    <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-medium text-[var(--vitrip-muted)] tabular-nums">
-                      <span className="inline-flex items-center gap-1">
-                        <Plane
-                          className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
-                          aria-hidden="true"
-                        />
-                        {pluralize(trip.flights.length, "voo", "voos")}
-                      </span>
-                    </div>
-                  ) : null}
-                </Link>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] pt-3">
-                  <Link
-                    href={`/trips/${trip.id}`}
-                    prefetch={true}
-                    className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-xl pr-2 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:underline"
-                  >
-                    <span>Abrir viagem</span>
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-
-                  <ConfirmActionButton
-                    label={`Excluir viagem ${trip.title}`}
-                    confirmLabel="Excluir"
-                    ariaLabel={`Excluir viagem ${trip.title}`}
-                    iconOnly
-                    formAction={deleteTripAction.bind(null, trip.id)}
-                    testId={`delete-trip-card-${trip.id}`}
-                  />
-                </div>
-              </article>
-            ))}
+        {/* Minhas Viagens — Photo-First 65/35 Grid */}
+        <section aria-labelledby="my-trips-heading" className="space-y-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h1
+              id="my-trips-heading"
+              className="font-display text-[28px] font-bold tracking-tight text-[var(--vitrip-text)] sm:text-3xl"
+            >
+              Minhas viagens
+            </h1>
+            {trips.length > 0 ? (
+              <span className="font-mono-spec text-xs font-semibold text-[var(--vitrip-accent-ink)]">
+                {pluralize(trips.length, "viagem", "viagens")}
+              </span>
+            ) : null}
           </div>
-        ) : null}
+
+          {!loadError && trips.length === 0 ? (
+            <div className="vitrip-card rounded-[20px] border-dashed p-8 text-center">
+              <div className="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)]">
+                <Compass className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <h2 className="text-lg font-bold tracking-tight text-[var(--vitrip-text)]">
+                Nenhuma viagem cadastrada ainda
+              </h2>
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-[var(--vitrip-muted)]">
+                Toque na barra acima para criar um roteiro ou importar um PDF da
+                agência, ou explore a viagem pronta de Lisboa &amp; Sintra.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <Link
+                  href="/demo"
+                  prefetch={true}
+                  className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-5 text-sm font-bold text-white shadow-sm hover:bg-[var(--vitrip-accent-hover)]"
+                >
+                  <span>Explorar demonstração</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/travelers"
+                  prefetch={true}
+                  className="vitrip-press inline-flex min-h-11 items-center rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-5 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+                >
+                  Cadastrar viajantes
+                </Link>
+              </div>
+            </div>
+          ) : null}
+
+          {trips.length > 0 ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {trips.map((trip) => {
+                const coverUrl = tripPhotos.get(trip.id);
+                const days = computeTripDays(trip.startDate, trip.endDate);
+                const badge = computeTripBadge(
+                  trip.status,
+                  trip.startDate,
+                  trip.endDate
+                );
+
+                return (
+                  <article
+                    key={trip.id}
+                    data-testid={`trip-card-${trip.id}`}
+                    className="vitrip-card group flex min-w-0 flex-col overflow-hidden rounded-[20px] transition-[border-color,transform] duration-150 hover:border-[var(--vitrip-accent-ink)]"
+                  >
+                    <Link
+                      href={`/trips/${trip.id}`}
+                      prefetch={true}
+                      className="block min-w-0 flex-1 focus-visible:outline-none"
+                    >
+                      {/* 65% Editorial Cover Photo Area */}
+                      <div className="relative h-[196px] w-full overflow-hidden bg-gradient-to-br from-[#B12400] via-[#D63C18] to-[#5B180B]">
+                        {coverUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={coverUrl}
+                            alt={`${trip.destination}${trip.country ? `, ${trip.country}` : ""}`}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                          />
+                        ) : (
+                          <div
+                            aria-hidden="true"
+                            className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_28%_22%,rgba(255,218,210,0.28),transparent_55%)]"
+                          >
+                            <MapPin className="h-12 w-12 text-white/30" />
+                          </div>
+                        )}
+
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-black/20"
+                        />
+
+                        {/* Floating Pills on Photo */}
+                        <div className="absolute top-3 right-3 left-3 flex items-center justify-between gap-2">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
+                              badge.highlight
+                                ? "bg-[var(--vitrip-accent)] text-white"
+                                : "bg-white/95 text-[#271814]"
+                            }`}
+                          >
+                            {badge.label}
+                          </span>
+                          {days ? (
+                            <span className="font-mono-spec rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md">
+                              {pluralize(days, "dia", "dias")}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {/* Destination tag pinned neatly at bottom-left of photo */}
+                        <div className="absolute right-3 bottom-3 left-3 flex items-center gap-1.5 text-xs font-semibold text-white/95 drop-shadow-sm">
+                          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {trip.destination}
+                            {trip.country ? ` · ${trip.country}` : ""}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* 35% Crisp 2-Line Metadata (Zero hotel clutter) */}
+                      <div className="px-4 pt-3.5 pb-2">
+                        <h2 className="font-display truncate text-[19px] font-bold leading-snug text-[var(--vitrip-text)] transition-colors group-hover:text-[var(--vitrip-accent-ink)]">
+                          {trip.title}
+                        </h2>
+                        <div className="font-mono-spec mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[var(--vitrip-muted)]">
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarDays
+                              className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
+                              aria-hidden="true"
+                            />
+                            {formatTripDateRange(trip.startDate, trip.endDate)}
+                          </span>
+                          {trip.flights.length > 0 ? (
+                            <span className="inline-flex items-center gap-1">
+                              <span>·</span>
+                              <Plane
+                                className="h-3.5 w-3.5 text-[var(--vitrip-secondary)]"
+                                aria-hidden="true"
+                              />
+                              {pluralize(trip.flights.length, "voo", "voos")}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </Link>
+
+                    <div className="mt-1 flex items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] px-4 py-2">
+                      <Link
+                        href={`/trips/${trip.id}`}
+                        prefetch={true}
+                        className="vitrip-press inline-flex min-h-10 items-center gap-1 rounded-full pr-2 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:underline"
+                      >
+                        <span>Abrir mapa e roteiro</span>
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+
+                      <ConfirmActionButton
+                        label={`Excluir viagem ${trip.title}`}
+                        confirmLabel="Excluir"
+                        ariaLabel={`Excluir viagem ${trip.title}`}
+                        iconOnly
+                        formAction={deleteTripAction.bind(null, trip.id)}
+                        testId={`delete-trip-card-${trip.id}`}
+                      />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : null}
+        </section>
+
+        {/* Horizontal Snap Carousel — "Ideias para o próximo feriado" (Airbnb/GYG peek) */}
+        <section
+          aria-labelledby="holiday-ideas-heading"
+          className="space-y-3 pt-1"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <h2
+              id="holiday-ideas-heading"
+              className="font-display text-lg font-bold tracking-tight text-[var(--vitrip-text)]"
+            >
+              Ideias para o próximo feriado
+            </h2>
+            <Link
+              href="/next-trip"
+              prefetch={true}
+              className="vitrip-press inline-flex items-center gap-1 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:underline"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Ver todas</span>
+            </Link>
+          </div>
+
+          <div className="vitrip-snap-carousel -mx-4 flex gap-3 px-4 pb-1.5">
+            {HOLIDAY_IDEAS.map((idea) => {
+              const photo = ideaPhotos.get(idea.id);
+              const planHref = `/trips?plan=1&title=${encodeURIComponent(
+                idea.title
+              )}&destination=${encodeURIComponent(
+                idea.destination
+              )}&country=${encodeURIComponent(idea.country)}`;
+              return (
+                <Link
+                  key={idea.id}
+                  href={planHref}
+                  prefetch={true}
+                  className="vitrip-press vitrip-card group w-[176px] shrink-0 snap-start overflow-hidden rounded-[20px] transition-[border-color] hover:border-[var(--vitrip-accent-ink)] sm:w-[210px]"
+                >
+                  <div
+                    className={`relative h-[116px] w-full overflow-hidden bg-gradient-to-br ${idea.gradient}`}
+                  >
+                    {photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={photo}
+                        alt={`${idea.title}, ${idea.country}`}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="flex h-full w-full items-center justify-center"
+                      >
+                        <Compass className="h-8 w-8 text-white/35" />
+                      </div>
+                    )}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"
+                    />
+                  </div>
+                  <div className="p-3">
+                    <h3 className="truncate text-sm font-bold text-[var(--vitrip-text)] group-hover:text-[var(--vitrip-accent-ink)]">
+                      {idea.title}
+                    </h3>
+                    <p className="font-mono-spec mt-0.5 truncate text-xs font-medium text-[var(--vitrip-muted)]">
+                      {idea.daysLabel} · {idea.budgetLabel}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
       </main>
 
       <MobileBottomNav />

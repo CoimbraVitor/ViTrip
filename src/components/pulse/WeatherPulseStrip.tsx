@@ -219,7 +219,7 @@ export function WeatherPulseStrip({
     <section
       aria-label={heading}
       data-testid="weather-pulse-strip"
-      className="vitrip-card relative max-w-full overflow-hidden rounded-2xl px-4 py-2.5 sm:px-5"
+      className="vitrip-card relative max-w-full overflow-hidden rounded-[20px] px-4 py-2 sm:px-5"
     >
       {/* Compact 1-row header — stays quiet on mobile, expands on demand */}
       <div className="flex items-center justify-between gap-2">
@@ -231,16 +231,16 @@ export function WeatherPulseStrip({
           className="vitrip-press flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"
         >
           <CloudSun
-            className="h-4 w-4 shrink-0 text-[var(--vitrip-accent-ink)]"
+            className="h-4 w-4 shrink-0 text-[var(--vitrip-secondary)]"
             aria-hidden="true"
           />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="shrink-0 text-xs font-semibold tracking-tight text-[var(--vitrip-text)]">
+              <h2 className="shrink-0 font-sans text-xs font-bold tracking-tight text-[var(--vitrip-text)]">
                 {heading}
               </h2>
               {!expanded && visibleSpots.length > 0 ? (
-                <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-[var(--vitrip-muted)] tabular-nums">
+                <div className="font-mono-spec flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-[var(--vitrip-muted)]">
                   {visibleSpots.slice(0, 3).map((s, i) => (
                     <span
                       key={s.id}

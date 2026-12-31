@@ -187,7 +187,7 @@ export function LoginForm() {
             type="submit"
             disabled={isPending}
             aria-busy={isPending}
-            className="vitrip-press flex min-h-12 w-full items-center justify-center rounded-xl bg-[var(--vitrip-accent)] px-4 text-base font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
+            className="vitrip-press flex min-h-12 w-full items-center justify-center rounded-full bg-[var(--vitrip-accent)] px-4 text-base font-bold text-white shadow-sm hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
             {isPending
               ? mode === "signin"
@@ -212,7 +212,7 @@ export function LoginForm() {
         <Link
           href="/demo"
           prefetch={true}
-          className="vitrip-press mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1D1D1F] px-4 text-base font-semibold text-white hover:bg-[#333336] dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-[#E5E5EA]"
+          className="vitrip-press mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#271814] px-4 text-base font-bold text-[#FFF8F6] hover:bg-[#3A251F] dark:bg-[#F9DCD6] dark:text-[#1E100C] dark:hover:bg-[#FFE9E4]"
         >
           <span>Ver Demonstração</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />

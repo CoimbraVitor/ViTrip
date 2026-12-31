@@ -1,62 +1,61 @@
-# ViTrip — Design System (`DESIGN.md`)
+# ViTrip — Sistema de Design (Proposta A: Sol & Terracota)
 
-## Direction: Caderno Editorial Acolhedor de Viagem
-ViTrip feels like a **bespoke, well-crafted travel notebook** — warm, tactile, calm, and legible outdoors on a phone screen. It rejects cold clinical blue settings UIs (`#0066CC` / `#F2F2F7`) and generic AI SaaS templates in favor of warm paper surfaces, espresso ink, terracotta accents, and editorial serif headings paired with clean geometric sans UI typography.
+> Aprovado no Stitch (`projects/4347710117535480192`) e implementado no ViTrip PWA (Next.js 15 + Tailwind v4).
 
-## Color System (Light & Dark, WCAG AA >= 4.5:1)
+## Identidade & Direção Visual
 
-### Light Mode (Warm Paper)
-| Token | Value | Role |
-| --- | --- | --- |
-| `--vitrip-bg` | `#FAF7F2` | Primary warm paper canvas |
-| `--vitrip-surface` | `#FFFDF9` | Card and sheet surface |
-| `--vitrip-surface-subtle` | `#EFE9DF` | Soft warm stone fill for chips, counts, hover states |
-| `--vitrip-surface-tint` | `#F5F0E7` | Editorial inset & hero wash |
-| `--vitrip-hero-tint` | `#F4E4D8` | Subtle warm terracotta tint at hero corner |
-| `--vitrip-text` | `#1C1917` | Primary espresso ink (`15.6:1` on surface) |
-| `--vitrip-muted` | `#5C554E` | Secondary warm stone text (`6.8:1` on surface) |
-| `--vitrip-accent` | `#B84A27` | Primary terracotta CTA fill (`5.19:1` with `#FFFFFF`) |
-| `--vitrip-accent-hover` | `#993A1C` | Primary CTA hover (`6.89:1` with `#FFFFFF`) |
-| `--vitrip-accent-ink` | `#A23F1F` | Links, active tab border/text (`6.28:1` on `#FAF7F2`) |
-| `--vitrip-secondary` | `#2D5A4C` | Editorial pine green for positive travel highlights (`7.5:1` with white) |
-| `--vitrip-border` | `rgba(44, 34, 24, 0.12)` | Crisp warm hairline border |
-| `--vitrip-border-strong` | `rgba(44, 34, 24, 0.22)` | Inputs and outlined controls |
-| `--vitrip-divider` | `rgba(44, 34, 24, 0.08)` | Hairline internal separators |
+- **Marca:** **ViTrip** com símbolo **Rota-V** (squircle terracota com trajetória em V e ponto de chegada coral).
+- **Arquitetura Híbrida:**
+  - **Airbnb (clareza espacial):** barra de busca/ação em pílula flutuante, mapa full-bleed no roteiro diário com **bottom sheet arrastável** (`peek` / `half` / `full`) e navegação inferior nativa em 4 abas.
+  - **GetYourGuide (descoberta visual):** hierarquia **photo-first 65/35** (65% fotografia editorial verificada, 35% metadados curtos em 2–3 linhas), curiosidades e notas longas recolhidas em folha expansível de detalhes, carrosséis horizontais com `scroll-snap-type: x mandatory`.
+- **Idioma e moeda:** 100% `pt-BR`, valores em `R$`, contraste mínimo **WCAG AA (4,5:1)** sob luz solar intensa (Modo Claro) e leitura noturna confortável (Modo Escuro).
 
-### Dark Mode (Warm Charcoal)
-| Token | Value | Role |
-| --- | --- | --- |
-| `--vitrip-bg` | `#121110` | Warm charcoal canvas |
-| `--vitrip-surface` | `#1C1A17` | Elevated charcoal paper surface |
-| `--vitrip-surface-subtle` | `#272420` | Interactive warm dark fill |
-| `--vitrip-surface-tint` | `#211E1A` | Editorial inset & hero wash |
-| `--vitrip-hero-tint` | `#2D221C` | Subtle warm ember wash at hero corner |
-| `--vitrip-text` | `#F4EFE8` | Warm parchment ink |
-| `--vitrip-muted` | `#B3AAA0` | Secondary warm gray ink |
-| `--vitrip-accent` | `#B84A27` | Primary CTA fill (`5.19:1` with `#FFFFFF`) |
-| `--vitrip-accent-hover` | `#CD5731` | Primary CTA hover |
-| `--vitrip-accent-ink` | `#F08A64` | Links & active indicators (`7.4:1` on `#1C1A17`) |
-| `--vitrip-secondary` | `#6DB59F` | Pine green ink on dark |
+## Cores — Proposta A (Sol & Terracota)
 
-### Semantic Status Tokens
-- **Success:** `#1F6B4E` (light) / `#63D4A3` (dark)
-- **Warning:** `#A64B00` (light) / `#FBB35B` (dark)
-- **Danger:** `#B91C2C` (light) / `#FF8585` (dark)
+### Modo Claro (Leitura Solar)
+| Token CSS | Hex / Valor | Papel |
+|---|---|---|
+| `--vitrip-bg` | `#FFF8F6` | Superfície base quente |
+| `--vitrip-surface` | `#FFFFFF` | Cards elevados e sheets |
+| `--vitrip-surface-low` | `#FFF0ED` | Superfície secundária e pills suaves |
+| `--vitrip-surface-subtle` | `#FFE9E4` | Containers tonais e toggles |
+| `--vitrip-surface-high` | `#FFE2DB` | Hover / destaque sutil |
+| `--vitrip-text` | `#271814` | Texto principal (espresso) |
+| `--vitrip-muted` | `#5B403A` | Metadados e subtítulos |
+| `--vitrip-border` | `#E4BEB6` | Bordas suaves tonais |
+| `--vitrip-accent` | `#B12400` | Primary CTA, pins ativos, indicador de rota |
+| `--vitrip-accent-bright` | `#FD5832` | Acento gráfico e sublinhado editorial |
+| `--vitrip-secondary` | `#005F9D` | Azul Atlântico (links de transporte, clima, info) |
 
-## Typography
-- **Display / Editorial Headings (`--font-editorial`):** `Newsreader` (Google Font via `next/font/google`), optical sizing enabled, weights `500`, `600`, `700`. Used for page `<h1>` titles, trip hero titles, and primary section `<h2>` headings (`letter-spacing: -0.02em`, `text-wrap: balance`).
-- **UI & Body (`--font-sans`):** `Plus Jakarta Sans` (Google Font via `next/font/google`), weights `400`, `500`, `600`, `700`. Used for navigation, forms, dense travel metadata, tables, and body copy.
-- **Numeric Precision:** Always apply `tabular-nums` to dates, prices, currencies, temperatures, coordinates, flight times, and counters.
+### Modo Escuro (Noturno & Mapa)
+| Token CSS | Hex / Valor | Papel |
+|---|---|---|
+| `--vitrip-bg` | `#1E100C` | Fundo noturno quente |
+| `--vitrip-surface` | `#271814` | Cards e sheets |
+| `--vitrip-surface-subtle` | `#2B1C18` | Containers |
+| `--vitrip-surface-high` | `#372622` | Superfície elevada |
+| `--vitrip-text` | `#F9DCD6` | Texto principal |
+| `--vitrip-muted` | `#E4BEB6` | Texto secundário |
+| `--vitrip-accent` | `#D63C18` | Primary CTA |
+| `--vitrip-accent-ink` | `#FFB4A3` | Links e destaques legíveis em dark |
+| `--vitrip-secondary` | `#9CCAFF` | Azul Atlântico claro |
 
-## Surfaces, Elevation & Layout Rules
-- **Single elevation declaration:** Cards (`.vitrip-card`) use a crisp `1px solid var(--vitrip-border)` on a distinct surface tone (`#FFFDF9` over `#FAF7F2`) — **never** stack a 1px border with a soft diffused drop shadow.
-- **No nested cards:** Inside a card or hero banner, separate subsections using whitespace and hairline dividers (`border-t border-[var(--vitrip-divider)]`), not boxes inside boxes.
-- **No kickers/eyebrows above headings:** Lead directly with the real heading (`<h1>` / `<h2>`) and let subtitle metadata sit cleanly underneath.
-- **No one-sided accent bars:** Avoid `border-l-4` strips on rounded containers.
-- **Border radii:** Cards `16px` (`rounded-2xl`), inputs/buttons `12px` (`rounded-xl`), pills (`rounded-full`) strictly for compact controls/chips.
-- **Touch targets & overflow:** Every interactive element meets `>= 44×44px` (`min-h-11`), zero horizontal overflow on `390×844` mobile viewports.
+### Badges Gastronômicos (4 Níveis)
+- **Econômico:** `.vitrip-badge-economico` (`#CCFBF1` / `#0F766E` claro)
+- **Custo-Benefício:** `.vitrip-badge-custo` (`#E0F2FE` / `#005F9D` claro)
+- **Indispensável:** `.vitrip-badge-indispensavel` (`#FFEDE9` / `#B12400` claro)
+- **Famoso / Especial:** `.vitrip-badge-especial` (`#FEF3C7` / `#92400E` claro)
 
-## Motion & Accessibility
-- Fluid easing `--vitrip-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1)` with subtle tactile press (`scale(0.98)`), fully disabled under `prefers-reduced-motion: reduce`.
-- Translucent bars (`.vitrip-glass`, `.vitrip-glass-strong`) degrade to solid `--vitrip-surface` under `prefers-reduced-transparency: reduce`.
-- WAI-ARIA Tabs (`TripTabs`) support `ArrowLeft`, `ArrowRight`, `Home`, `End`, roving `tabIndex`, and browser back/forward history (`pushState` + `popstate`).
+## Tipografia (Self-Hosted `.woff2` via `next/font/local`)
+
+- **Display / Títulos (`--font-display`):** `Rubik` (500–800) — `src/app/fonts/rubik-latin.woff2`
+- **Interface / Corpo (`--font-sans`):** `Plus Jakarta Sans` (400–700) — `src/app/fonts/plus-jakarta-sans-latin.woff2`
+- **Dados / Preços / Horários (`--font-mono`):** `Spline Sans Mono` (400–700, `tabular-nums`) — `src/app/fonts/spline-sans-mono-latin.woff2`
+
+## Movimento Nativo (GPU-only `transform` + `opacity`, respeita `prefers-reduced-motion`)
+
+- **`.vitrip-press`:** `120ms cubic-bezier(0.2, 0, 0, 1)` com `scale(0.97)` ao toque.
+- **`.vitrip-tab-slide`:** `240ms cubic-bezier(0.32, 0.72, 0, 1)` indicador deslizante na navegação inferior e abas.
+- **`.vitrip-sheet-spring`:** `380ms cubic-bezier(0.22, 1, 0.36, 1)` transições de detents (`peek`, `half`, `full`) do bottom sheet do mapa.
+- **`.vitrip-snap-carousel`:** `scroll-snap-type: x mandatory` com peek lateral nos carrosséis.
+- **`.vitrip-shimmer`:** skeleton suave durante carregamentos.

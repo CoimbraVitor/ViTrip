@@ -528,10 +528,10 @@ export default function TripDayMapClient({
       );
       if (routeCoords.length >= 2) {
         L.polyline(routeCoords, {
-          color: isDark ? "#F08A64" : "#B84A27",
-          weight: 2.5,
-          opacity: isDark ? 0.72 : 0.62,
-          dashArray: "5 8",
+          color: isDark ? "#FD5832" : "#B12400",
+          weight: 3,
+          opacity: isDark ? 0.85 : 0.78,
+          dashArray: "6 6",
           lineCap: "round",
           lineJoin: "round",
           interactive: false,
@@ -765,10 +765,10 @@ export default function TripDayMapClient({
               target="_blank"
               rel="noopener noreferrer"
               data-testid="map-open-day-route-btn"
-              className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
+              className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-bold text-white shadow-sm hover:bg-[var(--vitrip-accent-hover)]"
             >
               <Route className="h-3.5 w-3.5" aria-hidden="true" />
-              Rota no Google Maps
+              Rota no Maps
               <ExternalLink className="h-3 w-3 opacity-85" aria-hidden="true" />
             </a>
           ) : null}
@@ -777,10 +777,10 @@ export default function TripDayMapClient({
             type="button"
             onClick={() => setInteractive((v) => !v)}
             aria-pressed={interactive}
-            className={`vitrip-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold ${
+            className={`vitrip-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold ${
               interactive
                 ? "bg-[var(--vitrip-secondary)] text-white"
-                : "border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-tint)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+                : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
             }`}
           >
             {interactive ? (
