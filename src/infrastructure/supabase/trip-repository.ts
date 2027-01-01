@@ -8,7 +8,11 @@ import {
   type FlightSegment,
   type HotelOption,
   type Trip,
+  type TripCompanions,
   type TripLeg,
+  type TripMobility,
+  type TripPace,
+  type TripProfile,
   type TripRepository,
   type TripStatus,
   type TripWithDetails,
@@ -32,6 +36,7 @@ interface TripRow {
   start_date: string;
   end_date: string;
   trip_legs?: unknown;
+  trip_profile?: unknown;
   status: string;
   insurance_provider: string;
   insurance_policy_number: string;
@@ -109,6 +114,60 @@ function parseTripLegs(raw: unknown): TripLeg[] | null {
   return parsed.length > 0 ? parsed : null;
 }
 
+function parseTripProfile(raw: unknown): TripProfile | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const validCompanions = new Set<TripCompanions>([
+    "solo",
+    "couple",
+    "family",
+    "friends",
+    "group",
+  ]);
+  const validPaces = new Set<TripPace>(["light", "balanced", "intense"]);
+  const validMobility = new Set<TripMobility>(["low_effort", "moderate", "high"]);
+
+  const companions: TripCompanions =
+    typeof obj.companions === "string" &&
+    validCompanions.has(obj.companions as TripCompanions)
+      ? (obj.companions as TripCompanions)
+      : "couple";
+  const rawSize = Number(obj.groupSize);
+  const groupSize =
+    Number.isFinite(rawSize) && rawSize >= 1 && rawSize <= 30
+      ? Math.round(rawSize)
+      : companions === "solo"
+        ? 1
+        : 2;
+  const pace: TripPace =
+    typeof obj.pace === "string" && validPaces.has(obj.pace as TripPace)
+      ? (obj.pace as TripPace)
+      : "balanced";
+  const mobility: TripMobility =
+    typeof obj.mobility === "string" &&
+    validMobility.has(obj.mobility as TripMobility)
+      ? (obj.mobility as TripMobility)
+      : "moderate";
+  const interests = Array.isArray(obj.interests)
+    ? obj.interests
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, 20)
+    : [];
+
+  return {
+    companions,
+    groupSize,
+    ageRange: typeof obj.ageRange === "string" ? obj.ageRange.trim() : "",
+    interests,
+    pace,
+    mobility,
+    dietary: typeof obj.dietary === "string" ? obj.dietary.trim() : "",
+    notes: typeof obj.notes === "string" ? obj.notes.trim() : "",
+  };
+}
+
 function mapTrip(row: TripRow): Trip {
   return {
     id: row.id,
@@ -119,6 +178,7 @@ function mapTrip(row: TripRow): Trip {
     startDate: row.start_date,
     endDate: row.end_date,
     tripLegs: parseTripLegs(row.trip_legs),
+    tripProfile: parseTripProfile(row.trip_profile),
     status: row.status as TripStatus,
     insuranceProvider: row.insurance_provider,
     insurancePolicyNumber: row.insurance_policy_number,
@@ -240,26 +300,44 @@ export class SupabaseTripRepository implements TripRepository {
 
     const tripLegsValue =
       input.tripLegs && input.tripLegs.length > 0 ? input.tripLegs : null;
+    const tripProfileValue = input.tripProfile ?? null;
 
     const { data, error } = await this.supabase
       .from("trips")
       .insert({
         ...basePayload,
         trip_legs: tripLegsValue,
+        trip_profile: tripProfileValue,
       })
       .select("*")
       .single();
 
     if (error && isMissingColumnError(error)) {
-      const retry = await this.supabase
+      const retryWithoutProfile = await this.supabase
+        .from("trips")
+        .insert({
+          ...basePayload,
+          trip_legs: tripLegsValue,
+        })
+        .select("*")
+        .single();
+      if (!retryWithoutProfile.error) {
+        return mapTrip(retryWithoutProfile.data as TripRow);
+      }
+      if (!isMissingColumnError(retryWithoutProfile.error)) {
+        throw new Error(
+          `Erro ao criar viagem: ${retryWithoutProfile.error.message}`
+        );
+      }
+      const retryBase = await this.supabase
         .from("trips")
         .insert(basePayload)
         .select("*")
         .single();
-      if (retry.error) {
-        throw new Error(`Erro ao criar viagem: ${retry.error.message}`);
+      if (retryBase.error) {
+        throw new Error(`Erro ao criar viagem: ${retryBase.error.message}`);
       }
-      return mapTrip(retry.data as TripRow);
+      return mapTrip(retryBase.data as TripRow);
     }
 
     if (error) throw new Error(`Erro ao criar viagem: ${error.message}`);
@@ -287,7 +365,7 @@ export class SupabaseTripRepository implements TripRepository {
       notes: input.notes,
     };
 
-    const payloadWithLegs =
+    const payloadWithLegs: Record<string, unknown> =
       input.tripLegs !== undefined
         ? {
             ...basePayload,
@@ -296,28 +374,51 @@ export class SupabaseTripRepository implements TripRepository {
                 ? input.tripLegs
                 : null,
           }
-        : basePayload;
+        : { ...basePayload };
+
+    const fullPayload: Record<string, unknown> =
+      input.tripProfile !== undefined
+        ? {
+            ...payloadWithLegs,
+            trip_profile: input.tripProfile ?? null,
+          }
+        : payloadWithLegs;
 
     const { data, error } = await this.supabase
       .from("trips")
-      .update(payloadWithLegs)
+      .update(fullPayload)
       .eq("id", tripId)
       .eq("user_id", userId)
       .select("*")
       .single();
 
     if (error && isMissingColumnError(error)) {
-      const retry = await this.supabase
+      const retryWithoutProfile = await this.supabase
+        .from("trips")
+        .update(payloadWithLegs)
+        .eq("id", tripId)
+        .eq("user_id", userId)
+        .select("*")
+        .single();
+      if (!retryWithoutProfile.error) {
+        return mapTrip(retryWithoutProfile.data as TripRow);
+      }
+      if (!isMissingColumnError(retryWithoutProfile.error)) {
+        throw new Error(
+          `Erro ao atualizar viagem: ${retryWithoutProfile.error.message}`
+        );
+      }
+      const retryBase = await this.supabase
         .from("trips")
         .update(basePayload)
         .eq("id", tripId)
         .eq("user_id", userId)
         .select("*")
         .single();
-      if (retry.error) {
-        throw new Error(`Erro ao atualizar viagem: ${retry.error.message}`);
+      if (retryBase.error) {
+        throw new Error(`Erro ao atualizar viagem: ${retryBase.error.message}`);
       }
-      return mapTrip(retry.data as TripRow);
+      return mapTrip(retryBase.data as TripRow);
     }
 
     if (error) throw new Error(`Erro ao atualizar viagem: ${error.message}`);

@@ -3,10 +3,13 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   FileText,
   FileUp,
+  History,
   Loader2,
   Plane,
   Plus,
@@ -26,8 +29,13 @@ import { resolvePortugueseCountryName } from "@/domain/countries";
 import { resolveCountryFromNameOrCode } from "@/domain/passport";
 import {
   buildDefaultExtractedHotelSelection,
+  DEFAULT_TRIP_PROFILE,
+  deriveTripSummaryFromLegs,
+  formatTripDateRange,
+  formatTripProfileSummary,
   pickSelectedExtractedHotels,
   type TripLegDraft,
+  type TripProfile,
 } from "@/domain/trip";
 import { createTripWithIdAction } from "@/app/trips/actions";
 import {
@@ -39,6 +47,7 @@ import {
   hasInvalidTripLegs,
   TripLegsEditor,
 } from "@/components/trips/TripLegsEditor";
+import { TripProfileEditor } from "@/components/trips/TripProfileEditor";
 import { PdfHotelPicker } from "@/components/wallet/PdfHotelPicker";
 
 export interface InitialTripDraft {
@@ -50,9 +59,11 @@ export interface InitialTripDraft {
 
 export function NewTripForm({
   initialDraft,
+  lastTripProfile = null,
   variant = "button",
 }: {
   initialDraft?: InitialTripDraft | null;
+  lastTripProfile?: TripProfile | null;
   variant?: "button" | "pill";
 } = {}) {
   const router = useRouter();
@@ -65,6 +76,12 @@ export function NewTripForm({
         initialDraft.notes)
   );
   const [open, setOpen] = useState(hasPrefill);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [tripProfile, setTripProfile] = useState<TripProfile>(() => ({
+    ...DEFAULT_TRIP_PROFILE,
+    interests: [...DEFAULT_TRIP_PROFILE.interests],
+  }));
+  const [appliedLastStyle, setAppliedLastStyle] = useState(false);
 
   // Core trip fields (controlled so PDF extraction, autocomplete & Next Trip CTA can pre-fill cleanly)
   const [title, setTitle] = useState(initialDraft?.title ?? "");
@@ -320,13 +337,67 @@ export function NewTripForm({
     setFiles((prev) => prev.filter((_, idx) => idx !== index));
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (submitLockRef.current) return;
+  function closeForm() {
+    setOpen(false);
+    setStep(1);
+    setError(null);
+  }
+
+  function validateStepOne(): string | null {
+    if (title.trim().length < 2) {
+      return "Informe o nome da viagem antes de avançar.";
+    }
+    for (let i = 0; i < legs.length; i += 1) {
+      const leg = legs[i];
+      if (leg.city.trim().length < 2) {
+        return legs.length > 1
+          ? `Informe a cidade da parada ${i + 1} antes de avançar.`
+          : "Informe a cidade de destino antes de avançar.";
+      }
+      if (!leg.startDate || !leg.endDate) {
+        return legs.length > 1
+          ? `Informe as datas de chegada e saída da parada ${i + 1}.`
+          : "Informe as datas de chegada e saída antes de avançar.";
+      }
+    }
     if (dateInvalid) {
-      setError(
-        "A data de término precisa ser igual ou posterior à data de início."
-      );
+      return "A data de término precisa ser igual ou posterior à data de início.";
+    }
+    return null;
+  }
+
+  function handleContinueToStepTwo(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const validationError = validateStepOne();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setError(null);
+    setStep(2);
+  }
+
+  function applyLastTripStyle() {
+    if (!lastTripProfile) return;
+    setTripProfile({
+      companions: lastTripProfile.companions,
+      groupSize: lastTripProfile.groupSize,
+      ageRange: lastTripProfile.ageRange ?? "",
+      interests: [...(lastTripProfile.interests ?? [])],
+      pace: lastTripProfile.pace,
+      mobility: lastTripProfile.mobility ?? "moderate",
+      dietary: lastTripProfile.dietary ?? "",
+      notes: lastTripProfile.notes ?? "",
+    });
+    setAppliedLastStyle(true);
+  }
+
+  async function submitTrip(profileToSave: TripProfile | null) {
+    if (submitLockRef.current) return;
+    const validationError = validateStepOne();
+    if (validationError) {
+      setError(validationError);
+      setStep(1);
       return;
     }
     submitLockRef.current = true;
@@ -334,7 +405,37 @@ export function NewTripForm({
     setSubmitting(true);
     setProgressLabel("Criando viagem…");
 
-    const formData = new FormData(e.currentTarget);
+    const cleanedLegs = legs.map((leg) => ({
+      city: leg.city.trim(),
+      country: leg.country.trim(),
+      countryCode: (leg.countryCode ?? "").trim().toUpperCase(),
+      startDate: leg.startDate.trim(),
+      endDate: leg.endDate.trim(),
+      latitude: leg.latitude ?? null,
+      longitude: leg.longitude ?? null,
+    }));
+    const derived = deriveTripSummaryFromLegs(cleanedLegs);
+
+    const formData = new FormData();
+    formData.set("title", title.trim());
+    formData.set("status", status);
+    formData.set("tripLegs", JSON.stringify(cleanedLegs));
+    formData.set("destination", derived.destination);
+    formData.set("country", derived.country);
+    formData.set("startDate", derived.startDate);
+    formData.set("endDate", derived.endDate);
+    formData.set("insuranceProvider", insuranceProvider);
+    formData.set("insurancePolicyNumber", insurancePolicyNumber);
+    formData.set("insurancePhone", insurancePhone);
+    formData.set("agencyName", agencyName);
+    formData.set("agencyContact", agencyContact);
+    formData.set("agencyPhone", agencyPhone);
+    formData.set("notes", notes);
+    formData.set(
+      "tripProfile",
+      profileToSave ? JSON.stringify(profileToSave) : ""
+    );
+
     const chosenHotels = pickSelectedExtractedHotels(
       extractedHotels,
       selectedHotelsByGroup
@@ -448,26 +549,33 @@ export function NewTripForm({
     );
   }
 
+  const stepOneSummary = deriveTripSummaryFromLegs(legs);
+
   return (
     <section
       aria-labelledby="new-trip-heading"
       className="vitrip-card w-full rounded-2xl p-5 sm:p-6"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2
-            id="new-trip-heading"
-            className="font-display text-xl font-bold tracking-tight text-[var(--vitrip-text)]"
-          >
-            Para onde você vai?
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
-            Cadastre uma cidade ou monte um roteiro com várias paradas.
-          </p>
+      {/* Step indicator */}
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span
+          data-testid="new-trip-step-badge"
+          className="font-mono-spec rounded-full bg-[var(--vitrip-surface-low)] px-2.5 py-1 text-[11px] font-bold text-[var(--vitrip-accent-ink)]"
+        >
+          Passo {step} de 2
+        </span>
+        <div
+          aria-hidden="true"
+          className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--vitrip-surface-subtle)]"
+        >
+          <div
+            className="h-full rounded-full bg-[var(--vitrip-accent)] transition-all duration-200"
+            style={{ width: step === 1 ? "50%" : "100%" }}
+          />
         </div>
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={closeForm}
           className="vitrip-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--vitrip-border)] text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)]"
           aria-label="Fechar formulário"
         >
@@ -475,77 +583,91 @@ export function NewTripForm({
         </button>
       </div>
 
-      {hasPrefill ? (
-        <div
-          role="status"
-          className="mt-3 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
-        >
-          Destino preenchido a partir de Próxima Viagem. Escolha as datas desejadas e salve quando quiser.
-        </div>
-      ) : null}
-
-      {/* Discrete optional PDF import shortcut */}
-      <div className="mt-4 rounded-2xl border border-dashed border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3.5 py-2.5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--vitrip-surface-low)] text-[var(--vitrip-accent-ink)]"
+      {step === 1 ? (
+        <>
+          <div>
+            <h2
+              id="new-trip-heading"
+              className="font-display text-xl font-bold tracking-tight text-[var(--vitrip-text)]"
             >
-              {extractingPdf ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FileUp className="h-4 w-4" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-bold text-[var(--vitrip-text)]">
-                Tem um PDF da agência ou voucher?
-              </p>
-              <p className="truncate text-[11px] text-[var(--vitrip-muted)]">
-                Opcional: importar para preencher datas e hotéis
-              </p>
+              Para onde você vai?
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
+              Cadastre uma cidade ou monte um roteiro com várias paradas.
+            </p>
+          </div>
+
+          {hasPrefill ? (
+            <div
+              role="status"
+              className="mt-3 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
+            >
+              Destino preenchido a partir de Próxima Viagem. Escolha as datas desejadas e avance.
             </div>
+          ) : null}
+
+          {/* Discrete optional PDF import shortcut */}
+          <div className="mt-4 rounded-2xl border border-dashed border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--vitrip-surface-low)] text-[var(--vitrip-accent-ink)]"
+                >
+                  {extractingPdf ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileUp className="h-4 w-4" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-[var(--vitrip-text)]">
+                    Tem um PDF da agência ou voucher?
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--vitrip-muted)]">
+                    Opcional: importar para preencher datas e hotéis
+                  </p>
+                </div>
+              </div>
+
+              <label
+                data-testid="new-trip-pdf-prefill-label"
+                className={`vitrip-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl px-3 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-low)] ${
+                  extractingPdf ? "pointer-events-none opacity-70" : ""
+                }`}
+              >
+                <span>{extractingPdf ? "Lendo…" : "Importar"}</span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  disabled={extractingPdf}
+                  data-testid="new-trip-pdf-prefill-input"
+                  onChange={handlePrefillPdfSelect}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {extractSuccess ? (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="pdf-prefill-success"
+                className="mt-2.5 flex items-start gap-2 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
+              >
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{extractSuccess}</span>
+              </div>
+            ) : null}
+
+            {extractError ? (
+              <div className="mt-2.5">
+                <AiErrorCallout error={extractError} />
+              </div>
+            ) : null}
           </div>
 
-          <label
-            data-testid="new-trip-pdf-prefill-label"
-            className={`vitrip-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl px-3 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-low)] ${
-              extractingPdf ? "pointer-events-none opacity-70" : ""
-            }`}
-          >
-            <span>{extractingPdf ? "Lendo…" : "Importar"}</span>
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              disabled={extractingPdf}
-              data-testid="new-trip-pdf-prefill-input"
-              onChange={handlePrefillPdfSelect}
-              className="sr-only"
-            />
-          </label>
-        </div>
-
-        {extractSuccess ? (
-          <div
-            role="status"
-            aria-live="polite"
-            data-testid="pdf-prefill-success"
-            className="mt-2.5 flex items-start gap-2 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
-          >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{extractSuccess}</span>
-          </div>
-        ) : null}
-
-        {extractError ? (
-          <div className="mt-2.5">
-            <AiErrorCallout error={extractError} />
-          </div>
-        ) : null}
-      </div>
-
-      <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+          <form onSubmit={handleContinueToStepTwo} className="mt-5 space-y-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="sm:col-span-2">
             <label
@@ -891,7 +1013,7 @@ export function NewTripForm({
           <button
             type="button"
             disabled={submitting}
-            onClick={() => setOpen(false)}
+            onClick={closeForm}
             className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border-strong)] px-4 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
           >
             Cancelar
@@ -899,17 +1021,138 @@ export function NewTripForm({
           <button
             type="submit"
             disabled={submitting || extractingPdf || dateInvalid}
-            aria-busy={submitting}
-            data-testid="create-trip-submit-btn"
-            className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
+            data-testid="new-trip-next-step-btn"
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
           >
-            {progressLabel ??
-              (files.length > 0
-                ? "Confirmar e criar viagem"
-                : "Criar viagem")}
+            <span>Continuar para o estilo</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </form>
+        </>
+      ) : (
+        <div className="space-y-5" data-testid="new-trip-step-2">
+          <div>
+            <h2
+              id="new-trip-heading"
+              className="font-display text-xl font-bold tracking-tight text-[var(--vitrip-text)]"
+            >
+              Qual é o estilo desta viagem?
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
+              Essas escolhas ajustam o roteiro, os restaurantes e o ritmo dos passeios para este destino.
+            </p>
+          </div>
+
+          {/* Trip summary pill from Step 1 */}
+          <div className="rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] px-3.5 py-2.5 text-xs">
+            <p className="font-bold text-[var(--vitrip-text)]">{title.trim()}</p>
+            <p className="font-mono-spec mt-0.5 text-[var(--vitrip-muted)]">
+              {stepOneSummary.destination}
+              {stepOneSummary.startDate && stepOneSummary.endDate
+                ? ` · ${formatTripDateRange(stepOneSummary.startDate, stepOneSummary.endDate)}`
+                : ""}
+            </p>
+          </div>
+
+          {/* 1-click reuse from last trip */}
+          {lastTripProfile ? (
+            <div className="rounded-2xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-low)] p-3.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--vitrip-text)]">
+                    <History
+                      className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
+                      aria-hidden="true"
+                    />
+                    <span>Reaproveitar perfil anterior</span>
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-[var(--vitrip-muted)]">
+                    {formatTripProfileSummary(lastTripProfile)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={applyLastTripStyle}
+                  data-testid="use-last-trip-profile-btn"
+                  className="vitrip-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[var(--vitrip-surface)] px-3.5 text-xs font-bold text-[var(--vitrip-accent-ink)] ring-1 ring-inset ring-[var(--vitrip-accent-ink)]/25 hover:bg-[var(--vitrip-accent-soft)] disabled:opacity-60"
+                >
+                  Usar estilo da última viagem
+                </button>
+              </div>
+              {appliedLastStyle ? (
+                <p
+                  role="status"
+                  className="mt-2 text-xs font-semibold text-[var(--vitrip-success)]"
+                >
+                  Estilo da última viagem aplicado. Você pode ajustar abaixo ou criar agora.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <TripProfileEditor
+            value={tripProfile}
+            onChange={(next) => {
+              setTripProfile(next);
+              if (appliedLastStyle) setAppliedLastStyle(false);
+            }}
+            disabled={submitting}
+            idPrefix="new-trip-profile"
+          />
+
+          {error ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-[var(--vitrip-danger-border)] bg-[var(--vitrip-danger-bg)] px-3.5 py-2.5 text-sm font-medium text-[var(--vitrip-danger)]"
+            >
+              {error}
+            </div>
+          ) : null}
+
+          <div className="flex flex-col-reverse gap-2 border-t border-[var(--vitrip-divider)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => {
+                setError(null);
+                setStep(1);
+              }}
+              data-testid="new-trip-back-step-btn"
+              className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] px-4 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)] disabled:opacity-60"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Voltar</span>
+            </button>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submitTrip(null)}
+                data-testid="skip-trip-profile-btn"
+                className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-4 text-xs font-bold text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-low)] hover:text-[var(--vitrip-text)] disabled:opacity-60"
+              >
+                Pular por agora e preencher depois
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                aria-busy={submitting}
+                onClick={() => void submitTrip(tripProfile)}
+                data-testid="create-trip-submit-btn"
+                className="vitrip-press min-h-11 rounded-xl bg-[var(--vitrip-accent)] px-5 text-sm font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] disabled:opacity-60"
+              >
+                {progressLabel ??
+                  (files.length > 0
+                    ? "Confirmar e criar viagem"
+                    : "Criar viagem")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

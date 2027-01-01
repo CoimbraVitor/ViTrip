@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Luggage, SlidersHorizontal, Users } from "lucide-react";
+import { Compass, Luggage, SlidersHorizontal, Stamp } from "lucide-react";
 
 const DESKTOP_NAV_ITEMS = [
   { href: "/trips", label: "Viagens", Icon: Luggage },
-  { href: "/next-trip", label: "Próxima Viagem", Icon: Compass },
-  { href: "/travelers", label: "Viajantes", Icon: Users },
+  { href: "/passport", label: "Passaporte", Icon: Stamp },
+  { href: "/next-trip", label: "Próxima", Icon: Compass },
   { href: "/settings", label: "Ajustes", Icon: SlidersHorizontal },
 ] as const;
 

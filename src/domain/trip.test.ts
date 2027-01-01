@@ -8,8 +8,10 @@ import {
   computeLegNights,
   createNextTripLeg,
   deriveTripSummaryFromLegs,
+  findLastTripProfile,
   formatLegTransferLabel,
   formatTripDateRange,
+  formatTripProfileSummary,
   getSelectedHotel,
   getSelectedHotelForDay,
   getSelectedHotels,
@@ -18,10 +20,12 @@ import {
   nextHotelOptionLabel,
   pickSelectedExtractedHotels,
   removeTripLeg,
+  resolveTripTravelersContext,
   selectHotelOptionInList,
   updateTripLegDates,
   type HotelOption,
   type TripLegDraft,
+  type TripProfile,
 } from "./trip";
 
 const sampleOptions: HotelOption[] = [
@@ -344,4 +348,88 @@ test("removeTripLeg keeps at least one stop and buildInitialTripLegsFromTrip sta
   assert.equal(afterRemoveMiddle.length, 2);
   assert.equal(afterRemoveMiddle[1].city, "Amsterdã");
   assert.equal(afterRemoveMiddle[1].startDate, "2027-05-14");
+});
+
+test("resolveTripTravelersContext converts TripProfile into structured AI context and prioritizes it over legacy travelers", () => {
+  const profile: TripProfile = {
+    companions: "family",
+    groupSize: 4,
+    ageRange: "28 a 64 anos",
+    interests: ["Gastronomia", "História", "gastronomia", "Cafés"],
+    pace: "light",
+    mobility: "low_effort",
+    dietary: "Sem frutos do mar",
+    notes: "Preferir passeios pela manhã",
+  };
+
+  const legacy = [
+    {
+      name: "Viajante Legado",
+      age: 40,
+      professionInterests: "Arte",
+      mobilityLevel: "high",
+      mobilityNotes: "",
+      dietaryPreferences: "",
+    },
+  ];
+
+  const resolved = resolveTripTravelersContext(profile, legacy);
+  assert.equal(resolved.length, 1);
+  assert.equal(resolved[0].name, "Família (4 pessoas, 28 a 64 anos)");
+  assert.equal(resolved[0].age, 46);
+  assert.equal(resolved[0].mobilityLevel, "low_effort");
+  assert.ok(resolved[0].professionInterests.includes("Gastronomia, História, Cafés"));
+  assert.ok(resolved[0].professionInterests.includes("Ritmo leve"));
+  assert.ok(resolved[0].professionInterests.includes("Preferir passeios pela manhã"));
+  assert.ok(resolved[0].mobilityNotes.includes("evitar escadarias"));
+  assert.equal(resolved[0].dietaryPreferences, "Sem frutos do mar");
+});
+
+test("resolveTripTravelersContext falls back to legacy trip_travelers when tripProfile is null", () => {
+  const legacy = [
+    {
+      name: "Marina",
+      age: 34,
+      professionInterests: "Arquitetura e cafés",
+      mobilityLevel: "moderate",
+      mobilityNotes: "Sem restrições",
+      dietaryPreferences: "Vegetariana",
+    },
+  ];
+
+  const fromLegacy = resolveTripTravelersContext(null, legacy);
+  assert.deepEqual(fromLegacy, legacy);
+
+  const empty = resolveTripTravelersContext(undefined, []);
+  assert.deepEqual(empty, []);
+});
+
+test("formatTripProfileSummary and findLastTripProfile work cleanly without emojis", () => {
+  const profile: TripProfile = {
+    companions: "couple",
+    groupSize: 2,
+    interests: ["Gastronomia", "Arte e Museus", "Cafés", "Praias"],
+    pace: "balanced",
+    mobility: "moderate",
+  };
+
+  assert.equal(
+    formatTripProfileSummary(profile),
+    "Casal · 2 pessoas · Ritmo equilibrado · Gastronomia, Arte e Museus, Cafés"
+  );
+
+  const last = findLastTripProfile([
+    { tripProfile: null },
+    { tripProfile: profile },
+    {
+      tripProfile: {
+        companions: "solo",
+        groupSize: 1,
+        interests: ["História"],
+        pace: "intense",
+      },
+    },
+  ]);
+  assert.deepEqual(last, profile);
+  assert.equal(findLastTripProfile([{ tripProfile: null }]), null);
 });

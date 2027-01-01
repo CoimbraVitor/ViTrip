@@ -12,6 +12,34 @@ const optionalTrimmed = (max: number) =>
 
 export const tripStatusSchema = z.enum(["planning", "confirmed", "completed"]);
 export const flightDirectionSchema = z.enum(["outbound", "return", "connection"]);
+export const tripCompanionsSchema = z.enum([
+  "solo",
+  "couple",
+  "family",
+  "friends",
+  "group",
+]);
+export const tripPaceSchema = z.enum(["light", "balanced", "intense"]);
+export const tripMobilitySchema = z.enum(["low_effort", "moderate", "high"]);
+
+export const tripProfileSchema = z.object({
+  companions: tripCompanionsSchema.default("couple"),
+  groupSize: z.coerce
+    .number()
+    .int()
+    .min(1, "Informe pelo menos 1 viajante")
+    .max(30, "Máximo de 30 viajantes")
+    .default(2),
+  ageRange: optionalTrimmed(60),
+  interests: z
+    .array(z.string().trim().min(1).max(60))
+    .max(20, "Selecione até 20 interesses")
+    .default([]),
+  pace: tripPaceSchema.default("balanced"),
+  mobility: tripMobilitySchema.optional().default("moderate"),
+  dietary: optionalTrimmed(240),
+  notes: optionalTrimmed(500),
+});
 
 export const tripLegSchema = z
   .object({
@@ -46,6 +74,7 @@ export const createTripSchema = z
     startDate: z.string().regex(isoDateRegex, "Data de início inválida (AAAA-MM-DD)"),
     endDate: z.string().regex(isoDateRegex, "Data de término inválida (AAAA-MM-DD)"),
     tripLegs: z.array(tripLegSchema).max(20).nullable().optional().default(null),
+    tripProfile: tripProfileSchema.nullable().optional(),
     status: tripStatusSchema.default("planning"),
     insuranceProvider: optionalTrimmed(120),
     insurancePolicyNumber: optionalTrimmed(80),

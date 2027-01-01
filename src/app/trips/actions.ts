@@ -20,8 +20,9 @@ import {
   deriveTripSummaryFromLegs,
   nextHotelOptionLabel,
   type TripLeg,
+  type TripProfile,
 } from "@/domain/trip";
-import { tripLegSchema } from "@/application/trip-schemas";
+import { tripLegSchema, tripProfileSchema } from "@/application/trip-schemas";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
 
@@ -45,6 +46,22 @@ function extractTripPayloadFromFormData(formData: FormData) {
       ? deriveTripSummaryFromLegs(tripLegs)
       : null;
 
+  let tripProfile: TripProfile | null | undefined = undefined;
+  if (formData.has("tripProfile")) {
+    const rawProfile = String(formData.get("tripProfile") ?? "").trim();
+    if (!rawProfile) {
+      tripProfile = null;
+    } else {
+      let parsedProfileJson: unknown;
+      try {
+        parsedProfileJson = JSON.parse(rawProfile);
+      } catch {
+        throw new Error("Formato inválido no perfil da viagem.");
+      }
+      tripProfile = tripProfileSchema.parse(parsedProfileJson);
+    }
+  }
+
   return {
     title: formData.get("title"),
     destination: derived?.destination || formData.get("destination"),
@@ -52,6 +69,7 @@ function extractTripPayloadFromFormData(formData: FormData) {
     startDate: derived?.startDate || formData.get("startDate"),
     endDate: derived?.endDate || formData.get("endDate"),
     tripLegs,
+    ...(tripProfile !== undefined ? { tripProfile } : {}),
     status: formData.get("status") ?? "planning",
     insuranceProvider: formData.get("insuranceProvider") ?? "",
     insurancePolicyNumber: formData.get("insurancePolicyNumber") ?? "",
@@ -264,6 +282,8 @@ export async function applyTripPdfExtractionAction(
         country: payload.country?.trim() || existing.country,
         startDate: nextStart,
         endDate: nextEnd,
+        tripLegs: existing.tripLegs ?? null,
+        tripProfile: existing.tripProfile ?? null,
         status: existing.status,
         insuranceProvider:
           payload.insuranceProvider?.trim() || existing.insuranceProvider,

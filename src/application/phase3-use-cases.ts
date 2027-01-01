@@ -24,6 +24,7 @@ import type {
   PlaceSource,
 } from "@/domain/itinerary";
 import { sanitizeGeneratedDays } from "@/domain/itinerary-guardrails";
+import { resolveTripTravelersContext, type TripProfile } from "@/domain/trip";
 import {
   auditAlertsResponseSchema,
   extractedTripPdfSchema,
@@ -167,6 +168,7 @@ export async function runItineraryAuditAndPersist(
   params: {
     userId: string;
     tripId: string;
+    tripProfile?: TripProfile | null;
     context: AuditContextInput;
   }
 ): Promise<{
@@ -175,7 +177,14 @@ export async function runItineraryAuditAndPersist(
   degraded?: boolean;
   degradedReason?: string | null;
 }> {
-  const rawAlerts = await deps.aiProvider.auditItinerary(params.context);
+  const resolvedTravelers = resolveTripTravelersContext(
+    params.tripProfile,
+    params.context.travelers
+  );
+  const rawAlerts = await deps.aiProvider.auditItinerary({
+    ...params.context,
+    travelers: resolvedTravelers,
+  });
   const validated = auditAlertsResponseSchema.parse({ alerts: rawAlerts });
   const saved = await deps.aiRepo.replaceAlerts(
     params.userId,
@@ -312,6 +321,7 @@ export async function generateAndPersistItinerary(
   params: {
     userId: string;
     tripId: string;
+    tripProfile?: TripProfile | null;
     mode?: ItineraryGenerationMode;
     targetDayNumber?: number;
     targetDayNumbers?: number[];
@@ -458,8 +468,13 @@ export async function generateAndPersistItinerary(
   }
 
   // Step 1: Generate BEFORE any destructive DB mutation!
+  const resolvedTravelers = resolveTripTravelersContext(
+    params.tripProfile,
+    params.input.travelers
+  );
   const rawBundle = await deps.aiProvider.generateItinerary({
     ...params.input,
+    travelers: resolvedTravelers,
     targetDayNumbers,
     wikivoyageExcerpt,
     wikivoyageSources,

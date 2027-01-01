@@ -1,13 +1,18 @@
 import { redirect } from "next/navigation";
 import { listUserTravelers } from "@/application/phase2-use-cases";
+import { listUserTrips } from "@/application/trip-use-cases";
 import type { NextTripSuggestionRecord } from "@/domain/next-trip";
+import { findLastTripProfile } from "@/domain/trip";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseNextTripRepository } from "@/infrastructure/supabase/next-trip-repository";
 import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
+import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
 import { signOutAction } from "@/app/login/actions";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { NextTripPanel } from "@/components/next-trip/NextTripPanel";
+
+export const dynamic = "force-dynamic";
 
 export default async function NextTripPage() {
   const supabase = await createSupabaseServerClient();
@@ -19,10 +24,13 @@ export default async function NextTripPage() {
 
   const travelerRepo = new SupabaseTravelerRepository(supabase);
   const nextTripRepo = new SupabaseNextTripRepository(supabase);
+  const tripRepo = new SupabaseTripRepository(supabase);
 
-  const travelers = await listUserTravelers(travelerRepo, user.id).catch(
-    () => []
-  );
+  const [travelers, trips] = await Promise.all([
+    listUserTravelers(travelerRepo, user.id).catch(() => []),
+    listUserTrips(tripRepo, user.id).catch(() => []),
+  ]);
+  const lastTripProfile = findLastTripProfile(trips);
   let records: NextTripSuggestionRecord[] = [];
   let migrationWarning: string | null = null;
 
@@ -66,6 +74,7 @@ export default async function NextTripPage() {
             age: t.age,
             mobilityLevel: t.mobilityLevel,
           }))}
+          initialProfile={lastTripProfile}
           initialRecords={records}
         />
       </main>
