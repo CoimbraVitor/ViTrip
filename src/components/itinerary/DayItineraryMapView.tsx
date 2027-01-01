@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Car,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronUp,
   Clock,
@@ -19,6 +20,7 @@ import {
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { UNVERIFIED_AI_BADGE_LABEL } from "@/domain/existence-gate";
 import {
+  DINING_CATEGORY_LABELS,
   filterDiningByCategory,
   type DiningCategory,
   type DiningFilter,
@@ -27,6 +29,11 @@ import {
 } from "@/domain/itinerary";
 import { buildGoogleMapsUrl, buildUberUrl } from "@/domain/trip";
 import { TripDayMap } from "@/components/map/TripDayMap";
+import {
+  computeDaySpatialAnchor,
+  isDiningUnconfirmedOnMap,
+  UNCONFIRMED_MAP_DINING_BADGE_LABEL,
+} from "@/components/map/dining-spatial-guard";
 import { AttractionDetailSheet } from "./AttractionDetailSheet";
 
 export interface ItineraryDiningView {
@@ -99,6 +106,13 @@ interface DayItineraryMapViewProps {
 
 type SheetDetent = "peek" | "half" | "full";
 
+const DINING_BADGE_CLASS: Record<DiningCategory, string> = {
+  fast_food: "vitrip-badge-economico",
+  cost_benefit: "vitrip-badge-custo",
+  must_try: "vitrip-badge-indispensavel",
+  fine_dining: "vitrip-badge-especial",
+};
+
 const DINING_FILTER_ITEMS: ReadonlyArray<{
   id: DiningFilter;
   label: string;
@@ -146,6 +160,7 @@ export function DayItineraryMapView({
   const [internalDay, setInternalDay] = useState<number>(
     days[0]?.dayNumber ?? 1
   );
+  const [showDiningLayer, setShowDiningLayer] = useState(false);
   const [foodFilter, setFoodFilter] = useState<DiningFilter>("all");
   const [selectedAttractionId, setSelectedAttractionId] = useState<
     string | null
@@ -158,9 +173,90 @@ export function DayItineraryMapView({
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const dragStartYRef = useRef<number | null>(null);
 
+  const daysScrollRef = useRef<HTMLDivElement | null>(null);
+  const [dayScrollState, setDayScrollState] = useState({
+    hasOverflow: false,
+    canScrollLeft: false,
+    canScrollRight: false,
+  });
+
+  const updateDayScrollState = useCallback(() => {
+    const el = daysScrollRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const hasOverflow = maxScroll > 4;
+    const canScrollLeft = el.scrollLeft > 2;
+    const canScrollRight = el.scrollLeft < maxScroll - 2;
+    setDayScrollState((prev) =>
+      prev.hasOverflow === hasOverflow &&
+      prev.canScrollLeft === canScrollLeft &&
+      prev.canScrollRight === canScrollRight
+        ? prev
+        : { hasOverflow, canScrollLeft, canScrollRight }
+    );
+  }, []);
+
+  useEffect(() => {
+    const el = daysScrollRef.current;
+    if (!el) return;
+    updateDayScrollState();
+
+    const onScroll = () => updateDayScrollState();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", updateDayScrollState);
+
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => updateDayScrollState())
+        : null;
+    resizeObserver?.observe(el);
+
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", updateDayScrollState);
+      resizeObserver?.disconnect();
+    };
+  }, [days.length, updateDayScrollState]);
+
+  function scrollDaysBy(direction: -1 | 1) {
+    const el = daysScrollRef.current;
+    if (!el) return;
+    const step = Math.max(220, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: direction * step, behavior: "smooth" });
+  }
+
+  function handleToggleShowDining(next: boolean) {
+    setShowDiningLayer(next);
+    if (!next) {
+      setFoodFilter("all");
+    }
+  }
+
   const activeDayNumber = selectedDayNumber ?? internalDay;
   const currentDay =
     days.find((d) => d.dayNumber === activeDayNumber) ?? days[0] ?? null;
+
+  const dayAnchor = useMemo(
+    () => computeDaySpatialAnchor(currentDay?.attractions ?? [], hotel),
+    [currentDay, hotel]
+  );
+
+  const dayDiningEntries = useMemo(() => {
+    if (!currentDay) return [];
+    return currentDay.attractions.flatMap((attr) =>
+      filterDiningByCategory(attr.diningOptions, foodFilter).map((food) => ({
+        food,
+        attractionId: attr.id,
+        attractionName: attr.name,
+        isUnconfirmedOnMap: isDiningUnconfirmedOnMap(food, dayAnchor),
+      }))
+    );
+  }, [currentDay, foodFilter, dayAnchor]);
+
+  const unconfirmedDiningEntries = useMemo(
+    () => dayDiningEntries.filter((entry) => entry.isUnconfirmedOnMap),
+    [dayDiningEntries]
+  );
 
   function selectDay(dayNumber: number) {
     if (onSelectDayNumber) onSelectDayNumber(dayNumber);
@@ -212,12 +308,14 @@ export function DayItineraryMapView({
     );
   }
 
-  const allDayDiningPins = currentDay.attractions.flatMap((attr) =>
-    filterDiningByCategory(attr.diningOptions, foodFilter).map((d) => ({
-      ...d,
-      attractionId: attr.id,
-    }))
-  );
+  const allDayDiningPins = dayDiningEntries.map((entry) => ({
+    ...entry.food,
+    attractionId: entry.attractionId,
+  }));
+
+  const visibleDiningListEntries = showDiningLayer
+    ? dayDiningEntries
+    : unconfirmedDiningEntries;
 
   const visitedCount = currentDay.attractions.filter((a) => a.visited).length;
   const detailAttraction =
@@ -227,12 +325,66 @@ export function DayItineraryMapView({
 
   const otherDays = days.filter((d) => d.dayNumber !== currentDay.dayNumber);
 
+  const diningFilterBar = (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-[var(--vitrip-muted)]">
+        Filtrar no mapa:
+      </span>
+      <div
+        className="vitrip-tabs-scroll flex min-w-0 flex-1 items-center gap-1.5 pb-0.5"
+        aria-label="Filtrar restaurantes por categoria"
+      >
+        {DINING_FILTER_ITEMS.map((item) => {
+          const active = foodFilter === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setFoodFilter(item.id)}
+              aria-pressed={active}
+              className={`vitrip-press min-h-11 shrink-0 rounded-full px-3.5 text-xs font-bold transition-colors ${
+                active
+                  ? "bg-[var(--vitrip-accent)] text-white shadow-sm"
+                  : item.pillClass
+                    ? `${item.pillClass} opacity-95 hover:opacity-100`
+                    : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-high)]"
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      {/* Floating Day Selector Pills + Color-Coded 4-Tier Dining Filter Pills */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      {/* Row 1: Exclusive Day Selector Strip (desktop arrows when overflowing, smooth horizontal scroll on mobile) */}
+      <div
+        data-testid="day-selector-row"
+        className="flex min-w-0 items-center gap-2"
+      >
+        {dayScrollState.hasOverflow ? (
+          <button
+            type="button"
+            data-testid="days-scroll-prev"
+            aria-label="Dias anteriores"
+            disabled={!dayScrollState.canScrollLeft}
+            onClick={() => scrollDaysBy(-1)}
+            className={`vitrip-press hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] shadow-xs sm:inline-flex ${
+              dayScrollState.canScrollLeft
+                ? "hover:border-[var(--vitrip-accent-ink)] hover:text-[var(--vitrip-accent-ink)]"
+                : "cursor-not-allowed opacity-35"
+            }`}
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : null}
+
         <div
-          className="vitrip-tabs-scroll flex items-center gap-1.5 pb-0.5"
+          ref={daysScrollRef}
+          className="vitrip-tabs-scroll flex min-w-0 flex-1 items-center gap-1.5 pb-0.5"
           role="tablist"
           aria-label="Dias do roteiro"
         >
@@ -257,31 +409,22 @@ export function DayItineraryMapView({
           })}
         </div>
 
-        <div
-          className="vitrip-tabs-scroll flex items-center gap-1.5 pb-0.5"
-          aria-label="Filtrar restaurantes por categoria"
-        >
-          {DINING_FILTER_ITEMS.map((item) => {
-            const active = foodFilter === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setFoodFilter(item.id)}
-                aria-pressed={active}
-                className={`vitrip-press min-h-11 shrink-0 rounded-full px-3 text-xs font-bold transition-colors ${
-                  active
-                    ? "bg-[var(--vitrip-accent)] text-white shadow-sm"
-                    : item.pillClass
-                      ? `${item.pillClass} opacity-90 hover:opacity-100`
-                      : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
+        {dayScrollState.hasOverflow ? (
+          <button
+            type="button"
+            data-testid="days-scroll-next"
+            aria-label="Próximos dias"
+            disabled={!dayScrollState.canScrollRight}
+            onClick={() => scrollDaysBy(1)}
+            className={`vitrip-press hidden min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] shadow-xs sm:inline-flex ${
+              dayScrollState.canScrollRight
+                ? "hover:border-[var(--vitrip-accent-ink)] hover:text-[var(--vitrip-accent-ink)]"
+                : "cursor-not-allowed opacity-35"
+            }`}
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
 
       {/* Interactive Cartographic Map (edge-to-edge on mobile < lg, split rail on desktop lg+) */}
@@ -291,6 +434,9 @@ export function DayItineraryMapView({
           attractions={currentDay.attractions}
           diningPins={allDayDiningPins}
           selectedAttractionId={selectedAttractionId}
+          showDining={showDiningLayer}
+          onToggleShowDining={handleToggleShowDining}
+          diningFilterBar={diningFilterBar}
           diningFilterActive={foodFilter !== "all"}
           destinationContext={destinationContext}
           onSelectAttraction={(id) => {
@@ -742,6 +888,113 @@ export function DayItineraryMapView({
             );
           })}
         </div>
+
+        {/* Day Dining List (shown when Restaurantes map layer is active or when any dining item is outside the 25 km radius / unverified) */}
+        {visibleDiningListEntries.length > 0 ? (
+          <div
+            data-testid="day-dining-list"
+            className={`mt-5 space-y-3 border-t border-[var(--vitrip-divider)] pt-4 ${
+              sheetDetent === "peek" ? "hidden lg:block" : ""
+            }`}
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-[var(--vitrip-text)]">
+                <Utensils
+                  className="h-4 w-4 text-[var(--vitrip-accent-ink)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  {showDiningLayer
+                    ? `Restaurantes do Dia ${currentDay.dayNumber} (${visibleDiningListEntries.length})`
+                    : `Restaurantes para conferir no Maps (${visibleDiningListEntries.length})`}
+                </span>
+              </h3>
+              {!showDiningLayer ? (
+                <p className="text-xs text-[var(--vitrip-muted)]">
+                  Pinos omitidos do mapa para manter o foco na região do dia.
+                </p>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {visibleDiningListEntries.map(
+                ({ food, attractionName, isUnconfirmedOnMap }) => (
+                  <article
+                    key={food.id}
+                    data-testid={`day-dining-card-${food.id}`}
+                    data-unconfirmed-map={isUnconfirmedOnMap ? "true" : "false"}
+                    className={`flex flex-col justify-between gap-3 rounded-2xl border bg-[var(--vitrip-surface-low)] p-3.5 ${
+                      isUnconfirmedOnMap
+                        ? "border-[var(--vitrip-border)] border-l-4 border-l-[var(--vitrip-warning)]"
+                        : "border-[var(--vitrip-border)]"
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${DINING_BADGE_CLASS[food.category]}`}
+                        >
+                          {DINING_CATEGORY_LABELS[food.category]}
+                        </span>
+                        <span className="font-mono-spec text-xs font-semibold text-[var(--vitrip-muted)]">
+                          {food.priceRange}
+                          {food.walkingMinutes > 0
+                            ? ` · ${food.walkingMinutes} min a pé`
+                            : ""}
+                        </span>
+                      </div>
+
+                      <h4 className="font-display text-base font-bold leading-snug text-[var(--vitrip-text)]">
+                        {food.name}
+                      </h4>
+                      <p className="text-xs text-[var(--vitrip-muted)]">
+                        {[food.specialty, `Perto de ${attractionName}`]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={buildGoogleMapsUrl({
+                          query: food.name,
+                          city: destinationContext?.city,
+                          country: destinationContext?.country,
+                          latitude: isUnconfirmedOnMap
+                            ? undefined
+                            : food.latitude,
+                          longitude: isUnconfirmedOnMap
+                            ? undefined
+                            : food.longitude,
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid={`day-dining-maps-link-${food.id}`}
+                        className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent-soft)] px-3.5 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-accent)] hover:text-white"
+                      >
+                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                        Google Maps
+                      </a>
+
+                      {isUnconfirmedOnMap ? (
+                        <span
+                          data-testid={`dining-unconfirmed-map-badge-${food.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--vitrip-warning)]"
+                        >
+                          <AlertTriangle
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{UNCONFIRMED_MAP_DINING_BADGE_LABEL}</span>
+                        </span>
+                      ) : null}
+                    </div>
+                  </article>
+                )
+              )}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {/* Slide-Up Editorial Detail Sheet for Curiosidades, Description, Dining & Edit/Move */}
