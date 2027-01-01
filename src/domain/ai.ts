@@ -1,6 +1,200 @@
 import type { DiningCategory } from "./itinerary";
 import type { NextTripOption, NextTripPromptInput } from "./next-trip";
 
+export type AiProviderId =
+  | "gemini"
+  | "openai"
+  | "anthropic"
+  | "groq"
+  | "openrouter";
+
+export const AI_PROVIDER_IDS: readonly AiProviderId[] = [
+  "gemini",
+  "openai",
+  "anthropic",
+  "groq",
+  "openrouter",
+] as const;
+
+export type AiProviderPriority = 1 | 2 | null;
+
+export interface AiProviderModelOption {
+  id: string;
+  label: string;
+}
+
+export interface AiProviderCatalogEntry {
+  id: AiProviderId;
+  name: string;
+  shortName: string;
+  badge?: string;
+  defaultModel: string;
+  models: readonly AiProviderModelOption[];
+  keyPlaceholder: string;
+  consoleUrl: string;
+  consoleLabel: string;
+  guideTitle: string;
+  guideSteps: readonly string[];
+}
+
+export const AI_PROVIDER_CATALOG: Record<AiProviderId, AiProviderCatalogEntry> =
+  {
+    gemini: {
+      id: "gemini",
+      name: "Google Gemini",
+      shortName: "Gemini",
+      badge: "Grátis",
+      defaultModel: "gemini-3.5-flash-lite",
+      models: [
+        { id: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite (Padrão)" },
+        { id: "gemini-3.5-flash", label: "gemini-3.5-flash (Mais completo)" },
+        { id: "gemini-3-flash-preview", label: "gemini-3-flash-preview" },
+      ],
+      keyPlaceholder: "AIzaSy...",
+      consoleUrl: "https://aistudio.google.com/apikey",
+      consoleLabel: "Abrir Google AI Studio",
+      guideTitle: "Como pegar sua chave do Gemini",
+      guideSteps: [
+        "Abra o Google AI Studio com sua conta Google.",
+        "Clique em Create API key (plano gratuito, sem cartão).",
+        "Cole a chave acima e toque em Testar.",
+      ],
+    },
+    openai: {
+      id: "openai",
+      name: "OpenAI",
+      shortName: "OpenAI",
+      defaultModel: "gpt-4.1-mini",
+      models: [
+        { id: "gpt-4.1-mini", label: "gpt-4.1-mini (Rápido e econômico)" },
+        { id: "gpt-4.1", label: "gpt-4.1 (Mais completo)" },
+        { id: "gpt-4o-mini", label: "gpt-4o-mini (Econômico)" },
+      ],
+      keyPlaceholder: "sk-proj-...",
+      consoleUrl: "https://platform.openai.com/api-keys",
+      consoleLabel: "Abrir OpenAI Platform",
+      guideTitle: "Como pegar sua chave da OpenAI",
+      guideSteps: [
+        "Acesse a OpenAI Platform e entre na sua conta.",
+        "Abra API keys e clique em Create new secret key.",
+        "Copie a chave gerada, cole acima e toque em Testar.",
+      ],
+    },
+    anthropic: {
+      id: "anthropic",
+      name: "Anthropic (Claude)",
+      shortName: "Claude",
+      defaultModel: "claude-sonnet-4-20250514",
+      models: [
+        {
+          id: "claude-sonnet-4-20250514",
+          label: "claude-sonnet-4 (Equilibrado)",
+        },
+        {
+          id: "claude-3-5-haiku-latest",
+          label: "claude-3.5-haiku (Rápido e econômico)",
+        },
+        {
+          id: "claude-3-7-sonnet-latest",
+          label: "claude-3.7-sonnet (Detalhado)",
+        },
+      ],
+      keyPlaceholder: "sk-ant-...",
+      consoleUrl: "https://console.anthropic.com/settings/keys",
+      consoleLabel: "Abrir Console Anthropic",
+      guideTitle: "Como pegar sua chave do Claude",
+      guideSteps: [
+        "Entre no Console da Anthropic na seção API Keys.",
+        "Clique em Create Key e dê um nome como ViTrip.",
+        "Copie a chave (sk-ant-...), cole acima e teste a conexão.",
+      ],
+    },
+    groq: {
+      id: "groq",
+      name: "Groq",
+      shortName: "Groq",
+      badge: "Grátis",
+      defaultModel: "llama-3.3-70b-versatile",
+      models: [
+        {
+          id: "llama-3.3-70b-versatile",
+          label: "llama-3.3-70b-versatile (Recomendado)",
+        },
+        {
+          id: "llama-3.1-8b-instant",
+          label: "llama-3.1-8b-instant (Ultra rápido)",
+        },
+        {
+          id: "meta-llama/llama-4-scout-17b-16e-instruct",
+          label: "llama-4-scout-17b (Nova geração)",
+        },
+      ],
+      keyPlaceholder: "gsk_...",
+      consoleUrl: "https://console.groq.com/keys",
+      consoleLabel: "Abrir Groq Console",
+      guideTitle: "Como pegar sua chave do Groq",
+      guideSteps: [
+        "Acesse o Groq Console e faça login.",
+        "Clique em Create API Key (camada gratuita disponível).",
+        "Copie a chave (gsk_...), cole acima e toque em Testar.",
+      ],
+    },
+    openrouter: {
+      id: "openrouter",
+      name: "OpenRouter",
+      shortName: "OpenRouter",
+      badge: "Multi-IA",
+      defaultModel: "openai/gpt-4.1-mini",
+      models: [
+        { id: "openai/gpt-4.1-mini", label: "openai/gpt-4.1-mini" },
+        { id: "google/gemini-2.5-flash", label: "google/gemini-2.5-flash" },
+        {
+          id: "anthropic/claude-3.5-haiku",
+          label: "anthropic/claude-3.5-haiku",
+        },
+        {
+          id: "meta-llama/llama-3.3-70b-instruct:free",
+          label: "llama-3.3-70b-instruct:free (Grátis)",
+        },
+      ],
+      keyPlaceholder: "sk-or-v1-...",
+      consoleUrl: "https://openrouter.ai/keys",
+      consoleLabel: "Abrir OpenRouter",
+      guideTitle: "Como pegar sua chave do OpenRouter",
+      guideSteps: [
+        "Entre em openrouter.ai e abra a aba Keys.",
+        "Clique em Create Key e copie o código gerado.",
+        "Cole a chave acima, escolha o modelo e toque em Testar.",
+      ],
+    },
+  };
+
+export function isAiProviderId(value: string): value is AiProviderId {
+  return (AI_PROVIDER_IDS as readonly string[]).includes(value);
+}
+
+export interface AiProviderExecutionMeta {
+  usedProvider: AiProviderId | "mock";
+  usedModel?: string;
+  fallbackFrom: AiProviderId | null;
+  fallbackReason?: string | null;
+}
+
+export interface AiProviderConfig {
+  provider: AiProviderId;
+  model: string;
+  keyLast4: string;
+  priority: AiProviderPriority;
+  enabled: boolean;
+  isLegacyGemini?: boolean;
+}
+
+export interface StoredAiProviderConfig extends AiProviderConfig {
+  id?: string;
+  encryptedApiKey: string;
+  updatedAt?: string;
+}
+
 export type AlertCategory =
   | "seasonal"
   | "event"
@@ -87,6 +281,8 @@ export interface GeneratedItineraryBundle {
   sources?: AlertSource[];
   degraded?: boolean;
   degradedReason?: string;
+  usedProvider?: AiProviderId | "mock";
+  fallbackFrom?: AiProviderId | null;
 }
 
 export const EDITORIAL_SUMMARY_MARKER = "__VITRIP_EDITORIAL_SUMMARY__";
@@ -228,6 +424,8 @@ export interface RagAnswerResult {
     similarity: number;
   }>;
   usedMockAi: boolean;
+  usedProvider?: AiProviderId | "mock";
+  fallbackFrom?: AiProviderId | null;
   degraded?: boolean;
   degradedReason?: string;
 }
@@ -240,6 +438,11 @@ export interface UserAiKeyStatus {
   isOwnerAccount?: boolean;
   serverEnvKeyMissing?: boolean;
   configuredModel?: string;
+  providers?: AiProviderConfig[];
+  primaryProvider?: AiProviderId | null;
+  reserveProvider?: AiProviderId | null;
+  fallbackEnabled?: boolean;
+  multiProviderTableAvailable?: boolean;
 }
 
 export interface ExtractedTripHotelDraft {
@@ -290,6 +493,9 @@ export interface PdfExtractorPort {
 
 export interface AiProviderPort {
   readonly isMock: boolean;
+  readonly providerId?: AiProviderId | "mock";
+  readonly model?: string;
+  getLastExecutionMeta?(): AiProviderExecutionMeta | null;
   extractTextViaOcrFallback(pdfBuffer: Uint8Array, fileName: string): Promise<string>;
   extractTripDetailsFromPdfText(
     text: string,
@@ -358,6 +564,24 @@ export interface UserSettingsRepositoryPort {
     keyLast4: string
   ): Promise<void>;
   clearEncryptedKey(userId: string): Promise<void>;
+  listAiProviders?(userId: string): Promise<{
+    providers: StoredAiProviderConfig[];
+    tableAvailable: boolean;
+  }>;
+  upsertAiProvider?(
+    userId: string,
+    input: {
+      provider: AiProviderId;
+      model: string;
+      encryptedApiKey?: string;
+      keyLast4?: string;
+      priority: AiProviderPriority;
+      enabled: boolean;
+    }
+  ): Promise<void>;
+  deleteAiProvider?(userId: string, provider: AiProviderId): Promise<void>;
+  swapAiProviderPriorities?(userId: string): Promise<void>;
+  setFallbackEnabled?(userId: string, enabled: boolean): Promise<void>;
 }
 
 export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
