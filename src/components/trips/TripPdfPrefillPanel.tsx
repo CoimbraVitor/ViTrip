@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import type { ExtractedTripPdfData } from "@/domain/ai";
+import { validatePdfUpload } from "@/domain/pdf-validation";
 import { resolvePortugueseCountryName } from "@/domain/countries";
 import {
   buildDefaultExtractedHotelSelection,
@@ -64,11 +65,13 @@ export function TripPdfPrefillPanel({
     e.target.value = "";
     if (!file || lockRef.current) return;
 
-    const isPdf =
-      file.name.toLowerCase().endsWith(".pdf") ||
-      file.type === "application/pdf";
-    if (!isPdf) {
-      setError({ message: "Envie apenas arquivos em formato PDF." });
+    const headerBytes = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+    const validation = validatePdfUpload(
+      { size: file.size, name: file.name, mimeType: file.type },
+      headerBytes
+    );
+    if (!validation.ok) {
+      setError({ message: validation.message });
       return;
     }
 

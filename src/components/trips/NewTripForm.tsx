@@ -21,6 +21,7 @@ import {
   type ExtractedTripHotelDraft,
   type ExtractedTripPdfData,
 } from "@/domain/ai";
+import { validatePdfUpload } from "@/domain/pdf-validation";
 import { resolvePortugueseCountryName } from "@/domain/countries";
 import {
   buildDefaultExtractedHotelSelection,
@@ -38,8 +39,6 @@ import {
   type PlacePick,
 } from "@/components/ui/PlaceAutocomplete";
 import { PdfHotelPicker } from "@/components/wallet/PdfHotelPicker";
-
-const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
 export interface InitialTripDraft {
   title?: string;
@@ -116,19 +115,29 @@ export function NewTripForm({
 
   const dateInvalid = Boolean(startDate && endDate && endDate < startDate);
 
-  function addCandidateFiles(list: FileList | File[]) {
+  async function addCandidateFiles(list: FileList | File[]) {
     setFileWarning(null);
     const arr = Array.from(list);
     const valid: File[] = [];
     const rejected: string[] = [];
+    let firstErrorMessage: string | null = null;
     for (const f of arr) {
-      const isPdf =
-        f.name.toLowerCase().endsWith(".pdf") || f.type === "application/pdf";
-      const withinLimit = f.size > 0 && f.size <= MAX_PDF_BYTES;
-      if (!isPdf) {
-        rejected.push(`${f.name} (envie apenas PDF)`);
-      } else if (!withinLimit) {
-        rejected.push(`${f.name} (máx. 10 MB)`);
+      const headerBytes = new Uint8Array(await f.slice(0, 5).arrayBuffer());
+      const validation = validatePdfUpload(
+        { size: f.size, name: f.name, mimeType: f.type },
+        headerBytes
+      );
+      if (!validation.ok) {
+        if (!firstErrorMessage) {
+          firstErrorMessage = validation.message;
+        }
+        const reason =
+          validation.code === "file_too_large"
+            ? "máx. 5 MB"
+            : validation.code === "empty_file"
+              ? "arquivo vazio"
+              : "não é um PDF válido";
+        rejected.push(`${f.name} (${reason})`);
       } else {
         valid.push(f);
       }
@@ -145,7 +154,7 @@ export function NewTripForm({
     if (rejected.length > 0) {
       setFileWarning(`Arquivo(s) ignorado(s): ${rejected.join(", ")}.`);
     }
-    return valid;
+    return { valid, firstErrorMessage };
   }
 
   async function extractFromPdfFile(file: File) {
@@ -255,22 +264,25 @@ export function NewTripForm({
     }
   }
 
-  function handlePrefillPdfSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const selected = e.target.files;
-    if (selected && selected.length > 0) {
-      const valid = addCandidateFiles(selected);
+  async function handlePrefillPdfSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const selected = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = "";
+    if (selected.length > 0) {
+      const { valid, firstErrorMessage } = await addCandidateFiles(selected);
       if (valid[0]) {
         void extractFromPdfFile(valid[0]);
+      } else if (firstErrorMessage) {
+        setExtractError({ message: firstErrorMessage });
       }
     }
-    e.target.value = "";
   }
 
-  function handleAdditionalFiles(e: React.ChangeEvent<HTMLInputElement>) {
-    if (e.target.files) {
-      addCandidateFiles(e.target.files);
-    }
+  async function handleAdditionalFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const selected = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = "";
+    if (selected.length > 0) {
+      await addCandidateFiles(selected);
+    }
   }
 
   function removeFile(index: number) {

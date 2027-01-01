@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 import { extractTripMetadataFromPdf } from "@/application/phase3-use-cases";
 import { classifyAiError } from "@/domain/ai-errors";
+import { validatePdfUpload } from "@/domain/pdf-validation";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
 import { LocalPdfExtractor } from "@/infrastructure/pdf/local-pdf-extractor";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseUserSettingsRepository } from "@/infrastructure/supabase/user-settings-repository";
 
 export const maxDuration = 60;
-
-const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export async function POST(request: Request) {
   try {
@@ -26,25 +25,32 @@ export async function POST(request: Request) {
 
     if (!(file instanceof File)) {
       return NextResponse.json(
-        { error: "Selecione um arquivo PDF válido." },
+        { ok: false, error: "Selecione um arquivo PDF válido." },
         { status: 400 }
       );
     }
 
-    if (
-      file.type !== "application/pdf" &&
-      !file.name.toLowerCase().endsWith(".pdf")
-    ) {
+    const metaValidation = validatePdfUpload({
+      size: file.size,
+      name: file.name,
+      mimeType: file.type,
+    });
+    if (!metaValidation.ok) {
       return NextResponse.json(
-        { error: "Apenas arquivos PDF são aceitos." },
-        { status: 400 }
+        { ok: false, error: metaValidation.message, code: metaValidation.code },
+        { status: metaValidation.httpStatus }
       );
     }
 
-    if (file.size === 0 || file.size > MAX_PDF_BYTES) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const byteValidation = validatePdfUpload(
+      { size: file.size, name: file.name, mimeType: file.type },
+      bytes
+    );
+    if (!byteValidation.ok) {
       return NextResponse.json(
-        { error: "O PDF deve ter entre 1 byte e 10 MB." },
-        { status: 400 }
+        { ok: false, error: byteValidation.message, code: byteValidation.code },
+        { status: byteValidation.httpStatus }
       );
     }
 
@@ -55,7 +61,6 @@ export async function POST(request: Request) {
       user.email
     );
 
-    const bytes = new Uint8Array(await file.arrayBuffer());
     const pdfExtractor = new LocalPdfExtractor();
 
     const result = await extractTripMetadataFromPdf(
