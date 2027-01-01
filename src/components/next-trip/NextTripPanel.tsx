@@ -23,6 +23,16 @@ import {
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { NextTripOptionCard } from "@/components/next-trip/NextTripOptionCard";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
+import { PlaceAutocomplete } from "@/components/ui/PlaceAutocomplete";
+
+const SEASON_QUICK_CHIPS = [
+  "Verão",
+  "Outono",
+  "Inverno",
+  "Primavera",
+  "Feriado prolongado",
+  "Baixa temporada",
+] as const;
 
 export interface NextTripTravelerOption {
   id: string;
@@ -272,12 +282,21 @@ export function NextTripPanel({
               >
                 Cidade de saída
               </label>
-              <input
+              <PlaceAutocomplete
                 id="next-origin"
+                name="originCity"
+                mode="city"
                 value={originCity}
-                onChange={(e) => setOriginCity(e.target.value)}
-                placeholder="Ex.: Juiz de Fora, MG"
-                className="vitrip-input min-h-11 w-full rounded-2xl px-3.5 text-sm"
+                onChange={setOriginCity}
+                onSelect={(place) => {
+                  const formatted =
+                    place.city && place.country
+                      ? `${place.city}, ${place.country}`
+                      : place.city || place.primaryText;
+                  setOriginCity(formatted);
+                }}
+                placeholder="Ex.: São Paulo, Rio, Lisboa"
+                testId="next-origin-input"
               />
             </div>
 
@@ -346,6 +365,31 @@ export function NextTripPanel({
                 className="vitrip-input min-h-11 w-full rounded-2xl px-3.5 text-sm"
               />
             </div>
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            aria-label="Sugestões rápidas de época ou clima"
+          >
+            {SEASON_QUICK_CHIPS.map((chip) => {
+              const active =
+                preferredSeason.trim().toLowerCase() === chip.toLowerCase();
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPreferredSeason(active ? "" : chip)}
+                  className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? "bg-[var(--vitrip-accent)] text-white"
+                      : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+                  }`}
+                >
+                  {chip}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

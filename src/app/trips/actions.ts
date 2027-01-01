@@ -17,10 +17,51 @@ import {
 } from "@/application/trip-use-cases";
 import {
   computeHotelStayGroup,
+  deriveTripSummaryFromLegs,
   nextHotelOptionLabel,
+  type TripLeg,
 } from "@/domain/trip";
+import { tripLegSchema } from "@/application/trip-schemas";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
+
+function extractTripPayloadFromFormData(formData: FormData) {
+  let tripLegs: TripLeg[] | null = null;
+  const rawLegs = String(formData.get("tripLegs") ?? "").trim();
+  if (rawLegs) {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(rawLegs);
+    } catch {
+      throw new Error("Formato inválido na lista de cidades da viagem.");
+    }
+    if (Array.isArray(parsedJson) && parsedJson.length > 0) {
+      tripLegs = parsedJson.map((item) => tripLegSchema.parse(item));
+    }
+  }
+
+  const derived =
+    tripLegs && tripLegs.length > 0
+      ? deriveTripSummaryFromLegs(tripLegs)
+      : null;
+
+  return {
+    title: formData.get("title"),
+    destination: derived?.destination || formData.get("destination"),
+    country: derived ? derived.country : (formData.get("country") ?? ""),
+    startDate: derived?.startDate || formData.get("startDate"),
+    endDate: derived?.endDate || formData.get("endDate"),
+    tripLegs,
+    status: formData.get("status") ?? "planning",
+    insuranceProvider: formData.get("insuranceProvider") ?? "",
+    insurancePolicyNumber: formData.get("insurancePolicyNumber") ?? "",
+    insurancePhone: formData.get("insurancePhone") ?? "",
+    agencyName: formData.get("agencyName") ?? "",
+    agencyContact: formData.get("agencyContact") ?? "",
+    agencyPhone: formData.get("agencyPhone") ?? "",
+    notes: formData.get("notes") ?? "",
+  };
+}
 
 export interface ActionResult {
   ok: boolean;
@@ -51,21 +92,11 @@ export async function createTripAction(
   let createdId: string | null = null;
 
   try {
-    const trip = await createUserTrip(repo, userId, {
-      title: formData.get("title"),
-      destination: formData.get("destination"),
-      country: formData.get("country") ?? "",
-      startDate: formData.get("startDate"),
-      endDate: formData.get("endDate"),
-      status: formData.get("status") ?? "planning",
-      insuranceProvider: formData.get("insuranceProvider") ?? "",
-      insurancePolicyNumber: formData.get("insurancePolicyNumber") ?? "",
-      insurancePhone: formData.get("insurancePhone") ?? "",
-      agencyName: formData.get("agencyName") ?? "",
-      agencyContact: formData.get("agencyContact") ?? "",
-      agencyPhone: formData.get("agencyPhone") ?? "",
-      notes: formData.get("notes") ?? "",
-    });
+    const trip = await createUserTrip(
+      repo,
+      userId,
+      extractTripPayloadFromFormData(formData)
+    );
     createdId = trip.id;
   } catch (err) {
     return { ok: false, error: formatActionError(err) };
@@ -84,21 +115,11 @@ export async function createTripWithIdAction(formData: FormData): Promise<{
   const { userId, repo } = await requireAuthenticatedRepo();
 
   try {
-    const trip = await createUserTrip(repo, userId, {
-      title: formData.get("title"),
-      destination: formData.get("destination"),
-      country: formData.get("country") ?? "",
-      startDate: formData.get("startDate"),
-      endDate: formData.get("endDate"),
-      status: formData.get("status") ?? "planning",
-      insuranceProvider: formData.get("insuranceProvider") ?? "",
-      insurancePolicyNumber: formData.get("insurancePolicyNumber") ?? "",
-      insurancePhone: formData.get("insurancePhone") ?? "",
-      agencyName: formData.get("agencyName") ?? "",
-      agencyContact: formData.get("agencyContact") ?? "",
-      agencyPhone: formData.get("agencyPhone") ?? "",
-      notes: formData.get("notes") ?? "",
-    });
+    const trip = await createUserTrip(
+      repo,
+      userId,
+      extractTripPayloadFromFormData(formData)
+    );
 
     // Optional hotels & flights extracted from PDF during creation
     let extrasWarning: string | null = null;
@@ -345,21 +366,12 @@ export async function updateTripWalletAction(
   const { userId, repo } = await requireAuthenticatedRepo();
 
   try {
-    await updateUserTripWallet(repo, userId, tripId, {
-      title: formData.get("title"),
-      destination: formData.get("destination"),
-      country: formData.get("country") ?? "",
-      startDate: formData.get("startDate"),
-      endDate: formData.get("endDate"),
-      status: formData.get("status") ?? "planning",
-      insuranceProvider: formData.get("insuranceProvider") ?? "",
-      insurancePolicyNumber: formData.get("insurancePolicyNumber") ?? "",
-      insurancePhone: formData.get("insurancePhone") ?? "",
-      agencyName: formData.get("agencyName") ?? "",
-      agencyContact: formData.get("agencyContact") ?? "",
-      agencyPhone: formData.get("agencyPhone") ?? "",
-      notes: formData.get("notes") ?? "",
-    });
+    await updateUserTripWallet(
+      repo,
+      userId,
+      tripId,
+      extractTripPayloadFromFormData(formData)
+    );
   } catch (err) {
     return { ok: false, error: formatActionError(err) };
   }

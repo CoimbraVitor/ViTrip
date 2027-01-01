@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import {
   buildDefaultExtractedHotelSelection,
   buildGoogleMapsUrl,
+  buildInitialTripLegsFromTrip,
   buildUberUrl,
+  computeLegNights,
+  createNextTripLeg,
+  deriveTripSummaryFromLegs,
+  formatLegTransferLabel,
   formatTripDateRange,
   getSelectedHotel,
   getSelectedHotelForDay,
@@ -12,8 +17,11 @@ import {
   groupHotelsByStay,
   nextHotelOptionLabel,
   pickSelectedExtractedHotels,
+  removeTripLeg,
   selectHotelOptionInList,
+  updateTripLegDates,
   type HotelOption,
+  type TripLegDraft,
 } from "./trip";
 
 const sampleOptions: HotelOption[] = [
@@ -206,4 +214,134 @@ test("groupExtractedHotelsForSelection and pickSelectedExtractedHotels choose on
     pickedCustom.map((h) => h.hotelName),
     ["Hotel Palacio"]
   );
+});
+
+test("deriveTripSummaryFromLegs derives destination, country, dates and duration for single and multi-city trips", () => {
+  const eurotrip = [
+    {
+      city: "Londres",
+      country: "Reino Unido",
+      countryCode: "GB",
+      startDate: "2027-05-10",
+      endDate: "2027-05-14",
+    },
+    {
+      city: "Paris",
+      country: "França",
+      countryCode: "FR",
+      startDate: "2027-05-14",
+      endDate: "2027-05-18",
+    },
+    {
+      city: "Amsterdã",
+      country: "Países Baixos",
+      countryCode: "NL",
+      startDate: "2027-05-18",
+      endDate: "2027-05-21",
+    },
+  ];
+
+  const summary = deriveTripSummaryFromLegs(eurotrip);
+  assert.equal(summary.destination, "Londres · Paris · Amsterdã");
+  assert.equal(summary.country, "Reino Unido · França · Países Baixos");
+  assert.equal(summary.startDate, "2027-05-10");
+  assert.equal(summary.endDate, "2027-05-21");
+  assert.equal(summary.totalNights, 11);
+  assert.equal(summary.totalDays, 12);
+
+  // Deduplicates repeated country within same country multi-city trip
+  const portugal = [
+    { city: "Lisboa", country: "Portugal", startDate: "2026-09-01", endDate: "2026-09-05" },
+    { city: "Porto", country: "Portugal", startDate: "2026-09-05", endDate: "2026-09-08" },
+  ];
+  const ptSummary = deriveTripSummaryFromLegs(portugal);
+  assert.equal(ptSummary.destination, "Lisboa · Porto");
+  assert.equal(ptSummary.country, "Portugal");
+  assert.equal(computeLegNights("2026-09-01", "2026-09-05"), 4);
+  assert.equal(computeLegNights("2026-09-05", "2026-09-01"), null);
+});
+
+test("smart leg chaining auto-fills next arrival from previous exit and supports overnight manual override", () => {
+  const leg1: TripLegDraft = {
+    city: "Londres",
+    country: "Reino Unido",
+    countryCode: "GB",
+    startDate: "2027-05-10",
+    endDate: "2027-05-14",
+    manualStartDate: false,
+  };
+
+  // Adding a second leg pre-fills arrival equal to leg1 exit
+  const leg2 = createNextTripLeg(leg1);
+  assert.equal(leg2.startDate, "2027-05-14");
+  assert.equal(leg2.manualStartDate, false);
+
+  let legs: TripLegDraft[] = [leg1, { ...leg2, city: "Paris", country: "França", endDate: "2027-05-18" }];
+
+  // Updating leg1 exit auto-updates leg2 arrival because user did not manually override it
+  legs = updateTripLegDates(legs, 0, "endDate", "2027-05-15");
+  assert.equal(legs[1].startDate, "2027-05-15");
+  assert.equal(legs[1].endDate, "2027-05-18");
+
+  // User manually edits leg2 arrival to next day (overnight train/flight)
+  legs = updateTripLegDates(legs, 1, "startDate", "2027-05-16");
+  assert.equal(legs[1].startDate, "2027-05-16");
+  assert.equal(legs[1].manualStartDate, true);
+
+  // Moving leg1 exit earlier does NOT overwrite the user's manual overnight arrival
+  legs = updateTripLegDates(legs, 0, "endDate", "2027-05-14");
+  assert.equal(legs[1].startDate, "2027-05-16");
+
+  // Moving leg1 exit past leg2 arrival clamps leg2 arrival to respect min = previous exit
+  legs = updateTripLegDates(legs, 0, "endDate", "2027-05-19");
+  assert.equal(legs[1].startDate, "2027-05-19");
+  assert.equal(legs[1].endDate, "2027-05-19");
+});
+
+test("formatLegTransferLabel formats same-day and overnight connectors accurately", () => {
+  const sameDay = formatLegTransferLabel(
+    { city: "Londres", endDate: "2027-05-14" },
+    { city: "Paris", startDate: "2027-05-14" }
+  );
+  assert.deepEqual(sameDay, {
+    kind: "same_day",
+    label: "Deslocamento em 14/05: Londres -> Paris (mesmo dia)",
+  });
+
+  const overnight = formatLegTransferLabel(
+    { city: "Londres", endDate: "2027-05-14" },
+    { city: "Paris", startDate: "2027-05-15" }
+  );
+  assert.deepEqual(overnight, {
+    kind: "overnight",
+    label: "Viagem noturna: sai 14/05 de Londres, chega 15/05 em Paris",
+  });
+
+  assert.equal(
+    formatLegTransferLabel({ city: "Londres", endDate: "" }, { city: "Paris", startDate: "" }),
+    null
+  );
+});
+
+test("removeTripLeg keeps at least one stop and buildInitialTripLegsFromTrip stays backwards-compatible", () => {
+  const legacyLegs = buildInitialTripLegsFromTrip({
+    destination: "Lisboa",
+    country: "Portugal",
+    startDate: "2026-06-01",
+    endDate: "2026-06-05",
+    tripLegs: null,
+  });
+  assert.equal(legacyLegs.length, 1);
+  assert.equal(legacyLegs[0].city, "Lisboa");
+  assert.equal(removeTripLeg(legacyLegs, 0).length, 1);
+
+  const multi: TripLegDraft[] = [
+    { city: "Londres", country: "Reino Unido", startDate: "2027-05-10", endDate: "2027-05-14", manualStartDate: false },
+    { city: "Paris", country: "França", startDate: "2027-05-14", endDate: "2027-05-18", manualStartDate: false },
+    { city: "Amsterdã", country: "Países Baixos", startDate: "2027-05-18", endDate: "2027-05-21", manualStartDate: false },
+  ];
+  const afterRemoveMiddle = removeTripLeg(multi, 1);
+  assert.equal(afterRemoveMiddle.length, 2);
+  assert.equal(afterRemoveMiddle[1].city, "Amsterdã");
+  assert.equal(afterRemoveMiddle[1].startDate, "2027-05-14");
 });

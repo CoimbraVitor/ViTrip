@@ -23,9 +23,11 @@ import {
 } from "@/domain/ai";
 import { validatePdfUpload } from "@/domain/pdf-validation";
 import { resolvePortugueseCountryName } from "@/domain/countries";
+import { resolveCountryFromNameOrCode } from "@/domain/passport";
 import {
   buildDefaultExtractedHotelSelection,
   pickSelectedExtractedHotels,
+  type TripLegDraft,
 } from "@/domain/trip";
 import { createTripWithIdAction } from "@/app/trips/actions";
 import {
@@ -33,11 +35,10 @@ import {
   type UiAiError,
 } from "@/components/ai/AiErrorCallout";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
-import { CountryCombobox } from "@/components/ui/CountryCombobox";
 import {
-  PlaceAutocomplete,
-  type PlacePick,
-} from "@/components/ui/PlaceAutocomplete";
+  hasInvalidTripLegs,
+  TripLegsEditor,
+} from "@/components/trips/TripLegsEditor";
 import { PdfHotelPicker } from "@/components/wallet/PdfHotelPicker";
 
 export interface InitialTripDraft {
@@ -67,15 +68,22 @@ export function NewTripForm({
 
   // Core trip fields (controlled so PDF extraction, autocomplete & Next Trip CTA can pre-fill cleanly)
   const [title, setTitle] = useState(initialDraft?.title ?? "");
-  const [destination, setDestination] = useState(
-    initialDraft?.destination ?? ""
-  );
-  const [country, setCountry] = useState(initialDraft?.country ?? "");
+  const initialCountry = resolveCountryFromNameOrCode(initialDraft?.country);
+  const [legs, setLegs] = useState<TripLegDraft[]>([
+    {
+      city: initialDraft?.destination ?? "",
+      country: initialCountry?.name ?? initialDraft?.country ?? "",
+      countryCode: initialCountry?.code ?? "",
+      startDate: "",
+      endDate: "",
+      latitude: null,
+      longitude: null,
+      manualStartDate: false,
+    },
+  ]);
   const [status, setStatus] = useState<"planning" | "confirmed" | "completed">(
     "planning"
   );
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
   const [notes, setNotes] = useState(initialDraft?.notes ?? "");
 
   // Optional insurance & agency fields (populated by PDF or manually)
@@ -113,7 +121,7 @@ export function NewTripForm({
   const extractLockRef = useRef(false);
   const [, startTransition] = useTransition();
 
-  const dateInvalid = Boolean(startDate && endDate && endDate < startDate);
+  const dateInvalid = hasInvalidTripLegs(legs);
 
   async function addCandidateFiles(list: FileList | File[]) {
     setFileWarning(null);
@@ -190,7 +198,7 @@ export function NewTripForm({
             "Não foi possível extrair os dados deste PDF automaticamente.",
           actionHint:
             json.actionHint ??
-            "Complete os campos manualmente — o PDF continua anexado para salvar na viagem.",
+            "Complete os campos manualmente. O PDF continua anexado para salvar na viagem.",
           needsSettings: Boolean(json.needsSettings),
         });
         return;
@@ -200,17 +208,40 @@ export function NewTripForm({
       const data = json.extracted;
 
       if (data.title) setTitle(data.title);
-      if (data.destination) setDestination(data.destination);
-      if (data.country) {
-        setCountry(resolvePortugueseCountryName(data.country));
-      }
-      if (data.startDate) setStartDate(data.startDate);
-      if (data.endDate) {
-        setEndDate(
-          data.startDate && data.endDate < data.startDate
-            ? data.startDate
-            : data.endDate
+      if (data.destination || data.country || data.startDate || data.endDate) {
+        const resolvedCountry = resolveCountryFromNameOrCode(
+          data.country ? resolvePortugueseCountryName(data.country) : ""
         );
+        const extractedStart = data.startDate ?? "";
+        const extractedEnd =
+          data.endDate && extractedStart && data.endDate < extractedStart
+            ? extractedStart
+            : (data.endDate ?? "");
+        setLegs((prev) => {
+          const first = prev[0] ?? {
+            city: "",
+            country: "",
+            countryCode: "",
+            startDate: "",
+            endDate: "",
+            latitude: null,
+            longitude: null,
+            manualStartDate: false,
+          };
+          const updatedFirst: TripLegDraft = {
+            ...first,
+            city: data.destination || first.city,
+            country:
+              resolvedCountry?.name ??
+              (data.country
+                ? resolvePortugueseCountryName(data.country)
+                : first.country),
+            countryCode: resolvedCountry?.code ?? first.countryCode ?? "",
+            startDate: extractedStart || first.startDate,
+            endDate: extractedEnd || first.endDate,
+          };
+          return [updatedFirst, ...prev.slice(1)];
+        });
       }
       if (data.notes) setNotes(data.notes);
       if (data.detectedDocType) setDocType(data.detectedDocType);
@@ -287,12 +318,6 @@ export function NewTripForm({
 
   function removeFile(index: number) {
     setFiles((prev) => prev.filter((_, idx) => idx !== index));
-  }
-
-  function handleDestinationPick(place: PlacePick) {
-    if (place.country && !country.trim()) {
-      setCountry(resolvePortugueseCountryName(place.country));
-    }
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -428,17 +453,22 @@ export function NewTripForm({
       aria-labelledby="new-trip-heading"
       className="vitrip-card w-full rounded-2xl p-5 sm:p-6"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2
-          id="new-trip-heading"
-          className="text-lg font-semibold tracking-tight text-[var(--vitrip-text)]"
-        >
-          Nova viagem
-        </h2>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2
+            id="new-trip-heading"
+            className="font-display text-xl font-bold tracking-tight text-[var(--vitrip-text)]"
+          >
+            Para onde você vai?
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
+            Cadastre uma cidade ou monte um roteiro com várias paradas.
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[var(--vitrip-border)] text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)]"
+          className="vitrip-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--vitrip-border)] text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-subtle)]"
           aria-label="Fechar formulário"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -450,36 +480,41 @@ export function NewTripForm({
           role="status"
           className="mt-3 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
         >
-          Destino pré-preenchido a partir de Próxima Viagem — escolha as datas desejadas e salve quando quiser.
+          Destino preenchido a partir de Próxima Viagem. Escolha as datas desejadas e salve quando quiser.
         </div>
       ) : null}
 
-      {/* Fast-track: auto-fill entire trip form from PDF */}
-      <div className="mt-4 rounded-xl border border-dashed border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-tint)] p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-[var(--vitrip-text)]">
-              Preencher automaticamente com um PDF
-            </p>
-            <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
-              Envie um roteiro de agência, passagem ou voucher de hotel — a IA preenche os campos para você revisar.
-            </p>
+      {/* Discrete optional PDF import shortcut */}
+      <div className="mt-4 rounded-2xl border border-dashed border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--vitrip-surface-low)] text-[var(--vitrip-accent-ink)]"
+            >
+              {extractingPdf ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileUp className="h-4 w-4" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold text-[var(--vitrip-text)]">
+                Tem um PDF da agência ou voucher?
+              </p>
+              <p className="truncate text-[11px] text-[var(--vitrip-muted)]">
+                Opcional: importar para preencher datas e hotéis
+              </p>
+            </div>
           </div>
 
           <label
             data-testid="new-trip-pdf-prefill-label"
-            className={`vitrip-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)] ${
+            className={`vitrip-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl px-3 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-low)] ${
               extractingPdf ? "pointer-events-none opacity-70" : ""
             }`}
           >
-            {extractingPdf ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <FileUp className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>
-              {extractingPdf ? "Lendo PDF…" : "Importar dados de PDF"}
-            </span>
+            <span>{extractingPdf ? "Lendo…" : "Importar"}</span>
             <input
               type="file"
               accept="application/pdf,.pdf"
@@ -496,7 +531,7 @@ export function NewTripForm({
             role="status"
             aria-live="polite"
             data-testid="pdf-prefill-success"
-            className="mt-3 flex items-start gap-2 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
+            className="mt-2.5 flex items-start gap-2 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{extractSuccess}</span>
@@ -504,20 +539,20 @@ export function NewTripForm({
         ) : null}
 
         {extractError ? (
-          <div className="mt-3">
+          <div className="mt-2.5">
             <AiErrorCallout error={extractError} />
           </div>
         ) : null}
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
+      <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-2">
             <label
               htmlFor="title"
               className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
             >
-              Título da viagem *
+              Nome da viagem *
             </label>
             <input
               id="title"
@@ -526,46 +561,8 @@ export function NewTripForm({
               autoComplete="off"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex.: Férias Europa 2026…"
+              placeholder="Ex.: Eurotrip 2027, Férias em Lisboa"
               className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="destination"
-              className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
-            >
-              Cidade / Destino *
-            </label>
-            <PlaceAutocomplete
-              id="destination"
-              name="destination"
-              mode="city"
-              required
-              value={destination}
-              countryHint={country}
-              onChange={setDestination}
-              onSelect={handleDestinationPick}
-              placeholder="Ex.: Lisboa, Paris, Tóquio…"
-              testId="new-trip-destination-input"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="country"
-              className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
-            >
-              País
-            </label>
-            <CountryCombobox
-              id="country"
-              name="country"
-              value={country}
-              onChange={setCountry}
-              placeholder="Pesquisar país (ex.: Portugal)…"
-              testId="new-trip-country-input"
             />
           </div>
 
@@ -592,59 +589,15 @@ export function NewTripForm({
               <option value="completed">Concluída</option>
             </select>
           </div>
-
-          <div>
-            <label
-              htmlFor="startDate"
-              className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
-            >
-              Data de início *
-            </label>
-            <input
-              id="startDate"
-              name="startDate"
-              type="date"
-              required
-              value={startDate}
-              onChange={(e) => {
-                const nextStart = e.target.value;
-                setStartDate(nextStart);
-                if (endDate && nextStart && endDate < nextStart) {
-                  setEndDate(nextStart);
-                }
-              }}
-              className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm tabular-nums"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="endDate"
-              className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
-            >
-              Data de término *
-            </label>
-            <input
-              id="endDate"
-              name="endDate"
-              type="date"
-              required
-              min={startDate || undefined}
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              aria-invalid={dateInvalid}
-              className="vitrip-input min-h-11 w-full rounded-xl px-3.5 text-sm tabular-nums"
-            />
-            {dateInvalid ? (
-              <p
-                role="alert"
-                className="mt-1 text-xs font-medium text-[var(--vitrip-danger)]"
-              >
-                A data de término deve ser igual ou posterior à data de início.
-              </p>
-            ) : null}
-          </div>
         </div>
+
+        <TripLegsEditor
+          legs={legs}
+          onChange={setLegs}
+          idPrefix="new-trip"
+          disabled={submitting || extractingPdf}
+          isNewTrip
+        />
 
         {/* Review extracted hotels & flights before 1-click confirmation */}
         {extractedHotels.length > 0 || extractedFlights.length > 0 ? (

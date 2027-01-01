@@ -49,14 +49,23 @@ import { runChunkedItineraryGeneration } from "@/components/trips/run-chunked-it
 
 const initialResult: Phase2ActionResult = { ok: false, error: null };
 
+const BEST_TIME_CHIPS = ["Manhã", "Tarde", "Noite", "Pôr do sol"] as const;
+
 function AddDiningInlineForm({
   tripId,
   attraction,
+  destinationHint = "",
 }: {
   tripId: string;
   attraction: ItineraryAttractionView;
+  destinationHint?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [latitude, setLatitude] = useState(String(attraction.latitude));
+  const [longitude, setLongitude] = useState(String(attraction.longitude));
+  const [pickedCoords, setPickedCoords] = useState(false);
+  const [showManualCoords, setShowManualCoords] = useState(false);
   const [state, formAction, pending] = useActionState(
     addDiningAction.bind(null, tripId, attraction.id),
     initialResult
@@ -81,68 +90,176 @@ function AddDiningInlineForm({
       className="mt-3 space-y-3 rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] p-4"
     >
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <input
-          name="name"
-          aria-label="Nome do restaurante"
-          required
-          autoComplete="off"
-          placeholder="Nome do restaurante *…"
-          className="vitrip-input min-h-11 rounded-xl px-3 text-xs sm:col-span-2"
-        />
-        <select
-          name="category"
-          defaultValue="cost_benefit"
-          aria-label="Categoria de alimentação"
-          className="vitrip-input min-h-11 rounded-xl px-3 text-xs"
+        <div className="sm:col-span-2">
+          <label
+            htmlFor={`dining-name-${attraction.id}`}
+            className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+          >
+            Restaurante ou local *
+          </label>
+          <PlaceAutocomplete
+            id={`dining-name-${attraction.id}`}
+            name="name"
+            mode="address"
+            required
+            value={name}
+            countryHint={destinationHint}
+            hasCoordinates={pickedCoords}
+            onChange={(val) => {
+              setName(val);
+              if (!val.trim()) {
+                setPickedCoords(false);
+                setLatitude(String(attraction.latitude));
+                setLongitude(String(attraction.longitude));
+              }
+            }}
+            onSelect={(place) => {
+              setName(place.primaryText || place.label);
+              setLatitude(String(place.latitude));
+              setLongitude(String(place.longitude));
+              setPickedCoords(true);
+            }}
+            placeholder="Busque o nome do restaurante ou endereço"
+            testId={`dining-name-input-${attraction.id}`}
+          />
+        </div>
+        <div>
+          <label
+            htmlFor={`dining-cat-${attraction.id}`}
+            className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+          >
+            Categoria
+          </label>
+          <select
+            id={`dining-cat-${attraction.id}`}
+            name="category"
+            defaultValue="cost_benefit"
+            aria-label="Categoria de alimentação"
+            className="vitrip-input min-h-11 w-full rounded-xl px-3 text-xs"
+          >
+            <option value="fast_food">Econômico / Rápido</option>
+            <option value="cost_benefit">Custo-Benefício</option>
+            <option value="must_try">Indispensável</option>
+            <option value="fine_dining">Famoso / Especial</option>
+          </select>
+        </div>
+        <div className="sm:col-span-2">
+          <label
+            htmlFor={`dining-spec-${attraction.id}`}
+            className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+          >
+            Especialidade
+          </label>
+          <input
+            id={`dining-spec-${attraction.id}`}
+            name="specialty"
+            aria-label="Especialidade"
+            autoComplete="off"
+            placeholder="Ex.: Bacalhau à Brás, ramen, massa fresca"
+            className="vitrip-input min-h-11 w-full rounded-xl px-3 text-xs"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor={`dining-price-${attraction.id}`}
+            className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+          >
+            Faixa de preço
+          </label>
+          <select
+            id={`dining-price-${attraction.id}`}
+            name="priceRange"
+            aria-label="Faixa de preço"
+            defaultValue="$$"
+            className="vitrip-input min-h-11 w-full rounded-xl px-3 text-xs"
+          >
+            <option value="$">$ · Econômico</option>
+            <option value="$$">$$ · Moderado</option>
+            <option value="$$$">$$$ · Especial</option>
+            <option value="$$$$">$$$$ · Alta gastronomia</option>
+          </select>
+        </div>
+        <div>
+          <label
+            htmlFor={`dining-walk-${attraction.id}`}
+            className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]"
+          >
+            Minutos a pé
+          </label>
+          <input
+            id={`dining-walk-${attraction.id}`}
+            name="walkingMinutes"
+            aria-label="Minutos a pé"
+            type="number"
+            min={0}
+            defaultValue={5}
+            placeholder="Minutos a pé"
+            className="vitrip-input min-h-11 w-full rounded-xl px-3 text-xs tabular-nums"
+          />
+        </div>
+      </div>
+
+      <div>
+        <button
+          type="button"
+          aria-expanded={showManualCoords}
+          onClick={() => setShowManualCoords((prev) => !prev)}
+          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
         >
-          <option value="fast_food">Econômico / Rápido</option>
-          <option value="cost_benefit">Custo-Benefício</option>
-          <option value="must_try">Indispensável</option>
-          <option value="fine_dining">Famoso / Especial</option>
-        </select>
-        <input
-          name="specialty"
-          aria-label="Especialidade"
-          autoComplete="off"
-          placeholder="Especialidade (ex.: Bacalhau à Brás)…"
-          className="vitrip-input min-h-11 rounded-xl px-3 text-xs sm:col-span-2"
-        />
-        <input
-          name="priceRange"
-          aria-label="Faixa de preço"
-          defaultValue="€€"
-          placeholder="Faixa (€, €€, €€€)…"
-          className="vitrip-input min-h-11 rounded-xl px-3 text-xs"
-        />
-        <input
-          name="walkingMinutes"
-          aria-label="Minutos a pé"
-          type="number"
-          min={0}
-          defaultValue={5}
-          placeholder="Minutos a pé"
-          className="vitrip-input min-h-11 rounded-xl px-3 text-xs tabular-nums"
-        />
-        <input
-          name="latitude"
-          aria-label="Latitude do restaurante"
-          type="number"
-          step="any"
-          required
-          defaultValue={attraction.latitude}
-          placeholder="Latitude *"
-          className="vitrip-input min-h-11 rounded-xl px-3 text-xs tabular-nums"
-        />
-        <input
-          name="longitude"
-          aria-label="Longitude do restaurante"
-          type="number"
-          step="any"
-          required
-          defaultValue={attraction.longitude}
-          placeholder="Longitude *"
-          className="vitrip-input min-h-11 rounded-xl px-3 text-xs tabular-nums"
-        />
+          <ChevronDown
+            className={`h-4 w-4 transition-transform duration-150 ${
+              showManualCoords ? "rotate-180" : ""
+            }`}
+            aria-hidden="true"
+          />
+          Informar coordenadas manualmente
+        </button>
+
+        {showManualCoords ? (
+          <div className="mt-2 grid grid-cols-2 gap-2.5">
+            <div>
+              <label
+                htmlFor={`dining-lat-${attraction.id}`}
+                className="mb-1 block text-xs font-medium text-[var(--vitrip-muted)]"
+              >
+                Latitude
+              </label>
+              <input
+                id={`dining-lat-${attraction.id}`}
+                name="latitude"
+                type="number"
+                step="any"
+                required
+                value={latitude}
+                onChange={(e) => setLatitude(e.target.value)}
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-xs tabular-nums"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor={`dining-lng-${attraction.id}`}
+                className="mb-1 block text-xs font-medium text-[var(--vitrip-muted)]"
+              >
+                Longitude
+              </label>
+              <input
+                id={`dining-lng-${attraction.id}`}
+                name="longitude"
+                type="number"
+                step="any"
+                required
+                value={longitude}
+                onChange={(e) => setLongitude(e.target.value)}
+                className="vitrip-input min-h-11 w-full rounded-xl px-3 text-xs tabular-nums"
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            <input type="hidden" name="latitude" value={latitude} />
+            <input type="hidden" name="longitude" value={longitude} />
+          </>
+        )}
       </div>
 
       {state.error ? (
@@ -222,6 +339,7 @@ export function TripItineraryTab({
   const [showAddAttraction, setShowAddAttraction] = useState(false);
   const [attrName, setAttrName] = useState("");
   const [attrAddress, setAttrAddress] = useState("");
+  const [attrBestTime, setAttrBestTime] = useState("");
   const [attrLat, setAttrLat] = useState(
     hotel?.latitude !== undefined && hotel?.latitude !== null
       ? String(hotel.latitude)
@@ -283,6 +401,7 @@ export function TripItineraryTab({
     if (attrState.ok) {
       setAttrName("");
       setAttrAddress("");
+      setAttrBestTime("");
       setShowAddAttraction(false);
       router.refresh();
     }
@@ -811,9 +930,35 @@ export function TripItineraryTab({
                 id="attr-best-time"
                 name="bestTimeToVisit"
                 autoComplete="off"
-                placeholder="Ex.: Manhã · 09:00 – 11:00…"
+                value={attrBestTime}
+                onChange={(e) => setAttrBestTime(e.target.value)}
+                placeholder="Ex.: Manhã · 09:00 – 11:00"
                 className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
               />
+              <div
+                className="mt-2 flex flex-wrap gap-1.5"
+                aria-label="Sugestões rápidas de período"
+              >
+                {BEST_TIME_CHIPS.map((period) => {
+                  const active =
+                    attrBestTime.trim().toLowerCase() === period.toLowerCase();
+                  return (
+                    <button
+                      key={period}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setAttrBestTime(active ? "" : period)}
+                      className={`vitrip-press min-h-11 rounded-full px-3 text-xs font-semibold transition-colors ${
+                        active
+                          ? "bg-[var(--vitrip-accent)] text-white"
+                          : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+                      }`}
+                    >
+                      {period}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="attr-transport" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
@@ -961,7 +1106,11 @@ export function TripItineraryTab({
         regeneratingDay={generating}
         onAddHotelClick={onAddHotelClick}
         renderAttractionExtra={(attr) => (
-          <AddDiningInlineForm tripId={tripId} attraction={attr} />
+          <AddDiningInlineForm
+            tripId={tripId}
+            attraction={attr}
+            destinationHint={destinationHint || country || destination}
+          />
         )}
       />
 

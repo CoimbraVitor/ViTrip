@@ -13,6 +13,31 @@ const optionalTrimmed = (max: number) =>
 export const tripStatusSchema = z.enum(["planning", "confirmed", "completed"]);
 export const flightDirectionSchema = z.enum(["outbound", "return", "connection"]);
 
+export const tripLegSchema = z
+  .object({
+    city: z.string().trim().min(2, "Informe a cidade da parada").max(100),
+    country: optionalTrimmed(80),
+    countryCode: z
+      .string()
+      .trim()
+      .max(4)
+      .transform((v) => v.toUpperCase())
+      .optional()
+      .default(""),
+    startDate: z
+      .string()
+      .regex(isoDateRegex, "Data de chegada inválida (AAAA-MM-DD)"),
+    endDate: z
+      .string()
+      .regex(isoDateRegex, "Data de saída inválida (AAAA-MM-DD)"),
+    latitude: z.number().min(-90).max(90).nullable().optional().default(null),
+    longitude: z.number().min(-180).max(180).nullable().optional().default(null),
+  })
+  .refine((leg) => leg.endDate >= leg.startDate, {
+    message: "A data de saída da cidade deve ser igual ou posterior à chegada",
+    path: ["endDate"],
+  });
+
 export const createTripSchema = z
   .object({
     title: z.string().trim().min(2, "Informe o título da viagem").max(120),
@@ -20,6 +45,7 @@ export const createTripSchema = z
     country: optionalTrimmed(80),
     startDate: z.string().regex(isoDateRegex, "Data de início inválida (AAAA-MM-DD)"),
     endDate: z.string().regex(isoDateRegex, "Data de término inválida (AAAA-MM-DD)"),
+    tripLegs: z.array(tripLegSchema).max(20).nullable().optional().default(null),
     status: tripStatusSchema.default("planning"),
     insuranceProvider: optionalTrimmed(120),
     insurancePolicyNumber: optionalTrimmed(80),
@@ -32,7 +58,23 @@ export const createTripSchema = z
   .refine((data) => data.endDate >= data.startDate, {
     message: "A data de término deve ser igual ou posterior à data de início",
     path: ["endDate"],
-  });
+  })
+  .refine(
+    (data) => {
+      if (!data.tripLegs || data.tripLegs.length < 2) return true;
+      for (let i = 1; i < data.tripLegs.length; i += 1) {
+        if (data.tripLegs[i].startDate < data.tripLegs[i - 1].endDate) {
+          return false;
+        }
+      }
+      return true;
+    },
+    {
+      message:
+        "A chegada em cada cidade precisa ser igual ou posterior à saída da cidade anterior",
+      path: ["tripLegs"],
+    }
+  );
 
 export const updateTripWalletSchema = createTripSchema;
 

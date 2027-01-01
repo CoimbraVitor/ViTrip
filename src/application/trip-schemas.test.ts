@@ -41,3 +41,57 @@ test("createHotelOptionSchema uppercases optionLabel and currency", () => {
     assert.equal(res.data.currency, "EUR");
   }
 });
+
+test("createTripSchema accepts valid multi-city tripLegs and rejects overlapping legs", () => {
+  const valid = createTripSchema.safeParse({
+    title: "Eurotrip 2027",
+    destination: "Londres · Paris",
+    country: "Reino Unido · França",
+    startDate: "2027-05-10",
+    endDate: "2027-05-18",
+    tripLegs: [
+      {
+        city: "Londres",
+        country: "Reino Unido",
+        countryCode: "gb",
+        startDate: "2027-05-10",
+        endDate: "2027-05-14",
+      },
+      {
+        city: "Paris",
+        country: "França",
+        countryCode: "fr",
+        startDate: "2027-05-15",
+        endDate: "2027-05-18",
+      },
+    ],
+  });
+  assert.equal(valid.success, true);
+  if (valid.success) {
+    assert.equal(valid.data.tripLegs?.[0].countryCode, "GB");
+    assert.equal(valid.data.tripLegs?.[1].countryCode, "FR");
+  }
+
+  const overlapping = createTripSchema.safeParse({
+    title: "Eurotrip inválida",
+    destination: "Londres · Paris",
+    country: "Reino Unido · França",
+    startDate: "2027-05-10",
+    endDate: "2027-05-18",
+    tripLegs: [
+      {
+        city: "Londres",
+        country: "Reino Unido",
+        startDate: "2027-05-10",
+        endDate: "2027-05-14",
+      },
+      {
+        city: "Paris",
+        country: "França",
+        startDate: "2027-05-13",
+        endDate: "2027-05-18",
+      },
+    ],
+  });
+  assert.equal(overlapping.success, false);
+});

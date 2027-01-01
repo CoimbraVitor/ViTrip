@@ -7,6 +7,14 @@ import {
   type PlacePick,
 } from "@/components/ui/PlaceAutocomplete";
 
+const MEAL_PLAN_SUGGESTIONS = [
+  "Café da manhã incluído",
+  "Meia pensão",
+  "Pensão completa",
+  "All inclusive",
+  "Sem refeições",
+] as const;
+
 export interface WalletHotelFormValues {
   hotelName: string;
   city: string;
@@ -129,13 +137,18 @@ export function WalletHotelForm({
           >
             Cidade / Estadia
           </label>
-          <input
+          <PlaceAutocomplete
             id="wallet-hotel-city"
-            autoComplete="off"
+            name="city"
+            mode="city"
             value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="Ex.: Montevidéu, Punta del Este…"
-            className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+            countryHint={countryHint}
+            onChange={setCity}
+            onSelect={(place: PlacePick) => {
+              setCity(place.city || place.primaryText);
+            }}
+            placeholder="Ex.: Montevidéu, Lisboa, Paris"
+            testId="wallet-hotel-city-input"
           />
         </div>
 
@@ -227,9 +240,33 @@ export function WalletHotelForm({
             autoComplete="off"
             value={mealPlan}
             onChange={(e) => setMealPlan(e.target.value)}
-            placeholder="Ex.: Café da manhã incluído…"
+            placeholder="Ex.: Café da manhã incluído"
             className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
           />
+          <div
+            className="mt-2 flex flex-wrap gap-1.5"
+            aria-label="Sugestões rápidas de regime"
+          >
+            {MEAL_PLAN_SUGGESTIONS.map((option) => {
+              const active =
+                mealPlan.trim().toLowerCase() === option.toLowerCase();
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setMealPlan(active ? "" : option)}
+                  className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? "bg-[var(--vitrip-accent)] text-white"
+                      : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+                  }`}
+                >
+                  {option}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="sm:col-span-2">
