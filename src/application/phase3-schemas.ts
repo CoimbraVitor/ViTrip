@@ -112,8 +112,20 @@ export const generatedAttractionDraftSchema = z.object({
   personaMatch: z
     .unknown()
     .transform((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 180) : null)),
+  imageUrl: z
+    .unknown()
+    .transform((v) =>
+      typeof v === "string" && /^https?:\/\//i.test(v.trim())
+        ? v.trim().slice(0, 600)
+        : null
+    ),
+  imageAttribution: z
+    .unknown()
+    .transform((v) =>
+      typeof v === "string" && v.trim() ? v.trim().slice(0, 240) : null
+    ),
   verificationStatus: verificationStatusSchema,
-  diningOptions: z.array(generatedDiningDraftSchema).max(5).default([]),
+  diningOptions: z.array(generatedDiningDraftSchema).max(10).default([]),
 });
 
 export const generatedItineraryDayDraftSchema = z.object({
@@ -122,44 +134,8 @@ export const generatedItineraryDayDraftSchema = z.object({
   title: z.string().trim().min(2).max(140),
   summary: z.string().trim().max(400).default(""),
   sources: z.array(alertSourceSchema).max(10).optional().default([]),
-  attractions: z.array(generatedAttractionDraftSchema).min(1).max(8),
+  attractions: z.array(generatedAttractionDraftSchema).min(1).max(12),
 });
-
-export const generateItineraryRequestSchema = z
-  .object({
-    mode: z
-      .enum(["fill_missing", "replace_all", "replace_day", "replace_batch"])
-      .optional()
-      .default("fill_missing"),
-    targetDayNumber: z.coerce.number().int().min(1).max(30).optional(),
-    targetDayNumbers: z
-      .array(z.coerce.number().int().min(1).max(30))
-      .min(1)
-      .max(10)
-      .optional(),
-    replaceExisting: z.boolean().optional(),
-    isFirstBatch: z.boolean().optional(),
-    otherDaysAttractionNames: z
-      .array(z.string().trim().max(160))
-      .max(60)
-      .optional(),
-  })
-  .refine(
-    (data) => data.mode !== "replace_day" || data.targetDayNumber !== undefined,
-    {
-      message: "Informe o número do dia para refazer.",
-      path: ["targetDayNumber"],
-    }
-  )
-  .refine(
-    (data) =>
-      data.mode !== "replace_batch" ||
-      (data.targetDayNumbers !== undefined && data.targetDayNumbers.length > 0),
-    {
-      message: "Informe os dias do lote para gerar.",
-      path: ["targetDayNumbers"],
-    }
-  );
 
 export const tripEditorialSummarySchema = z.object({
   aboutDestination: z
@@ -178,6 +154,74 @@ export const tripEditorialSummarySchema = z.object({
       typeof v === "string" ? v.trim().slice(0, 1200) : ""
     ),
 });
+
+export const commitReplaceModeSchema = z.enum([
+  "replace_all",
+  "fill_missing",
+  "replace_day",
+]);
+
+export const generateItineraryRequestSchema = z
+  .object({
+    mode: z
+      .enum([
+        "fill_missing",
+        "replace_all",
+        "replace_day",
+        "replace_batch",
+        "commit_staged",
+      ])
+      .optional()
+      .default("fill_missing"),
+    targetDayNumber: z.coerce.number().int().min(1).max(30).optional(),
+    targetDayNumbers: z
+      .array(z.coerce.number().int().min(1).max(30))
+      .min(1)
+      .max(10)
+      .optional(),
+    replaceExisting: z
+      .union([z.boolean(), commitReplaceModeSchema])
+      .optional(),
+    persist: z.boolean().optional(),
+    stageOnly: z.boolean().optional(),
+    skipGrounding: z.boolean().optional(),
+    isFirstBatch: z.boolean().optional(),
+    otherDaysAttractionNames: z
+      .array(z.string().trim().max(160))
+      .max(80)
+      .optional(),
+    stagedDays: z
+      .array(generatedItineraryDayDraftSchema)
+      .min(1)
+      .max(15)
+      .optional(),
+    summary: tripEditorialSummarySchema.nullable().optional(),
+  })
+  .refine(
+    (data) => data.mode !== "replace_day" || data.targetDayNumber !== undefined,
+    {
+      message: "Informe o número do dia para refazer.",
+      path: ["targetDayNumber"],
+    }
+  )
+  .refine(
+    (data) =>
+      data.mode !== "replace_batch" ||
+      (data.targetDayNumbers !== undefined && data.targetDayNumbers.length > 0),
+    {
+      message: "Informe os dias do lote para gerar.",
+      path: ["targetDayNumbers"],
+    }
+  )
+  .refine(
+    (data) =>
+      data.mode !== "commit_staged" ||
+      (data.stagedDays !== undefined && data.stagedDays.length > 0),
+    {
+      message: "Informe os dias gerados para salvar o roteiro.",
+      path: ["stagedDays"],
+    }
+  );
 
 export const generatedItineraryResponseSchema = z.object({
   summary: tripEditorialSummarySchema

@@ -42,6 +42,8 @@ const GROUNDING_MODELS = [
 ] as const;
 const DEFAULT_TIMEOUT_MS = 42_000;
 const GROUNDING_TIMEOUT_MS = 10_000;
+const ITINERARY_GROUNDING_TIMEOUT_MS = 16_000;
+const ITINERARY_THINKING_BUDGET = 1024;
 
 function isRetryableModelError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
@@ -125,15 +127,19 @@ export class GeminiAiAdapter implements AiProviderPort {
   private async generateContentWithFallback(
     params: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
     timeoutMs = DEFAULT_TIMEOUT_MS,
-    options: { allowThinking?: boolean } = {}
+    options: { allowThinking?: boolean; thinkingBudget?: number } = {}
   ) {
     const candidates = this.getModelCandidates();
     let lastErr: unknown = null;
 
     for (let i = 0; i < candidates.length; i += 1) {
       const candidate = candidates[i];
-      const thinkingOverride =
-        !options.allowThinking && /^gemini-2\.5-flash/i.test(candidate)
+      const thinkingOverride = options.allowThinking
+        ? typeof options.thinkingBudget === "number" &&
+          /^gemini-(?:2\.5|3)/i.test(candidate)
+          ? { thinkingConfig: { thinkingBudget: options.thinkingBudget } }
+          : {}
+        : /^gemini-2\.5-flash/i.test(candidate)
           ? { thinkingConfig: { thinkingBudget: 0 } }
           : {};
       try {
@@ -573,28 +579,43 @@ export class GeminiAiAdapter implements AiProviderPort {
     const seeGuide = input.wikivoyageSeeExcerpt || input.wikivoyageExcerpt || "";
     const eatGuide = input.wikivoyageEatExcerpt || "";
 
-    // Stage 1: Real Web Research with Google Search Grounding (restaurants, weekday closures, niche places)
-    input.onStageProgress?.(1, "Pesquisando clássicos, garimpos e restaurantes reais…");
-    const researchPrompt = [
-      `Você é um curador de viagens fazendo pesquisa REAL na web para montar um roteiro de ${input.targetDayNumbers.length} dia(s) em ${input.destination} (${input.country || "destino"}), de ${input.startDate} a ${input.endDate}.`,
-      scheduleBlock,
-      `Perfis dos viajantes:\n${travelersText}`,
-      classicsBlock,
-      interestBlock,
-      input.agencyItineraryExcerpt
-        ? `Passeios do PDF da agência (mantenha e pesquise melhorias/restaurantes perto):\n${input.agencyItineraryExcerpt.slice(0, 2000)}`
-        : "",
-      otherDaysSection,
-      "",
-      "Faça pesquisas reais no Google e organize um dossiê objetivo com APENAS lugares que EXISTEM de verdade e valem a visita:",
-      "1) CLÁSSICOS E BAIRROS: confirme horários de funcionamento e dias de fechamento (especialmente segundas-feiras) dos clássicos e museus do destino.",
-      "2) GARIMPOS PARA AS PERSONAS: pesquise lugares reais e interessantes ligados aos interesses dos viajantes acima (ex.: museus temáticos, cafés literários, centros culturais).",
-      `3) ${DINING_RESEARCH_PROMPT_RULE}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
+    // Stage 1: Real Web Research with Google Search Grounding (skipped when caller marks
+    // subsequent days of the same city or when Wikidata classics + Wikivoyage Eat cache are already warm)
+    const hasWarmDestinationCache =
+      Boolean(input.classics && input.classics.length > 0) &&
+      eatGuide.trim().length > 0;
+    const shouldSkipGrounding =
+      Boolean(input.skipGrounding) || hasWarmDestinationCache;
 
-    const research = await this.runGroundedResearch(researchPrompt, 22_000);
+    input.onStageProgress?.(1, "Pesquisando clássicos, garimpos e restaurantes reais…");
+    const research = shouldSkipGrounding
+      ? {
+          notes: "",
+          sources: [] as Array<{ title: string; url: string }>,
+          degraded: false,
+          degradedReason: undefined,
+        }
+      : await this.runGroundedResearch(
+          [
+            `Você é um curador de viagens fazendo pesquisa REAL na web para montar um roteiro de ${input.targetDayNumbers.length} dia(s) em ${input.destination} (${input.country || "destino"}), de ${input.startDate} a ${input.endDate}.`,
+            scheduleBlock,
+            `Perfis dos viajantes:\n${travelersText}`,
+            classicsBlock,
+            interestBlock,
+            input.agencyItineraryExcerpt
+              ? `Passeios do PDF da agência (mantenha e pesquise melhorias/restaurantes perto):\n${input.agencyItineraryExcerpt.slice(0, 2000)}`
+              : "",
+            otherDaysSection,
+            "",
+            "Faça pesquisas reais no Google e organize um dossiê objetivo com APENAS lugares que EXISTEM de verdade e valem a visita:",
+            "1) CLÁSSICOS E BAIRROS: confirme horários de funcionamento e dias de fechamento (especialmente segundas-feiras) dos clássicos e museus do destino.",
+            "2) GARIMPOS PARA AS PERSONAS: pesquise lugares reais e interessantes ligados aos interesses dos viajantes acima (ex.: museus temáticos, cafés literários, centros culturais).",
+            `3) ${DINING_RESEARCH_PROMPT_RULE}`,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          ITINERARY_GROUNDING_TIMEOUT_MS
+        );
 
     // Stage 2 & 3: 3-stage structured curation with reasoning enabled (NO thinkingBudget: 0!)
     input.onStageProgress?.(2, "Agrupando bairros e detalhando cada dia do roteiro…");
@@ -764,7 +785,7 @@ export class GeminiAiAdapter implements AiProviderPort {
         },
       },
       DEFAULT_TIMEOUT_MS,
-      { allowThinking: true }
+      { allowThinking: true, thinkingBudget: ITINERARY_THINKING_BUDGET }
     );
 
     input.onStageProgress?.(3, "Conferindo restaurantes imperdíveis e fontes…");

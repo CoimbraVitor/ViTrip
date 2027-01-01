@@ -6,6 +6,7 @@ import {
   type AiRepositoryPort,
   type AuditContextInput,
   type ClassicLandmarkRef,
+  type CommitItineraryReplaceMode,
   type DocumentType,
   type ExtractedTripPdfData,
   type ExtractionMode,
@@ -350,7 +351,10 @@ export async function generateAndPersistItinerary(
     mode?: ItineraryGenerationMode;
     targetDayNumber?: number;
     targetDayNumbers?: number[];
-    replaceExisting?: boolean;
+    replaceExisting?: boolean | CommitItineraryReplaceMode;
+    persist?: boolean;
+    stageOnly?: boolean;
+    skipGrounding?: boolean;
     isFirstBatch?: boolean;
     otherDaysAttractionNames?: string[];
     tripHotelNames?: string[];
@@ -358,6 +362,7 @@ export async function generateAndPersistItinerary(
   }
 ): Promise<{
   days: ItineraryDay[];
+  stagedDays?: GeneratedItineraryDayDraft[];
   summary: TripEditorialSummary | null;
   createdDaysCount: number;
   usedMockAi: boolean;
@@ -365,6 +370,10 @@ export async function generateAndPersistItinerary(
   degradedReason?: string | null;
 }> {
   const mode: ItineraryGenerationMode = params.mode ?? "fill_missing";
+  const shouldStageOnly = params.stageOnly === true || params.persist === false;
+  const replaceExistingBool =
+    params.replaceExisting === true ||
+    params.replaceExisting === "replace_all";
   const existingDays = await deps.itineraryRepo.listDaysByTrip(
     params.userId,
     params.tripId
@@ -391,7 +400,7 @@ export async function generateAndPersistItinerary(
     if (requested.length === 0) {
       throw new Error("Informe ao menos um dia válido para o lote.");
     }
-    targetDayNumbers = params.replaceExisting
+    targetDayNumbers = replaceExistingBool
       ? requested
       : requested.filter((dayNum) => {
           const ex = existingByNumber.get(dayNum);
@@ -417,6 +426,7 @@ export async function generateAndPersistItinerary(
       : null;
     return {
       days: existingDays,
+      ...(shouldStageOnly ? { stagedDays: [] } : {}),
       summary: savedSummary,
       createdDaysCount: 0,
       usedMockAi: deps.aiProvider.isMock,
@@ -447,7 +457,7 @@ export async function generateAndPersistItinerary(
     const targetSet = new Set(targetDayNumbers);
     const merged = new Set<string>(params.otherDaysAttractionNames ?? []);
     // Include attractions from days already populated and not being overwritten in a later batch
-    if (!params.replaceExisting) {
+    if (!replaceExistingBool) {
       for (const d of existingDays) {
         if (!targetSet.has(d.dayNumber)) {
           for (const a of d.attractions) merged.add(a.name);
@@ -576,6 +586,7 @@ export async function generateAndPersistItinerary(
     wikivoyageSources,
     lockedDayAttractions,
     otherDaysAttractionNames,
+    skipGrounding: params.skipGrounding,
   });
 
   const validated = generatedItineraryResponseSchema.parse(rawBundle);
@@ -648,30 +659,163 @@ export async function generateAndPersistItinerary(
       })
     : withPhotos;
 
-  // Step 4: Only NOW mutate database cleanly according to mode
+  const normalizedStagedDays: GeneratedItineraryDayDraft[] = refinedDays.map(
+    (draft, idx) => {
+      const desiredDayNumber = targetDayNumbers[idx] ?? draft.dayNumber;
+      return {
+        ...draft,
+        dayNumber: desiredDayNumber,
+        date:
+          draft.date ?? addDaysIso(params.input.startDate, desiredDayNumber - 1),
+      };
+    }
+  );
+
   const hasSummaryContent = Boolean(
     validated.summary.aboutDestination ||
       validated.summary.whatYouWillDo ||
       validated.summary.whyDoIt
   );
+
+  // Staging mode: return validated & curated draft WITHOUT touching Postgres
+  if (shouldStageOnly) {
+    return {
+      days: existingDays,
+      stagedDays: normalizedStagedDays,
+      summary: hasSummaryContent ? validated.summary : null,
+      createdDaysCount: normalizedStagedDays.length,
+      usedMockAi: deps.aiProvider.isMock,
+      degraded: Boolean(rawBundle.degraded),
+      degradedReason: rawBundle.degradedReason ?? null,
+    };
+  }
+
+  // Step 4: Only NOW mutate database cleanly according to mode
+  const commitMode: CommitItineraryReplaceMode =
+    mode === "replace_day"
+      ? "replace_day"
+      : mode === "replace_all" ||
+          (mode === "replace_batch" && replaceExistingBool)
+        ? "replace_all"
+        : "fill_missing";
+
+  const committed = await commitStagedItinerary(
+    {
+      itineraryRepo: deps.itineraryRepo,
+      aiRepo: deps.aiRepo,
+    },
+    {
+      userId: params.userId,
+      tripId: params.tripId,
+      startDate: params.input.startDate,
+      stagedDays: normalizedStagedDays,
+      summary: hasSummaryContent ? validated.summary : null,
+      replaceExisting: commitMode,
+      replaceDayNumbers: targetDayNumbers,
+      saveSummary:
+        mode !== "replace_day" &&
+        (mode !== "replace_batch" || params.isFirstBatch !== false),
+    }
+  );
+
+  return {
+    days: committed.days,
+    summary: hasSummaryContent ? validated.summary : null,
+    createdDaysCount: committed.createdDaysCount,
+    usedMockAi: deps.aiProvider.isMock,
+    degraded: Boolean(rawBundle.degraded),
+    degradedReason: rawBundle.degradedReason ?? null,
+  };
+}
+
+function resolveCommitReplaceMode(
+  replaceExisting?: CommitItineraryReplaceMode | boolean
+): CommitItineraryReplaceMode {
+  if (
+    replaceExisting === "replace_all" ||
+    replaceExisting === "fill_missing" ||
+    replaceExisting === "replace_day"
+  ) {
+    return replaceExisting;
+  }
+  return replaceExisting === true ? "replace_all" : "fill_missing";
+}
+
+/**
+ * Persists a full set of staged days + optional editorial summary in a single atomic
+ * commit pass, so cancellations or mid-generation failures never corrupt existing data.
+ */
+export async function commitStagedItinerary(
+  deps: {
+    itineraryRepo: ItineraryRepository;
+    aiRepo?: Pick<AiRepositoryPort, "getEditorialSummary" | "saveEditorialSummary">;
+  },
+  params: {
+    userId: string;
+    tripId: string;
+    startDate: string;
+    stagedDays: GeneratedItineraryDayDraft[];
+    summary?: TripEditorialSummary | null;
+    replaceExisting?: CommitItineraryReplaceMode | boolean;
+    replaceDayNumbers?: number[];
+    saveSummary?: boolean;
+  }
+): Promise<{
+  days: ItineraryDay[];
+  summary: TripEditorialSummary | null;
+  createdDaysCount: number;
+}> {
+  const replaceMode = resolveCommitReplaceMode(params.replaceExisting);
+
+  // Deduplicate by dayNumber and keep chronological order
+  const dedupedByDay = new Map<number, GeneratedItineraryDayDraft>();
+  for (const draft of params.stagedDays) {
+    dedupedByDay.set(draft.dayNumber, draft);
+  }
+  const orderedDrafts = Array.from(dedupedByDay.values()).sort(
+    (a, b) => a.dayNumber - b.dayNumber
+  );
+
+  const existingDays = await deps.itineraryRepo.listDaysByTrip(
+    params.userId,
+    params.tripId
+  );
+  const existingByNumber = new Map(existingDays.map((d) => [d.dayNumber, d]));
+
+  const hasSummaryContent = Boolean(
+    params.summary &&
+      (params.summary.aboutDestination ||
+        params.summary.whatYouWillDo ||
+        params.summary.whyDoIt)
+  );
   const shouldSaveSummary =
     hasSummaryContent &&
     deps.aiRepo &&
-    mode !== "replace_day" &&
-    (mode !== "replace_batch" || params.isFirstBatch !== false);
-  if (shouldSaveSummary && deps.aiRepo) {
+    replaceMode !== "replace_day" &&
+    params.saveSummary !== false;
+
+  if (shouldSaveSummary && deps.aiRepo && params.summary) {
     await deps.aiRepo.saveEditorialSummary(
       params.userId,
       params.tripId,
-      validated.summary
+      params.summary
     );
   }
 
   let createdDaysCount = 0;
 
-  if (mode === "replace_all" || (mode === "replace_batch" && params.replaceExisting)) {
-    // Delete only days in the generated batch (preserve extra manual days > totalTripDays)
-    for (const dayNum of targetDayNumbers) {
+  if (replaceMode === "replace_all") {
+    // Delete only days in the committed/target set (preserve extra manual days outside the set)
+    const dayNumbersToRemove =
+      params.replaceDayNumbers && params.replaceDayNumbers.length > 0
+        ? Array.from(
+            new Set([
+              ...params.replaceDayNumbers,
+              ...orderedDrafts.map((d) => d.dayNumber),
+            ])
+          )
+        : orderedDrafts.map((d) => d.dayNumber);
+    for (const dayNum of dayNumbersToRemove) {
       const existing = existingByNumber.get(dayNum);
       if (existing) {
         await deps.itineraryRepo.removeDay(params.userId, existing.id);
@@ -680,16 +824,19 @@ export async function generateAndPersistItinerary(
     }
   }
 
-  for (let i = 0; i < refinedDays.length; i += 1) {
-    const draft = refinedDays[i];
-    const desiredDayNumber = targetDayNumbers[i] ?? draft.dayNumber;
+  for (const draft of orderedDrafts) {
+    const desiredDayNumber = draft.dayNumber;
     const existingDay = existingByNumber.get(desiredDayNumber);
 
-    if (mode === "fill_missing" && existingDay && existingDay.attractions.length > 0) {
+    if (
+      replaceMode === "fill_missing" &&
+      existingDay &&
+      existingDay.attractions.length > 0
+    ) {
       continue;
     }
 
-    if (mode === "replace_day" && existingDay) {
+    if (replaceMode === "replace_day" && existingDay) {
       const locked = existingDay.attractions.filter(
         (a) => a.visited || a.source === "manual"
       );
@@ -780,7 +927,7 @@ export async function generateAndPersistItinerary(
         tripId: params.tripId,
         dayNumber: desiredDayNumber,
         date:
-          draft.date ?? addDaysIso(params.input.startDate, desiredDayNumber - 1),
+          draft.date ?? addDaysIso(params.startDate, desiredDayNumber - 1),
         title: draft.title,
         summary: draft.summary,
         sources: draft.sources ?? [],
@@ -849,11 +996,8 @@ export async function generateAndPersistItinerary(
 
   return {
     days: updatedDays,
-    summary: hasSummaryContent ? validated.summary : null,
+    summary: hasSummaryContent ? (params.summary ?? null) : null,
     createdDaysCount,
-    usedMockAi: deps.aiProvider.isMock,
-    degraded: Boolean(rawBundle.degraded),
-    degradedReason: rawBundle.degradedReason ?? null,
   };
 }
 
