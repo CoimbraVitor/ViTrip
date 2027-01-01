@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { generateItineraryRequestSchema } from "@/application/phase3-schemas";
-import { generateAndPersistItinerary } from "@/application/phase3-use-cases";
+import {
+  commitStagedItinerary,
+  generateAndPersistItinerary,
+} from "@/application/phase3-use-cases";
 import { classifyAiError } from "@/domain/ai-errors";
 import { resolveDayCityMap } from "@/domain/existence-gate";
 import {
@@ -70,12 +73,17 @@ export async function POST(
     const parsedReq = generateItineraryRequestSchema.parse(rawBody);
 
     const clientKey = request.headers.get("x-idempotency-key");
+    const isStageOnly =
+      parsedReq.stageOnly === true || parsedReq.persist === false;
+    const stageSuffix = isStageOnly ? ":staged" : "";
     const actionKey =
-      parsedReq.mode === "replace_day"
-        ? `generate_itinerary:replace_day:${parsedReq.targetDayNumber ?? "none"}`
-        : parsedReq.mode === "replace_batch"
-          ? `generate_itinerary:replace_batch:${(parsedReq.targetDayNumbers ?? []).join("-")}`
-          : `generate_itinerary:${parsedReq.mode}`;
+      parsedReq.mode === "commit_staged"
+        ? `generate_itinerary:commit_staged:${(parsedReq.stagedDays ?? []).map((d) => d.dayNumber).join("-")}`
+        : parsedReq.mode === "replace_day"
+          ? `generate_itinerary:replace_day:${parsedReq.targetDayNumber ?? "none"}${stageSuffix}`
+          : parsedReq.mode === "replace_batch"
+            ? `generate_itinerary:replace_batch:${(parsedReq.targetDayNumbers ?? []).join("-")}${stageSuffix}`
+            : `generate_itinerary:${parsedReq.mode}${stageSuffix}`;
 
     const idempotencyKey = buildIdempotencyKey({
       userId: user.id,
@@ -87,6 +95,32 @@ export async function POST(
     const { result, deduplicated } = await runIdempotent(
       idempotencyKey,
       async () => {
+        const itineraryRepo = new SupabaseItineraryRepository(supabase);
+        const aiRepo = new SupabaseAiRepository(supabase);
+
+        if (parsedReq.mode === "commit_staged") {
+          const committed = await commitStagedItinerary(
+            {
+              itineraryRepo,
+              aiRepo,
+            },
+            {
+              userId: user.id,
+              tripId,
+              startDate: trip.startDate,
+              stagedDays: parsedReq.stagedDays ?? [],
+              summary: parsedReq.summary ?? null,
+              replaceExisting: parsedReq.replaceExisting ?? "fill_missing",
+            }
+          );
+          return {
+            ...committed,
+            usedMockAi: false,
+            degraded: false,
+            degradedReason: null,
+          };
+        }
+
         const settingsRepo = new SupabaseUserSettingsRepository(supabase);
         const aiProvider = await resolveAiProviderForUser(
           settingsRepo,
@@ -94,9 +128,7 @@ export async function POST(
           user.email
         );
 
-        const itineraryRepo = new SupabaseItineraryRepository(supabase);
         const travelerRepo = new SupabaseTravelerRepository(supabase);
-        const aiRepo = new SupabaseAiRepository(supabase);
         const guidesCacheRepo = new SupabaseDestinationGuidesCacheRepository(
           supabase
         );
@@ -193,6 +225,9 @@ export async function POST(
             targetDayNumber: parsedReq.targetDayNumber,
             targetDayNumbers: parsedReq.targetDayNumbers,
             replaceExisting: parsedReq.replaceExisting,
+            persist: parsedReq.persist,
+            stageOnly: parsedReq.stageOnly,
+            skipGrounding: parsedReq.skipGrounding,
             isFirstBatch: parsedReq.isFirstBatch,
             otherDaysAttractionNames: parsedReq.otherDaysAttractionNames,
             tripHotelNames: trip.hotelOptions.map((h) => h.hotelName),

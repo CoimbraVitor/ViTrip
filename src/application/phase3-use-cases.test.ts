@@ -7,11 +7,15 @@ import type {
 } from "@/domain/ai";
 import {
   askTripDocumentsRag,
+  commitStagedItinerary,
   extractTripMetadataFromPdf,
   generateAndPersistItinerary,
   ingestTripPdfDocument,
 } from "./phase3-use-cases";
-import { generatedItineraryResponseSchema } from "./phase3-schemas";
+import {
+  generatedItineraryResponseSchema,
+  generateItineraryRequestSchema,
+} from "./phase3-schemas";
 
 const emptyExtractedTrip = {
   title: null,
@@ -807,4 +811,302 @@ test("generateAndPersistItinerary replace_batch replaces only target batch days 
   assert.deepEqual(removedDayIds, ["day-3", "day-4"]);
   assert.equal(savedSummaryCalls, 0);
   assert.deepEqual(insertedAttractions, ["Estádio Centenario"]);
+});
+
+test("generateAndPersistItinerary stageOnly=true curates day without writing or deleting anything in Postgres", async () => {
+  let dbMutated = false;
+  let capturedSkipGrounding: boolean | undefined;
+
+  const existingDay1 = {
+    id: "existing-day-1",
+    tripId: "t1",
+    dayNumber: 1,
+    date: "2026-10-10",
+    title: "Roteiro anterior intacto",
+    summary: "Original",
+    sources: [],
+    attractions: [],
+  };
+
+  const fakeProvider: AiProviderPort = {
+    isMock: false,
+    extractTextViaOcrFallback: async () => "",
+    extractTripDetailsFromPdfText: async () => emptyExtractedTrip,
+    embedText: async () => [],
+    auditItinerary: async () => [],
+    answerRagQuestion: async () => "",
+    suggestNextTrips: async () => [],
+    generateItinerary: async (input) => {
+      capturedSkipGrounding = input.skipGrounding;
+      return {
+        summary: {
+          aboutDestination: "Resumo staging.",
+          whatYouWillDo: "Dia 1 curado.",
+          whyDoIt: "Roteiro leve.",
+        },
+        days: [
+          {
+            dayNumber: 1,
+            date: "2026-10-10",
+            title: "Dia 1 Curado",
+            summary: "Centro histórico.",
+            sources: [],
+            attractions: [
+              {
+                orderIndex: 1,
+                name: "Teatro Solís",
+                description: "Teatro histórico inaugurado em 1856.",
+                bestTimeToVisit: "Manhã",
+                curiosities: "Acústica clássica.",
+                physicalEffortWarning: null,
+                transportTip: "A pé",
+                latitude: -34.9078,
+                longitude: -56.2011,
+                address: "Ciudad Vieja",
+                diningOptions: [],
+              },
+            ],
+          },
+        ],
+      };
+    },
+  };
+
+  const res = await generateAndPersistItinerary(
+    {
+      aiProvider: fakeProvider,
+      enrichPhotos: async (days) =>
+        days.map((d) => ({
+          ...d,
+          attractions: d.attractions.map((a) => ({
+            ...a,
+            imageUrl: "https://upload.wikimedia.org/teatro-solis.jpg",
+            imageAttribution: "Wikimedia Commons",
+          })),
+        })),
+      itineraryRepo: {
+        listDaysByTrip: async () => [existingDay1],
+        createDay: async () => {
+          dbMutated = true;
+          throw new Error("must not createDay in stageOnly mode");
+        },
+        updateDay: async () => {
+          dbMutated = true;
+          throw new Error("must not updateDay in stageOnly mode");
+        },
+        removeDay: async () => {
+          dbMutated = true;
+          throw new Error("must not removeDay in stageOnly mode");
+        },
+        createAttraction: async () => {
+          dbMutated = true;
+          throw new Error("must not createAttraction in stageOnly mode");
+        },
+        updateAttraction: async () => {
+          dbMutated = true;
+          throw new Error("unused");
+        },
+        toggleAttractionVisited: async () => {},
+        moveAttractionToDay: async () => {},
+        removeAttraction: async () => {
+          dbMutated = true;
+        },
+        createDining: async () => {
+          dbMutated = true;
+          throw new Error("must not createDining in stageOnly mode");
+        },
+        removeDining: async () => {},
+      },
+      aiRepo: {
+        getEditorialSummary: async () => null,
+        saveEditorialSummary: async () => {
+          dbMutated = true;
+          throw new Error("must not saveEditorialSummary in stageOnly mode");
+        },
+      },
+    },
+    {
+      userId: "u1",
+      tripId: "t1",
+      mode: "replace_batch",
+      targetDayNumbers: [1],
+      replaceExisting: true,
+      stageOnly: true,
+      skipGrounding: true,
+      input: {
+        tripTitle: "Montevidéu",
+        destination: "Montevidéu",
+        country: "Uruguai",
+        startDate: "2026-10-10",
+        endDate: "2026-10-12",
+        selectedHotel: null,
+        travelers: [],
+        agencyItineraryExcerpt: null,
+      },
+    }
+  );
+
+  assert.equal(dbMutated, false);
+  assert.equal(capturedSkipGrounding, true);
+  assert.equal(res.days[0]?.title, "Roteiro anterior intacto");
+  assert.equal(res.stagedDays?.length, 1);
+  assert.equal(res.stagedDays?.[0]?.title, "Dia 1 Curado");
+  assert.equal(
+    res.stagedDays?.[0]?.attractions[0]?.imageUrl,
+    "https://upload.wikimedia.org/teatro-solis.jpg"
+  );
+  assert.equal(res.summary?.aboutDestination, "Resumo staging.");
+});
+
+test("commitStagedItinerary persists all staged days, photos, dining and summary atomically", async () => {
+  const removedDayIds: string[] = [];
+  const createdDays: number[] = [];
+  const createdAttractions: Array<{ name: string; imageUrl: string | null }> = [];
+  let savedSummary: unknown = null;
+
+  const existingDay1 = {
+    id: "old-day-1",
+    tripId: "t1",
+    dayNumber: 1,
+    date: "2026-10-10",
+    title: "Antigo Dia 1",
+    summary: "",
+    sources: [],
+    attractions: [],
+  };
+
+  const parsedRequest = generateItineraryRequestSchema.parse({
+    mode: "commit_staged",
+    replaceExisting: "replace_all",
+    summary: {
+      aboutDestination: "Montevidéu une arquitetura histórica e rambla plana.",
+      whatYouWillDo: "Dois dias organizados por bairro.",
+      whyDoIt: "Menos deslocamento e paradas verificadas.",
+    },
+    stagedDays: [
+      {
+        dayNumber: 2,
+        date: "2026-10-11",
+        title: "Dia 2 · Parque Rodó",
+        summary: "Tarde na rambla.",
+        attractions: [
+          {
+            orderIndex: 1,
+            name: "Parque Rodó",
+            description: "Parque urbano com lago.",
+            bestTimeToVisit: "Tarde",
+            curiosities: "Feira aos domingos.",
+            physicalEffortWarning: null,
+            transportTip: "A pé",
+            latitude: -34.915,
+            longitude: -56.166,
+            address: "Parque Rodó",
+            imageUrl: "https://upload.wikimedia.org/parque-rodo.jpg",
+            imageAttribution: "CC BY-SA",
+            diningOptions: [],
+          },
+        ],
+      },
+      {
+        dayNumber: 1,
+        date: "2026-10-10",
+        title: "Dia 1 · Ciudad Vieja",
+        summary: "Centro histórico.",
+        attractions: [
+          {
+            orderIndex: 1,
+            name: "Teatro Solís",
+            description: "Teatro clássico.",
+            bestTimeToVisit: "Manhã",
+            curiosities: "1856",
+            physicalEffortWarning: null,
+            transportTip: "A pé",
+            latitude: -34.9078,
+            longitude: -56.2011,
+            address: "Ciudad Vieja",
+            imageUrl: "https://upload.wikimedia.org/teatro-solis.jpg",
+            imageAttribution: "Wikimedia",
+            diningOptions: [],
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.equal(parsedRequest.stagedDays?.length, 2);
+  assert.equal(
+    parsedRequest.stagedDays?.[0]?.attractions[0]?.imageUrl,
+    "https://upload.wikimedia.org/parque-rodo.jpg"
+  );
+
+  const committed = await commitStagedItinerary(
+    {
+      itineraryRepo: {
+        listDaysByTrip: async () => [existingDay1],
+        createDay: async (_u, d) => {
+          createdDays.push(d.dayNumber);
+          return { id: `new-day-${d.dayNumber}`, ...d, attractions: [] };
+        },
+        removeDay: async (_u, id) => {
+          removedDayIds.push(id);
+        },
+        createAttraction: async (_u, a) => {
+          createdAttractions.push({
+            name: a.name,
+            imageUrl: a.imageUrl ?? null,
+          });
+          return {
+            id: `attr-${createdAttractions.length}`,
+            ...a,
+            transportTip: a.transportTip ?? "",
+            visited: false,
+            diningOptions: [],
+          };
+        },
+        updateAttraction: async () => {
+          throw new Error("unused");
+        },
+        toggleAttractionVisited: async () => {},
+        moveAttractionToDay: async () => {},
+        removeAttraction: async () => {},
+        createDining: async (_u, f) => ({ id: "d-1", ...f }),
+        removeDining: async () => {},
+      },
+      aiRepo: {
+        getEditorialSummary: async () => null,
+        saveEditorialSummary: async (_u, _t, s) => {
+          savedSummary = s;
+        },
+      },
+    },
+    {
+      userId: "u1",
+      tripId: "t1",
+      startDate: "2026-10-10",
+      stagedDays: parsedRequest.stagedDays!,
+      summary: parsedRequest.summary,
+      replaceExisting: parsedRequest.replaceExisting,
+    }
+  );
+
+  assert.deepEqual(removedDayIds, ["old-day-1"]);
+  // Days sorted chronologically (1 then 2)
+  assert.deepEqual(createdDays, [1, 2]);
+  assert.deepEqual(createdAttractions, [
+    {
+      name: "Teatro Solís",
+      imageUrl: "https://upload.wikimedia.org/teatro-solis.jpg",
+    },
+    {
+      name: "Parque Rodó",
+      imageUrl: "https://upload.wikimedia.org/parque-rodo.jpg",
+    },
+  ]);
+  assert.ok(savedSummary !== null);
+  assert.equal(committed.createdDaysCount, 2);
+
+  // commit_staged without stagedDays must be rejected by Zod
+  assert.throws(() =>
+    generateItineraryRequestSchema.parse({ mode: "commit_staged" })
+  );
 });

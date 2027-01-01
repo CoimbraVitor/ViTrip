@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { X } from "lucide-react";
 import { PinoMascot } from "@/components/brand/ViTripLogo";
 import { searchCountries } from "@/domain/countries";
 
@@ -13,6 +14,9 @@ export interface PinoLoadingScreenProps {
   percent?: number;
   estimatedSecondsLeft?: number;
   statusOverride?: string | null;
+  currentDayIndex?: number;
+  totalTargetDays?: number;
+  onCancel?: () => void;
 }
 
 const MONTH_ABBR_PT = [
@@ -199,6 +203,9 @@ export function PinoLoadingScreen({
   percent,
   estimatedSecondsLeft,
   statusOverride,
+  currentDayIndex,
+  totalTargetDays,
+  onCancel,
 }: PinoLoadingScreenProps) {
   const [phraseIdx, setPhraseIdx] = useState(0);
   const [tipIdx, setTipIdx] = useState(0);
@@ -264,13 +271,21 @@ export function PinoLoadingScreen({
   const destPillText = tripDays
     ? `${destination || "Sua viagem"} · ${tripDays} ${tripDays === 1 ? "dia" : "dias"}`
     : destination || "Sua viagem";
+  const hasDayProgress =
+    typeof currentDayIndex === "number" &&
+    typeof totalTargetDays === "number" &&
+    currentDayIndex >= 1 &&
+    totalTargetDays >= 1;
+  const progressCounterLabel = hasDayProgress
+    ? `Dia ${currentDayIndex} de ${totalTargetDays}`
+    : `Etapa ${stage} de 3`;
 
   return (
     <section
       data-testid="pino-loading-screen"
       role="status"
       aria-live="polite"
-      aria-label={`Montando roteiro: etapa ${stage} de 3`}
+      aria-label={`Montando roteiro: ${progressCounterLabel}`}
       className="relative mx-auto flex min-h-[540px] w-full max-w-xl flex-col justify-between overflow-hidden rounded-[28px] border border-[var(--vitrip-border)] bg-[var(--vitrip-bg)] px-6 py-8 shadow-[var(--vitrip-shadow-card)] sm:px-8 sm:py-10"
     >
       <style>{`
@@ -372,7 +387,7 @@ export function PinoLoadingScreen({
             aria-valuenow={effectivePercent}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label={`Etapa ${stage} de 3`}
+            aria-label={progressCounterLabel}
             className="h-2 w-full overflow-hidden rounded-full bg-[var(--vitrip-surface-subtle)]"
           >
             <div
@@ -382,14 +397,35 @@ export function PinoLoadingScreen({
           </div>
 
           <div className="font-mono-spec mt-2.5 flex items-center justify-between text-xs font-bold text-[var(--vitrip-muted)]">
-            <span data-testid="pino-stage-label">Etapa {stage} de 3</span>
+            <span data-testid="pino-stage-label">{progressCounterLabel}</span>
             <span data-testid="pino-eta-label">~{effectiveEta}s restantes</span>
           </div>
 
           <p className="mt-3.5 text-xs font-medium text-[var(--vitrip-muted)]">
-            Pode levar cerca de 25 segundos para conferir horários e locais
-            reais.
+            {hasDayProgress
+              ? "Cada dia é conferido separadamente para garantir lugares reais."
+              : "Levamos alguns segundos para conferir horários e locais reais."}
           </p>
+
+          {onCancel ? (
+            <div className="mt-5 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                data-testid="cancel-generation-btn"
+                onClick={onCancel}
+                className="vitrip-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-5 text-xs font-semibold text-[var(--vitrip-text)] shadow-sm transition-colors hover:bg-[var(--vitrip-surface-subtle)]"
+              >
+                <X className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Cancelar geração</span>
+              </button>
+              <p
+                data-testid="cancel-generation-hint"
+                className="text-xs font-medium text-[var(--vitrip-muted)]"
+              >
+                Se cancelar, seu roteiro anterior continua intacto.
+              </p>
+            </div>
+          ) : null}
         </div>
       </div>
 

@@ -338,7 +338,13 @@ export type ItineraryGenerationMode =
   | "fill_missing"
   | "replace_all"
   | "replace_day"
-  | "replace_batch";
+  | "replace_batch"
+  | "commit_staged";
+
+export type CommitItineraryReplaceMode =
+  | "replace_all"
+  | "fill_missing"
+  | "replace_day";
 
 export interface GenerateItineraryInput {
   tripTitle: string;
@@ -387,6 +393,8 @@ export interface GenerateItineraryInput {
   }>;
   /** Attraction names already present in OTHER days to avoid repetition */
   otherDaysAttractionNames?: string[];
+  /** Skip redundant Google Search grounding for subsequent days in the same city or warm cache */
+  skipGrounding?: boolean;
   /** Optional stage progress callback for the 3-stage pipeline */
   onStageProgress?: (stage: 1 | 2 | 3, label: string) => void;
 }

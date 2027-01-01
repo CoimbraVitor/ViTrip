@@ -41,13 +41,11 @@ import {
 } from "@/components/ai/AiErrorCallout";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { PlaceAutocomplete } from "@/components/ui/PlaceAutocomplete";
-import type {
-  ItineraryGenerationMode,
-  TripEditorialSummary,
-} from "@/domain/ai";
+import type { TripEditorialSummary } from "@/domain/ai";
 import { PinoLoadingScreen } from "@/components/trips/PinoLoadingScreen";
 import {
   runChunkedItineraryGeneration,
+  type ClientItineraryGenerationMode,
   type ItineraryGenerationProgress,
 } from "@/components/trips/run-chunked-itinerary-generation";
 
@@ -365,9 +363,29 @@ export function TripItineraryTab({
     useState<ItineraryGenerationProgress | null>(null);
   const [generateError, setGenerateError] = useState<UiAiError | null>(null);
   const [generateNote, setGenerateNote] = useState<string | null>(null);
+  const [generateNoteTone, setGenerateNoteTone] = useState<
+    "success" | "neutral"
+  >("success");
   const [degradedReason, setDegradedReason] = useState<string | null>(null);
   const generateLockRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const pinoContainerRef = useRef<HTMLDivElement | null>(null);
   const [, startTransition] = useTransition();
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (generating) {
+      pinoContainerRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [generating]);
 
   const effectiveDays = liveDays;
   const totalAttractions = effectiveDays.reduce(
@@ -420,22 +438,41 @@ export function TripItineraryTab({
     }
   }, [dayState, router]);
 
+  function handleCancelGeneration() {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    generateLockRef.current = false;
+    setGenerating(false);
+    setGeneratingLabel(null);
+    setGenerationProgress(null);
+    setGenerateError(null);
+    setDegradedReason(null);
+    setGenerateNoteTone("neutral");
+    setGenerateNote(
+      "Geração cancelada. Seu roteiro anterior foi mantido intacto."
+    );
+  }
+
   async function handleGenerateItinerary(
-    mode: Exclude<ItineraryGenerationMode, "replace_batch"> = "fill_missing",
+    mode: ClientItineraryGenerationMode = "fill_missing",
     targetDayNumber?: number
   ) {
     if (generateLockRef.current) return;
     generateLockRef.current = true;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setGenerating(true);
     setGeneratingLabel("Preparando roteiro…");
     setGenerationProgress({
       stage: 1,
-      percent: 22,
+      percent: 16,
       label: "Conferindo clássicos e garimpos do destino…",
-      estimatedSecondsLeft: 22,
+      estimatedSecondsLeft: 18,
     });
     setGenerateError(null);
     setGenerateNote(null);
+    setGenerateNoteTone("success");
     setDegradedReason(null);
 
     try {
@@ -443,24 +480,40 @@ export function TripItineraryTab({
         tripId,
         startDate: tripStartDate,
         endDate: tripEndDate,
+        destination: destination || destinationHint,
+        country,
         existingDays: liveDays,
         mode,
         targetDayNumber,
-        onProgress: (label) => setGeneratingLabel(label),
-        onStageProgress: (progress) => setGenerationProgress(progress),
-        onBatchComplete: ({ days: partialDays, summary: partialSummary }) => {
-          setLiveDays(partialDays);
-          onItineraryGenerated?.({ days: partialDays, summary: partialSummary });
+        signal: controller.signal,
+        onProgress: (label) => {
+          if (!controller.signal.aborted) setGeneratingLabel(label);
+        },
+        onStageProgress: (progress) => {
+          if (!controller.signal.aborted) setGenerationProgress(progress);
+        },
+        onBatchComplete: ({ days: committedDays, summary: committedSummary }) => {
+          if (controller.signal.aborted) return;
+          setLiveDays(committedDays);
+          onItineraryGenerated?.({
+            days: committedDays,
+            summary: committedSummary,
+          });
         },
       });
 
+      if (res.aborted || controller.signal.aborted) {
+        setGenerateError(null);
+        setDegradedReason(null);
+        setGenerateNoteTone("neutral");
+        setGenerateNote(
+          "Geração cancelada. Seu roteiro anterior foi mantido intacto."
+        );
+        return;
+      }
+
       if (!res.ok) {
         recordAiOutcome({ ok: false, code: res.errorCode });
-        if (res.days.length > 0) {
-          setLiveDays(res.days);
-          onItineraryGenerated?.({ days: res.days, summary: res.summary });
-          router.refresh();
-        }
         setGenerateError(
           res.error ?? { message: "Não foi possível gerar o roteiro agora." }
         );
@@ -480,6 +533,7 @@ export function TripItineraryTab({
         setDegradedReason(res.degradedReason);
       }
 
+      setGenerateNoteTone("success");
       if (mode === "replace_day" && targetDayNumber) {
         setGenerateNote(
           `Dia ${targetDayNumber} refeito com curadoria atualizada (paradas visitadas e manuais preservadas).`
@@ -497,11 +551,18 @@ export function TripItineraryTab({
       }
       router.refresh();
     } finally {
-      setGenerating(false);
-      setGeneratingLabel(null);
-      setGenerationProgress(null);
-      generateLockRef.current = false;
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        setGenerating(false);
+        setGeneratingLabel(null);
+        setGenerationProgress(null);
+        generateLockRef.current = false;
+      }
     }
+  }
+
+  function handleRegenerateDay(dayNumber: number) {
+    void handleGenerateItinerary("replace_day", dayNumber);
   }
 
   function handleToggleVisited(attractionId: string, visited: boolean) {
@@ -661,16 +722,21 @@ export function TripItineraryTab({
     <div className="space-y-5">
       {/* Screen 11 · Pino Editorial Loading Experience during AI Itinerary Generation */}
       {generating ? (
-        <PinoLoadingScreen
-          destination={destination || destinationHint}
-          country={country}
-          startDate={tripStartDate}
-          endDate={tripEndDate}
-          stage={generationProgress?.stage ?? 1}
-          percent={generationProgress?.percent}
-          estimatedSecondsLeft={generationProgress?.estimatedSecondsLeft}
-          statusOverride={generationProgress?.label ?? generatingLabel}
-        />
+        <div ref={pinoContainerRef}>
+          <PinoLoadingScreen
+            destination={destination || destinationHint}
+            country={country}
+            startDate={tripStartDate}
+            endDate={tripEndDate}
+            stage={generationProgress?.stage ?? 1}
+            percent={generationProgress?.percent}
+            estimatedSecondsLeft={generationProgress?.estimatedSecondsLeft}
+            statusOverride={generationProgress?.label ?? generatingLabel}
+            currentDayIndex={generationProgress?.currentDayIndex}
+            totalTargetDays={generationProgress?.totalTargetDays}
+            onCancel={handleCancelGeneration}
+          />
+        </div>
       ) : null}
 
       {/* Highlighted empty-state CTA to generate the full itinerary with AI */}
@@ -711,23 +777,17 @@ export function TripItineraryTab({
       <div className="flex flex-wrap items-center justify-end gap-2">
         {totalAttractions > 0 ? (
           <>
-            <button
-              type="button"
+            <ConfirmActionButton
+              label="Completar dias vazios"
+              confirmLabel="Confirmar preenchimento"
+              ariaLabel="Completar dias vazios do roteiro com IA"
+              tone="accent"
+              icon="refresh"
+              size="sm"
               disabled={generating}
-              aria-busy={generating}
-              data-testid="generate-itinerary-btn"
-              onClick={() => handleGenerateItinerary("fill_missing")}
-              className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)] disabled:opacity-60"
-            >
-              {generating ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Route className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {generating
-                ? (generatingLabel ?? "Atualizando roteiro…")
-                : "Completar dias vazios"}
-            </button>
+              testId="generate-itinerary-btn"
+              onConfirm={() => handleGenerateItinerary("fill_missing")}
+            />
 
             <ConfirmActionButton
               label="Refazer roteiro"
@@ -777,7 +837,16 @@ export function TripItineraryTab({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-success)]"
+          data-testid={
+            generateNoteTone === "neutral"
+              ? "generation-cancelled-notice"
+              : "generation-status-notice"
+          }
+          className={
+            generateNoteTone === "neutral"
+              ? "rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-4 py-3 text-sm font-medium text-[var(--vitrip-text)]"
+              : "rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-3 text-sm font-medium text-[var(--vitrip-success)]"
+          }
         >
           {generateNote}
         </div>
@@ -1128,9 +1197,7 @@ export function TripItineraryTab({
         onMoveAttraction={handleMoveAttraction}
         onDeleteAttraction={handleDeleteAttraction}
         onDeleteDining={handleDeleteDining}
-        onRegenerateDay={(dayNum) =>
-          handleGenerateItinerary("replace_day", dayNum)
-        }
+        onRegenerateDay={handleRegenerateDay}
         regeneratingDay={generating}
         onAddHotelClick={onAddHotelClick}
         renderAttractionExtra={(attr) => (
