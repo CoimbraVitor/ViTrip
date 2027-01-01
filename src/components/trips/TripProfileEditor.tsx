@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   Heart,
   Home,
@@ -9,15 +8,14 @@ import {
   User,
   Users,
   UsersRound,
-  X,
 } from "lucide-react";
 import {
-  TRIP_INTEREST_PRESETS,
   type TripCompanions,
   type TripMobility,
   type TripPace,
   type TripProfile,
 } from "@/domain/trip";
+import { InterestsPicker } from "@/components/ui/InterestsPicker";
 
 interface TripProfileEditorProps {
   value: TripProfile;
@@ -79,29 +77,12 @@ const MOBILITY_OPTIONS: ReadonlyArray<{
   },
 ];
 
-function normalizeInterestKey(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
 export function TripProfileEditor({
   value,
   onChange,
   disabled = false,
   idPrefix = "trip-profile",
 }: TripProfileEditorProps) {
-  const [customInterest, setCustomInterest] = useState("");
-
-  const presetKeys = new Set(
-    TRIP_INTEREST_PRESETS.map((item) => normalizeInterestKey(item))
-  );
-  const customInterests = value.interests.filter(
-    (item) => !presetKeys.has(normalizeInterestKey(item))
-  );
-
   function selectCompanion(nextCompanions: TripCompanions, defaultSize: number) {
     let nextSize = value.groupSize;
     if (nextCompanions === "solo") {
@@ -134,36 +115,6 @@ export function TripProfileEditor({
       companions: nextCompanions,
       groupSize: nextSize,
     });
-  }
-
-  function toggleInterest(label: string) {
-    const key = normalizeInterestKey(label);
-    const exists = value.interests.some(
-      (item) => normalizeInterestKey(item) === key
-    );
-    const nextInterests = exists
-      ? value.interests.filter((item) => normalizeInterestKey(item) !== key)
-      : [...value.interests, label].slice(0, 20);
-    onChange({
-      ...value,
-      interests: nextInterests,
-    });
-  }
-
-  function addCustomInterest() {
-    const trimmed = customInterest.trim().slice(0, 60);
-    if (!trimmed) return;
-    const key = normalizeInterestKey(trimmed);
-    const alreadyExists = value.interests.some(
-      (item) => normalizeInterestKey(item) === key
-    );
-    if (!alreadyExists && value.interests.length < 20) {
-      onChange({
-        ...value,
-        interests: [...value.interests, trimmed],
-      });
-    }
-    setCustomInterest("");
   }
 
   const activeMobility: TripMobility = value.mobility ?? "moderate";
@@ -257,80 +208,21 @@ export function TripProfileEditor({
         </div>
       </div>
 
-      {/* Interests chips + custom interest input */}
-      <fieldset disabled={disabled} className="space-y-2.5">
-        <legend className="text-xs font-bold text-[var(--vitrip-text)]">
-          Interesses desta viagem
-        </legend>
-        <div className="flex flex-wrap gap-2">
-          {TRIP_INTEREST_PRESETS.map((interest) => {
-            const active = value.interests.some(
-              (item) =>
-                normalizeInterestKey(item) === normalizeInterestKey(interest)
-            );
-            return (
-              <button
-                key={interest}
-                type="button"
-                aria-pressed={active}
-                data-testid={`${idPrefix}-interest-${normalizeInterestKey(interest)}`}
-                onClick={() => toggleInterest(interest)}
-                className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? "bg-[var(--vitrip-accent)] text-white shadow-sm"
-                    : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
-                }`}
-              >
-                {interest}
-              </button>
-            );
-          })}
-
-          {customInterests.map((interest) => (
-            <button
-              key={interest}
-              type="button"
-              aria-pressed="true"
-              aria-label={`Remover interesse ${interest}`}
-              onClick={() => toggleInterest(interest)}
-              className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] pr-2.5 pl-3.5 text-xs font-semibold text-white shadow-sm"
-            >
-              <span>{interest}</span>
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="text"
-            disabled={disabled || value.interests.length >= 20}
-            maxLength={60}
-            value={customInterest}
-            onChange={(e) => setCustomInterest(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addCustomInterest();
-              }
-            }}
-            placeholder="Adicionar outro interesse (ex.: livrarias, vinhos, fotografia)"
-            aria-label="Adicionar interesse personalizado"
-            data-testid={`${idPrefix}-custom-interest-input`}
-            className="vitrip-input min-h-11 flex-1 rounded-xl px-3.5 text-sm"
-          />
-          <button
-            type="button"
-            disabled={disabled || !customInterest.trim() || value.interests.length >= 20}
-            onClick={addCustomInterest}
-            data-testid={`${idPrefix}-custom-interest-add`}
-            className="vitrip-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-4 text-xs font-bold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)] disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Adicionar</span>
-          </button>
-        </div>
-      </fieldset>
+      {/* Unified interests picker */}
+      <InterestsPicker
+        value={value.interests}
+        onChange={(nextInterests) =>
+          onChange({
+            ...value,
+            interests: nextInterests,
+          })
+        }
+        legend="Interesses desta viagem"
+        disabled={disabled}
+        maxCount={20}
+        testIdPrefix={idPrefix}
+        inputId={`${idPrefix}-custom-interest`}
+      />
 
       {/* Pace */}
       <fieldset disabled={disabled} className="space-y-2">

@@ -40,13 +40,107 @@ export const TRIP_INTEREST_PRESETS = [
   "História",
   "Arte e Museus",
   "Natureza",
+  "Praias",
+  "Arquitetura",
   "Compras",
   "Vida noturna",
-  "Arquitetura",
-  "Psicologia",
   "Cafés",
-  "Praias",
+  "Aventura",
 ] as const;
+
+const INTEREST_MAX_LENGTH = 60;
+
+/**
+ * Normalizes an interest label for case- and accent-insensitive comparisons.
+ */
+export function normalizeInterestKey(label: string): string {
+  return label
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ");
+}
+
+const PRESET_INTEREST_BY_KEY = new Map<string, string>(
+  TRIP_INTEREST_PRESETS.map((preset) => [normalizeInterestKey(preset), preset])
+);
+
+/**
+ * Adds one or more custom interests (supports comma-separated inputs like "Psicologia, Vinícolas"),
+ * deduplicating case/accent-insensitively and respecting maxCount.
+ */
+export function addCustomInterest(
+  current: readonly string[],
+  rawInput: string,
+  maxCount = 12
+): string[] {
+  const limit = Math.max(0, Math.floor(maxCount));
+  const next = [...current];
+  const seen = new Set(
+    next
+      .map((item) => normalizeInterestKey(item))
+      .filter((key) => key.length > 0)
+  );
+
+  for (const rawPart of rawInput.split(/[,;\n]+/)) {
+    if (next.length >= limit) break;
+    const cleaned = rawPart
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, INTEREST_MAX_LENGTH)
+      .trim();
+    if (!cleaned) continue;
+    const key = normalizeInterestKey(cleaned);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    next.push(PRESET_INTEREST_BY_KEY.get(key) ?? cleaned);
+  }
+
+  return next;
+}
+
+/**
+ * Removes an interest from the selected list (case- and accent-insensitive).
+ */
+export function removeInterest(
+  current: readonly string[],
+  label: string
+): string[] {
+  const targetKey = normalizeInterestKey(label);
+  if (!targetKey) return [...current];
+  return current.filter((item) => normalizeInterestKey(item) !== targetKey);
+}
+
+/**
+ * Splits selected interests into universal presets and custom free-text interests.
+ * Keeps legacy/custom interests visible as removable custom chips.
+ */
+export function splitPresetAndCustomInterests(selected: readonly string[]): {
+  presets: string[];
+  custom: string[];
+} {
+  const presets: string[] = [];
+  const custom: string[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of selected) {
+    const cleaned = raw.trim().replace(/\s+/g, " ");
+    if (!cleaned) continue;
+    const key = normalizeInterestKey(cleaned);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+
+    const canonicalPreset = PRESET_INTEREST_BY_KEY.get(key);
+    if (canonicalPreset) {
+      presets.push(canonicalPreset);
+    } else {
+      custom.push(cleaned);
+    }
+  }
+
+  return { presets, custom };
+}
 
 export const DEFAULT_TRIP_PROFILE: TripProfile = {
   companions: "couple",

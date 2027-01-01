@@ -22,7 +22,6 @@ import {
 import { MOBILITY_LABELS, type MobilityLevel } from "@/domain/traveler";
 import {
   TRIP_COMPANIONS_LABELS,
-  TRIP_INTEREST_PRESETS,
   type TripCompanions,
   type TripProfile,
 } from "@/domain/trip";
@@ -33,6 +32,7 @@ import {
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { NextTripOptionCard } from "@/components/next-trip/NextTripOptionCard";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
+import { InterestsPicker } from "@/components/ui/InterestsPicker";
 import { PlaceAutocomplete } from "@/components/ui/PlaceAutocomplete";
 
 const SEASON_QUICK_CHIPS = [
@@ -110,14 +110,6 @@ export function NextTripPanel({
   function toggleTraveler(id: string) {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  }
-
-  function toggleInterest(label: string) {
-    setSelectedInterests((prev) =>
-      prev.includes(label)
-        ? prev.filter((item) => item !== label)
-        : [...prev, label].slice(0, 12)
     );
   }
 
@@ -323,33 +315,15 @@ export function NextTripPanel({
             </div>
           </fieldset>
 
-          {/* Quick interest chips */}
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-bold text-[var(--vitrip-text)]">
-              Interesses (opcional)
-            </legend>
-            <div className="flex flex-wrap gap-1.5">
-              {TRIP_INTEREST_PRESETS.map((interest) => {
-                const active = selectedInterests.includes(interest);
-                return (
-                  <button
-                    key={interest}
-                    type="button"
-                    aria-pressed={active}
-                    data-testid={`next-trip-interest-${interest.toLowerCase().replace(/\s+/g, "-")}`}
-                    onClick={() => toggleInterest(interest)}
-                    className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                      active
-                        ? "bg-[var(--vitrip-accent)] text-white shadow-sm"
-                        : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
-                    }`}
-                  >
-                    {interest}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+          {/* Unified interests picker (universal presets + multiple custom interests) */}
+          <InterestsPicker
+            value={selectedInterests}
+            onChange={setSelectedInterests}
+            legend="Interesses (opcional)"
+            maxCount={12}
+            testIdPrefix="next-trip"
+            inputId="next-trip-custom-interest"
+          />
 
           {travelers.length > 0 ? (
             <fieldset>
