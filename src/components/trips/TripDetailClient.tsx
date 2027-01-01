@@ -45,10 +45,8 @@ import { TripItineraryTab } from "@/components/trips/TripItineraryTab";
 import { runChunkedItineraryGeneration } from "@/components/trips/run-chunked-itinerary-generation";
 import { TripPdfPrefillPanel } from "@/components/trips/TripPdfPrefillPanel";
 import { TripEssentialsTab } from "@/components/trips/TripEssentialsTab";
-import {
-  TripHeroBanner,
-  computeTripDurationDays,
-} from "@/components/trips/TripHeroBanner";
+import { TripHeroBanner, computeTripDurationDays } from "@/components/trips/TripHeroBanner";
+import { TripQuickStatusControl } from "@/components/trips/TripQuickStatusControl";
 import { TripTabs } from "@/components/ui/TripTabs";
 import { AirportCombobox } from "@/components/ui/AirportCombobox";
 import { TripAiRagTab } from "@/components/trips/TripAiRagTab";
@@ -411,7 +409,14 @@ export function TripDetailClient({
           Minhas viagens
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <TripQuickStatusControl
+            tripId={trip.id}
+            tripTitle={trip.title}
+            status={trip.status}
+            testId="trip-detail-status-control"
+          />
+
           <button
             type="button"
             data-testid="trip-settings-shortcut"

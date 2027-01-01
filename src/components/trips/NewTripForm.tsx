@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -47,6 +47,7 @@ import {
   hasInvalidTripLegs,
   TripLegsEditor,
 } from "@/components/trips/TripLegsEditor";
+import { OPEN_NEW_TRIP_EVENT } from "@/components/trips/holiday-ideas";
 import { TripProfileEditor } from "@/components/trips/TripProfileEditor";
 import { PdfHotelPicker } from "@/components/wallet/PdfHotelPicker";
 
@@ -55,6 +56,38 @@ export interface InitialTripDraft {
   destination?: string;
   country?: string;
   notes?: string;
+}
+
+function getDraftSignature(draft?: InitialTripDraft | null): string | null {
+  if (!draft) return null;
+  const title = draft.title?.trim() ?? "";
+  const destination = draft.destination?.trim() ?? "";
+  const country = draft.country?.trim() ?? "";
+  const notes = draft.notes?.trim() ?? "";
+  if (!title && !destination && !country && !notes) return null;
+  return JSON.stringify([title, destination, country, notes]);
+}
+
+function buildPrefilledLeg(draft?: InitialTripDraft | null): TripLegDraft {
+  const rawCountry = draft?.country?.trim() ?? "";
+  const resolvedCountry =
+    resolveCountryFromNameOrCode(rawCountry) ??
+    (rawCountry
+      ? resolveCountryFromNameOrCode(resolvePortugueseCountryName(rawCountry))
+      : null);
+
+  return {
+    city: draft?.destination?.trim() ?? "",
+    country:
+      resolvedCountry?.name ??
+      (rawCountry ? resolvePortugueseCountryName(rawCountry) : ""),
+    countryCode: resolvedCountry?.code ?? "",
+    startDate: "",
+    endDate: "",
+    latitude: null,
+    longitude: null,
+    manualStartDate: false,
+  };
 }
 
 export function NewTripForm({
@@ -68,14 +101,10 @@ export function NewTripForm({
 } = {}) {
   const router = useRouter();
   const { recordAiOutcome } = useAiStatus();
-  const hasPrefill = Boolean(
-    initialDraft &&
-      (initialDraft.title ||
-        initialDraft.destination ||
-        initialDraft.country ||
-        initialDraft.notes)
-  );
+  const initialDraftSignature = getDraftSignature(initialDraft);
+  const hasPrefill = Boolean(initialDraftSignature);
   const [open, setOpen] = useState(hasPrefill);
+  const [prefillActive, setPrefillActive] = useState(hasPrefill);
   const [step, setStep] = useState<1 | 2>(1);
   const [tripProfile, setTripProfile] = useState<TripProfile>(() => ({
     ...DEFAULT_TRIP_PROFILE,
@@ -83,20 +112,10 @@ export function NewTripForm({
   }));
   const [appliedLastStyle, setAppliedLastStyle] = useState(false);
 
-  // Core trip fields (controlled so PDF extraction, autocomplete & Next Trip CTA can pre-fill cleanly)
+  // Core trip fields (controlled so PDF extraction, autocomplete & Next Trip / Holiday Ideas CTA can pre-fill cleanly)
   const [title, setTitle] = useState(initialDraft?.title ?? "");
-  const initialCountry = resolveCountryFromNameOrCode(initialDraft?.country);
-  const [legs, setLegs] = useState<TripLegDraft[]>([
-    {
-      city: initialDraft?.destination ?? "",
-      country: initialCountry?.name ?? initialDraft?.country ?? "",
-      countryCode: initialCountry?.code ?? "",
-      startDate: "",
-      endDate: "",
-      latitude: null,
-      longitude: null,
-      manualStartDate: false,
-    },
+  const [legs, setLegs] = useState<TripLegDraft[]>(() => [
+    buildPrefilledLeg(initialDraft),
   ]);
   const [status, setStatus] = useState<"planning" | "confirmed" | "completed">(
     "planning"
@@ -136,7 +155,61 @@ export function NewTripForm({
   const [error, setError] = useState<string | null>(null);
   const submitLockRef = useRef(false);
   const extractLockRef = useRef(false);
+  const formSectionRef = useRef<HTMLElement | null>(null);
+  const lastAppliedDraftSigRef = useRef<string | null>(initialDraftSignature);
   const [, startTransition] = useTransition();
+
+  const applyDraftAndOpen = useCallback((draft: InitialTripDraft) => {
+    const signature = getDraftSignature(draft);
+    if (!signature) return;
+
+    lastAppliedDraftSigRef.current = signature;
+    setTitle(draft.title?.trim() ?? "");
+    setLegs([buildPrefilledLeg(draft)]);
+    setNotes(draft.notes?.trim() ?? "");
+    setStatus("planning");
+    setStep(1);
+    setError(null);
+    setPrefillActive(true);
+    setOpen(true);
+
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        const prefersReducedMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+        formSectionRef.current?.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initialDraftSignature || !initialDraft) return;
+    if (lastAppliedDraftSigRef.current === initialDraftSignature) return;
+    applyDraftAndOpen(initialDraft);
+  }, [initialDraft, initialDraftSignature, applyDraftAndOpen]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    function handleOpenNewTrip(event: Event) {
+      const custom = event as CustomEvent<InitialTripDraft | undefined>;
+      if (custom.detail) {
+        applyDraftAndOpen(custom.detail);
+      } else {
+        setStep(1);
+        setError(null);
+        setOpen(true);
+      }
+    }
+
+    window.addEventListener(OPEN_NEW_TRIP_EVENT, handleOpenNewTrip);
+    return () => {
+      window.removeEventListener(OPEN_NEW_TRIP_EVENT, handleOpenNewTrip);
+    };
+  }, [applyDraftAndOpen]);
 
   const dateInvalid = hasInvalidTripLegs(legs);
 
@@ -339,8 +412,21 @@ export function NewTripForm({
 
   function closeForm() {
     setOpen(false);
+    setPrefillActive(false);
     setStep(1);
     setError(null);
+    lastAppliedDraftSigRef.current = null;
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("plan")) {
+        url.searchParams.delete("plan");
+        url.searchParams.delete("title");
+        url.searchParams.delete("destination");
+        url.searchParams.delete("country");
+        url.searchParams.delete("notes");
+        window.history.replaceState(null, "", url.pathname + url.search);
+      }
+    }
   }
 
   function validateStepOne(): string | null {
@@ -553,7 +639,9 @@ export function NewTripForm({
 
   return (
     <section
+      ref={formSectionRef}
       aria-labelledby="new-trip-heading"
+      data-testid="new-trip-form-section"
       className="vitrip-card w-full rounded-2xl p-5 sm:p-6"
     >
       {/* Step indicator */}
@@ -597,12 +685,13 @@ export function NewTripForm({
             </p>
           </div>
 
-          {hasPrefill ? (
+          {prefillActive ? (
             <div
               role="status"
+              data-testid="new-trip-prefill-banner"
               className="mt-3 rounded-xl border border-[var(--vitrip-success-border)] bg-[var(--vitrip-success-bg)] px-4 py-2.5 text-xs font-medium text-[var(--vitrip-success)]"
             >
-              Destino preenchido a partir de Próxima Viagem. Escolha as datas desejadas e avance.
+              Destino preenchido automaticamente. Escolha as datas desejadas e avance.
             </div>
           ) : null}
 

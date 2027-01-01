@@ -3,14 +3,19 @@ import { redirect } from "next/navigation";
 import {
   ArrowRight,
   CalendarDays,
+  CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Compass,
   MapPin,
   Plane,
-  Sparkles,
 } from "lucide-react";
 import { listUserTrips } from "@/application/trip-use-cases";
-import { findLastTripProfile, formatTripDateRange } from "@/domain/trip";
+import {
+  findLastTripProfile,
+  formatTripDateRange,
+  type TripWithDetails,
+} from "@/domain/trip";
 import { pluralize } from "@/domain/format";
 import {
   FEATURED_WORLD_CITIES,
@@ -32,7 +37,14 @@ import { AppHeader } from "@/components/layout/AppHeader";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { ExchangeRatesStrip } from "@/components/pulse/ExchangeRatesStrip";
 import { WeatherPulseStrip } from "@/components/pulse/WeatherPulseStrip";
+import { HolidayIdeasSection } from "@/components/trips/HolidayIdeasSection";
 import { NewTripForm } from "@/components/trips/NewTripForm";
+import { TripQuickStatusControl } from "@/components/trips/TripQuickStatusControl";
+import {
+  HOLIDAY_IDEAS,
+  partitionAndSortTrips,
+  type HolidayIdeaItem,
+} from "@/components/trips/holiday-ideas";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -40,49 +52,6 @@ const STATUS_LABEL: Record<string, string> = {
   confirmed: "Confirmada",
   completed: "Concluída",
 };
-
-const HOLIDAY_IDEAS = [
-  {
-    id: "buzios",
-    title: "Búzios & Arraial",
-    destination: "Búzios",
-    country: "Brasil",
-    daysLabel: "3 dias",
-    budgetLabel: "R$ 1.850",
-    gradient: "from-[#005F9D] via-[#0B779B] to-[#0F766E]",
-    queryName: "Armação dos Búzios",
-  },
-  {
-    id: "santiago",
-    title: "Santiago & Andes",
-    destination: "Santiago",
-    country: "Chile",
-    daysLabel: "5 dias",
-    budgetLabel: "R$ 5.400",
-    gradient: "from-[#9D422D] via-[#B12400] to-[#4A1C12]",
-    queryName: "Santiago",
-  },
-  {
-    id: "mendoza",
-    title: "Mendoza & Vinícolas",
-    destination: "Mendoza",
-    country: "Argentina",
-    daysLabel: "4 dias",
-    budgetLabel: "R$ 4.200",
-    gradient: "from-[#742412] via-[#92400E] to-[#372622]",
-    queryName: "Mendoza",
-  },
-  {
-    id: "ouro-preto",
-    title: "Ouro Preto & Tiradentes",
-    destination: "Ouro Preto",
-    country: "Brasil",
-    daysLabel: "3 dias",
-    budgetLabel: "R$ 1.450",
-    gradient: "from-[#B12400] via-[#D63C18] to-[#742412]",
-    queryName: "Ouro Preto",
-  },
-] as const;
 
 function readQueryString(
   value: string | string[] | undefined,
@@ -148,6 +117,130 @@ function computeTripBadge(
   };
 }
 
+function renderTripCard(trip: TripWithDetails, coverUrl: string | undefined) {
+  const days = computeTripDays(trip.startDate, trip.endDate);
+  const badge = computeTripBadge(trip.status, trip.startDate, trip.endDate);
+
+  return (
+    <article
+      key={trip.id}
+      data-testid={`trip-card-${trip.id}`}
+      className="vitrip-card group flex min-w-0 flex-col overflow-hidden rounded-[20px] transition-[border-color,transform] duration-150 hover:border-[var(--vitrip-accent-ink)]"
+    >
+      <Link
+        href={`/trips/${trip.id}`}
+        prefetch={true}
+        className="block min-w-0 flex-1 focus-visible:outline-none"
+      >
+        {/* 65% Editorial Cover Photo Area */}
+        <div className="relative h-[196px] w-full overflow-hidden bg-gradient-to-br from-[#B12400] via-[#D63C18] to-[#5B180B]">
+          {coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={coverUrl}
+              alt={`${trip.destination}${trip.country ? `, ${trip.country}` : ""}`}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_28%_22%,rgba(255,218,210,0.28),transparent_55%)]"
+            >
+              <MapPin className="h-12 w-12 text-white/30" />
+            </div>
+          )}
+
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-black/20"
+          />
+
+          {/* Floating Pills on Photo */}
+          <div className="absolute top-3 right-3 left-3 flex items-center justify-between gap-2">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
+                badge.highlight
+                  ? "bg-[var(--vitrip-accent)] text-white"
+                  : "bg-white/95 text-[#271814]"
+              }`}
+            >
+              {badge.label}
+            </span>
+            {days ? (
+              <span className="font-mono-spec rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md">
+                {pluralize(days, "dia", "dias")}
+              </span>
+            ) : null}
+          </div>
+
+          {/* Destination tag pinned neatly at bottom-left of photo */}
+          <div className="absolute right-3 bottom-3 left-3 flex items-center gap-1.5 text-xs font-semibold text-white/95 drop-shadow-sm">
+            <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {trip.destination}
+              {trip.country ? ` · ${trip.country}` : ""}
+            </span>
+          </div>
+        </div>
+
+        {/* 35% Crisp 2-Line Metadata */}
+        <div className="px-4 pt-3.5 pb-2">
+          <h3 className="font-display truncate text-[19px] font-bold leading-snug text-[var(--vitrip-text)] transition-colors group-hover:text-[var(--vitrip-accent-ink)]">
+            {trip.title}
+          </h3>
+          <div className="font-mono-spec mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[var(--vitrip-muted)]">
+            <span className="inline-flex items-center gap-1">
+              <CalendarDays
+                className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
+                aria-hidden="true"
+              />
+              {formatTripDateRange(trip.startDate, trip.endDate)}
+            </span>
+            {trip.flights.length > 0 ? (
+              <span className="inline-flex items-center gap-1">
+                <span>·</span>
+                <Plane
+                  className="h-3.5 w-3.5 text-[var(--vitrip-secondary)]"
+                  aria-hidden="true"
+                />
+                {pluralize(trip.flights.length, "voo", "voos")}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </Link>
+
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] px-3.5 py-2">
+        <Link
+          href={`/trips/${trip.id}`}
+          prefetch={true}
+          className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-full pr-1.5 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:underline"
+        >
+          <span>Mapa e roteiro</span>
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+
+        <div className="flex items-center gap-1.5">
+          <TripQuickStatusControl
+            tripId={trip.id}
+            tripTitle={trip.title}
+            status={trip.status}
+          />
+          <ConfirmActionButton
+            label={`Excluir viagem ${trip.title}`}
+            confirmLabel="Excluir"
+            ariaLabel={`Excluir viagem ${trip.title}`}
+            iconOnly
+            formAction={deleteTripAction.bind(null, trip.id)}
+            testId={`delete-trip-card-${trip.id}`}
+          />
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export const dynamic = "force-dynamic";
 
 export default async function TripsPage({
@@ -199,6 +292,13 @@ export default async function TripsPage({
       exchangeRates = ratesResult.value;
     }
 
+    const { upcomingTrips: prioritizedUpcoming, completedTrips: prioritizedCompleted } =
+      partitionAndSortTrips(trips);
+    const photoTargets = [...prioritizedUpcoming, ...prioritizedCompleted].slice(
+      0,
+      12
+    );
+
     const tripTargets = selectWeatherTargetsFromTrips(trips, 4);
     const combinedTargets = backfillWorldWeatherTargets(tripTargets, 4);
     const isMock = isMockAiEnabled();
@@ -207,7 +307,7 @@ export default async function TripsPage({
     const [weatherRes, coverResults, ideaCoverResults] = await Promise.all([
       fetchLiveWeatherSpots(combinedTargets, { isMock }),
       Promise.allSettled(
-        trips.slice(0, 8).map(async (trip) => {
+        photoTargets.map(async (trip) => {
           const city = primaryDestinationName(trip.destination);
           const photo = await fetchVerifiedPlacePhoto({
             name: city,
@@ -262,6 +362,13 @@ export default async function TripsPage({
   }
 
   const lastTripProfile = findLastTripProfile(trips);
+  const { upcomingTrips, completedTrips } = partitionAndSortTrips(trips);
+  const holidayIdeasWithPhotos: HolidayIdeaItem[] = HOLIDAY_IDEAS.map(
+    (idea) => ({
+      ...idea,
+      photoUrl: ideaPhotos.get(idea.id) ?? null,
+    })
+  );
 
   return (
     <div className="min-h-screen overflow-x-clip bg-[var(--vitrip-bg)]">
@@ -307,8 +414,8 @@ export default async function TripsPage({
           </div>
         ) : null}
 
-        {/* Minhas Viagens — Photo-First 65/35 Grid */}
-        <section aria-labelledby="my-trips-heading" className="space-y-4">
+        {/* Minhas Viagens — Separated into Upcoming/Ongoing vs. Collapsible Completed */}
+        <section aria-labelledby="my-trips-heading" className="space-y-5">
           <div className="flex items-baseline justify-between gap-3">
             <h1
               id="my-trips-heading"
@@ -356,206 +463,106 @@ export default async function TripsPage({
           ) : null}
 
           {trips.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {trips.map((trip) => {
-                const coverUrl = tripPhotos.get(trip.id);
-                const days = computeTripDays(trip.startDate, trip.endDate);
-                const badge = computeTripBadge(
-                  trip.status,
-                  trip.startDate,
-                  trip.endDate
-                );
+            <div className="space-y-5">
+              {/* Próximas e em andamento */}
+              <div
+                data-testid="upcoming-trips-section"
+                className="space-y-3"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="font-display text-lg font-bold tracking-tight text-[var(--vitrip-text)]">
+                    Próximas e em andamento
+                  </h2>
+                  <span className="font-mono-spec text-xs font-semibold text-[var(--vitrip-muted)]">
+                    {pluralize(upcomingTrips.length, "viagem", "viagens")}
+                  </span>
+                </div>
 
-                return (
-                  <article
-                    key={trip.id}
-                    data-testid={`trip-card-${trip.id}`}
-                    className="vitrip-card group flex min-w-0 flex-col overflow-hidden rounded-[20px] transition-[border-color,transform] duration-150 hover:border-[var(--vitrip-accent-ink)]"
-                  >
-                    <Link
-                      href={`/trips/${trip.id}`}
-                      prefetch={true}
-                      className="block min-w-0 flex-1 focus-visible:outline-none"
-                    >
-                      {/* 65% Editorial Cover Photo Area */}
-                      <div className="relative h-[196px] w-full overflow-hidden bg-gradient-to-br from-[#B12400] via-[#D63C18] to-[#5B180B]">
-                        {coverUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={coverUrl}
-                            alt={`${trip.destination}${trip.country ? `, ${trip.country}` : ""}`}
-                            loading="lazy"
-                            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                          />
-                        ) : (
-                          <div
-                            aria-hidden="true"
-                            className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_28%_22%,rgba(255,218,210,0.28),transparent_55%)]"
-                          >
-                            <MapPin className="h-12 w-12 text-white/30" />
-                          </div>
-                        )}
+                {upcomingTrips.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {upcomingTrips.map((trip) =>
+                      renderTripCard(trip, tripPhotos.get(trip.id))
+                    )}
+                  </div>
+                ) : (
+                  <div className="vitrip-card rounded-[20px] border-dashed px-5 py-6 text-center">
+                    <p className="font-display text-base font-bold text-[var(--vitrip-text)]">
+                      Nenhuma viagem futura planejada
+                    </p>
+                    <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[var(--vitrip-muted)]">
+                      Use a barra acima para montar um novo roteiro ou escolha
+                      uma das ideias para o próximo feriado abaixo.
+                    </p>
+                  </div>
+                )}
+              </div>
 
-                        <div
+              {/* Viagens concluídas (collapsible <details>) */}
+              {completedTrips.length > 0 ? (
+                <details
+                  data-testid="completed-trips-details"
+                  open={upcomingTrips.length === 0}
+                  className="vitrip-disclosure group rounded-[20px] border border-dashed border-[var(--vitrip-border)] bg-[var(--vitrip-surface)]/80"
+                >
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-3.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CheckCircle2
+                          className="h-4 w-4 shrink-0 text-[var(--vitrip-success)]"
                           aria-hidden="true"
-                          className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-black/20"
                         />
-
-                        {/* Floating Pills on Photo */}
-                        <div className="absolute top-3 right-3 left-3 flex items-center justify-between gap-2">
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
-                              badge.highlight
-                                ? "bg-[var(--vitrip-accent)] text-white"
-                                : "bg-white/95 text-[#271814]"
-                            }`}
-                          >
-                            {badge.label}
-                          </span>
-                          {days ? (
-                            <span className="font-mono-spec rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md">
-                              {pluralize(days, "dia", "dias")}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        {/* Destination tag pinned neatly at bottom-left of photo */}
-                        <div className="absolute right-3 bottom-3 left-3 flex items-center gap-1.5 text-xs font-semibold text-white/95 drop-shadow-sm">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span className="truncate">
-                            {trip.destination}
-                            {trip.country ? ` · ${trip.country}` : ""}
-                          </span>
-                        </div>
+                        <span className="font-display text-sm font-bold text-[var(--vitrip-text)]">
+                          Viagens concluídas
+                        </span>
+                        <span className="font-mono-spec rounded-full bg-[var(--vitrip-surface-low)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--vitrip-muted)]">
+                          {pluralize(completedTrips.length, "viagem", "viagens")}
+                        </span>
                       </div>
-
-                      {/* 35% Crisp 2-Line Metadata (Zero hotel clutter) */}
-                      <div className="px-4 pt-3.5 pb-2">
-                        <h2 className="font-display truncate text-[19px] font-bold leading-snug text-[var(--vitrip-text)] transition-colors group-hover:text-[var(--vitrip-accent-ink)]">
-                          {trip.title}
-                        </h2>
-                        <div className="font-mono-spec mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[var(--vitrip-muted)]">
-                          <span className="inline-flex items-center gap-1">
-                            <CalendarDays
-                              className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
-                              aria-hidden="true"
-                            />
-                            {formatTripDateRange(trip.startDate, trip.endDate)}
-                          </span>
-                          {trip.flights.length > 0 ? (
-                            <span className="inline-flex items-center gap-1">
-                              <span>·</span>
-                              <Plane
-                                className="h-3.5 w-3.5 text-[var(--vitrip-secondary)]"
-                                aria-hidden="true"
-                              />
-                              {pluralize(trip.flights.length, "voo", "voos")}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                    </Link>
-
-                    <div className="mt-1 flex items-center justify-between gap-2 border-t border-[var(--vitrip-divider)] px-4 py-2">
-                      <Link
-                        href={`/trips/${trip.id}`}
-                        prefetch={true}
-                        className="vitrip-press inline-flex min-h-10 items-center gap-1 rounded-full pr-2 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:underline"
-                      >
-                        <span>Abrir mapa e roteiro</span>
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-
-                      <ConfirmActionButton
-                        label={`Excluir viagem ${trip.title}`}
-                        confirmLabel="Excluir"
-                        ariaLabel={`Excluir viagem ${trip.title}`}
-                        iconOnly
-                        formAction={deleteTripAction.bind(null, trip.id)}
-                        testId={`delete-trip-card-${trip.id}`}
-                      />
+                      <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
+                        Sincronizadas automaticamente com o Passaporte
+                      </p>
                     </div>
-                  </article>
-                );
-              })}
+
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[var(--vitrip-accent-ink)]">
+                      <span className="group-open:hidden">Expandir</span>
+                      <span className="hidden group-open:inline">Recolher</span>
+                      <ChevronDown
+                        className="h-4 w-4 transition-transform duration-150 group-open:rotate-180"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </summary>
+
+                  <div className="space-y-3 border-t border-[var(--vitrip-divider)] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--vitrip-muted)]">
+                      <span>
+                        Destinos concluídos aparecem no seu mapa de países e
+                        cidades visitadas.
+                      </span>
+                      <Link
+                        href="/passport"
+                        prefetch={true}
+                        className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-full px-2 font-bold text-[var(--vitrip-accent-ink)] hover:underline"
+                      >
+                        <span>Ver no Passaporte</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {completedTrips.map((trip) =>
+                        renderTripCard(trip, tripPhotos.get(trip.id))
+                      )}
+                    </div>
+                  </div>
+                </details>
+              ) : null}
             </div>
           ) : null}
         </section>
 
-        {/* Horizontal Snap Carousel — "Ideias para o próximo feriado" (Airbnb/GYG peek) */}
-        <section
-          aria-labelledby="holiday-ideas-heading"
-          className="space-y-3 pt-1"
-        >
-          <div className="flex items-baseline justify-between gap-2">
-            <h2
-              id="holiday-ideas-heading"
-              className="font-display text-lg font-bold tracking-tight text-[var(--vitrip-text)]"
-            >
-              Ideias para o próximo feriado
-            </h2>
-            <Link
-              href="/next-trip"
-              prefetch={true}
-              className="vitrip-press inline-flex items-center gap-1 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:underline"
-            >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Ver todas</span>
-            </Link>
-          </div>
-
-          <div className="vitrip-snap-carousel -mx-4 flex gap-3 px-4 pb-1.5">
-            {HOLIDAY_IDEAS.map((idea) => {
-              const photo = ideaPhotos.get(idea.id);
-              const planHref = `/trips?plan=1&title=${encodeURIComponent(
-                idea.title
-              )}&destination=${encodeURIComponent(
-                idea.destination
-              )}&country=${encodeURIComponent(idea.country)}`;
-              return (
-                <Link
-                  key={idea.id}
-                  href={planHref}
-                  prefetch={true}
-                  className="vitrip-press vitrip-card group w-[176px] shrink-0 snap-start overflow-hidden rounded-[20px] transition-[border-color] hover:border-[var(--vitrip-accent-ink)] sm:w-[210px]"
-                >
-                  <div
-                    className={`relative h-[116px] w-full overflow-hidden bg-gradient-to-br ${idea.gradient}`}
-                  >
-                    {photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={photo}
-                        alt={`${idea.title}, ${idea.country}`}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                      />
-                    ) : (
-                      <div
-                        aria-hidden="true"
-                        className="flex h-full w-full items-center justify-center"
-                      >
-                        <Compass className="h-8 w-8 text-white/35" />
-                      </div>
-                    )}
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"
-                    />
-                  </div>
-                  <div className="p-3">
-                    <h3 className="truncate text-sm font-bold text-[var(--vitrip-text)] group-hover:text-[var(--vitrip-accent-ink)]">
-                      {idea.title}
-                    </h3>
-                    <p className="font-mono-spec mt-0.5 truncate text-xs font-medium text-[var(--vitrip-muted)]">
-                      {idea.daysLabel} · {idea.budgetLabel}
-                    </p>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
+        {/* Horizontal Snap Carousel + Editorial Modal — "Ideias para o próximo feriado" */}
+        <HolidayIdeasSection ideas={holidayIdeasWithPhotos} />
       </main>
 
       <MobileBottomNav />

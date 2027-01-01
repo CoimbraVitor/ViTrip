@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { formatActionError } from "@/application/format-action-error";
 import { extractedTripPdfSchema } from "@/application/phase3-schemas";
 import {
@@ -21,10 +22,20 @@ import {
   nextHotelOptionLabel,
   type TripLeg,
   type TripProfile,
+  type TripStatus,
 } from "@/domain/trip";
-import { tripLegSchema, tripProfileSchema } from "@/application/trip-schemas";
+import {
+  tripLegSchema,
+  tripProfileSchema,
+  tripStatusSchema,
+} from "@/application/trip-schemas";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
+
+const updateTripStatusInputSchema = z.object({
+  tripId: z.string().uuid("ID de viagem inválido"),
+  status: tripStatusSchema,
+});
 
 function extractTripPayloadFromFormData(formData: FormData) {
   let tripLegs: TripLeg[] | null = null;
@@ -398,7 +409,51 @@ export async function updateTripWalletAction(
 
   revalidatePath("/trips");
   revalidatePath(`/trips/${tripId}`);
+  revalidatePath("/passport");
   return { ok: true, error: null };
+}
+
+export async function updateTripStatusAction(
+  tripId: string,
+  status: TripStatus
+): Promise<ActionResult & { status?: TripStatus }> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  try {
+    const parsed = updateTripStatusInputSchema.parse({ tripId, status });
+    const { data, error } = await supabase
+      .from("trips")
+      .update({ status: parsed.status })
+      .eq("id", parsed.tripId)
+      .eq("user_id", user.id)
+      .select("id, status")
+      .maybeSingle();
+
+    if (error) {
+      return {
+        ok: false,
+        error: `Não foi possível atualizar o status: ${error.message}`,
+      };
+    }
+
+    if (!data) {
+      return { ok: false, error: "Viagem não encontrada." };
+    }
+
+    revalidatePath("/trips");
+    revalidatePath(`/trips/${parsed.tripId}`);
+    revalidatePath("/passport");
+    return { ok: true, status: parsed.status, error: null };
+  } catch (err) {
+    return { ok: false, error: formatActionError(err) };
+  }
 }
 
 export async function deleteTripAction(tripId: string): Promise<void> {
