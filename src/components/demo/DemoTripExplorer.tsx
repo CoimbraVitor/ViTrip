@@ -2,15 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  ChevronDown,
+  Compass,
+  FileText,
   Loader2,
+  Map,
   Plus,
   Route,
   ShieldCheck,
+  Utensils,
+  Wallet,
   X,
 } from "lucide-react";
 import type { DemoTripBundle } from "@/domain/demo";
-import { MOBILITY_LABELS } from "@/domain/traveler";
 import {
   computeHotelStayGroup,
   getSelectedHotelMapPointForDay,
@@ -43,7 +46,6 @@ import {
 } from "@/components/itinerary/DayItineraryMapView";
 import { TripDiningTab } from "@/components/itinerary/TripDiningTab";
 import { DemoRagChatCard } from "@/components/demo/DemoRagChatCard";
-import { NextTripPanel } from "@/components/next-trip/NextTripPanel";
 import { AlertPillarCard } from "@/components/ai/AlertPillarCard";
 import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { ExchangeRatesStrip } from "@/components/pulse/ExchangeRatesStrip";
@@ -56,24 +58,22 @@ import {
 } from "@/mocks/demo-pulse";
 
 type DemoTab =
-  | "summary"
-  | "wallet"
   | "itinerary"
   | "dining"
-  | "personas"
-  | "nextTrip";
+  | "essentials"
+  | "wallet"
+  | "documents";
 
-const VALID_DEMO_TABS: readonly DemoTab[] = [
-  "summary",
-  "wallet",
-  "itinerary",
-  "dining",
-  "personas",
-  "nextTrip",
-];
-
-function isDemoTab(v: string | null): v is DemoTab {
-  return v !== null && (VALID_DEMO_TABS as readonly string[]).includes(v);
+function resolveDemoTab(value: string | null): DemoTab {
+  if (!value) return "itinerary";
+  if (value === "itinerary" || value === "map") return "itinerary";
+  if (value === "dining") return "dining";
+  if (value === "essentials" || value === "summary") return "essentials";
+  if (value === "wallet" || value === "hotels") return "wallet";
+  if (value === "documents" || value === "ai" || value === "personas") {
+    return "documents";
+  }
+  return "itinerary";
 }
 
 interface DemoAlertItem {
@@ -90,6 +90,7 @@ interface DemoAlertItem {
 export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   const { recordAiOutcome } = useAiStatus();
   const [activeTab, setActiveTabState] = useState<DemoTab>("itinerary");
+  const [essentialsSeen, setEssentialsSeen] = useState(false);
   const [demoSummary, setDemoSummary] = useState<TripEditorialSummary>(
     bundle.summary
   );
@@ -97,12 +98,11 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     function syncFromUrl() {
-      const param = new URLSearchParams(window.location.search).get("tab");
-      if (param === "hotels") {
-        setActiveTabState("wallet");
-      } else {
-        setActiveTabState(isDemoTab(param) ? param : "itinerary");
-      }
+      const nextTab = resolveDemoTab(
+        new URLSearchParams(window.location.search).get("tab")
+      );
+      setActiveTabState(nextTab);
+      if (nextTab === "essentials") setEssentialsSeen(true);
     }
     syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
@@ -111,6 +111,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
   function setActiveTab(next: DemoTab) {
     setActiveTabState(next);
+    if (next === "essentials") setEssentialsSeen(true);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       if (url.searchParams.get("tab") !== next) {
@@ -519,10 +520,11 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         activeTab={activeTab}
         onSelect={setActiveTab}
         items={[
-          { id: "itinerary", label: "Mapa & Roteiro", count: demoDays.length },
+          { id: "itinerary", label: "Mapa", icon: Map },
           {
             id: "dining",
             label: "Restaurantes",
+            icon: Utensils,
             count: demoDays.reduce(
               (sum, d) =>
                 sum +
@@ -530,10 +532,14 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
               0
             ),
           },
-          { id: "summary", label: "Resumo" },
-          { id: "wallet", label: "Carteira" },
-          { id: "personas", label: "Viajantes & IA" },
-          { id: "nextTrip", label: "Próxima Viagem" },
+          {
+            id: "essentials",
+            label: "Essenciais",
+            icon: Compass,
+            hasNotification: demoAlerts.length > 0 && !essentialsSeen,
+          },
+          { id: "wallet", label: "Carteira", icon: Wallet },
+          { id: "documents", label: "Docs", icon: FileText },
         ]}
       />
 
@@ -563,7 +569,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
           aria-labelledby={`demo-tab-${activeTab}`}
           className="mt-6"
         >
-          {activeTab === "summary" ? (
+          {activeTab === "essentials" ? (
             <div className="space-y-4">
               <div className="space-y-3">
                 <ExchangeRatesStrip
@@ -801,64 +807,9 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
             </div>
           ) : null}
 
-          {activeTab === "personas" ? (
+          {activeTab === "documents" ? (
             <div className="space-y-6">
-              <section aria-labelledby="demo-personas-heading">
-                <h2
-                  id="demo-personas-heading"
-                  className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]"
-                >
-                  Viajantes
-                </h2>
-                <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {bundle.travelers.map((t) => (
-                    <article
-                      key={t.id}
-                      className="vitrip-card rounded-2xl p-5"
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="text-base font-semibold text-[var(--vitrip-text)] tabular-nums">
-                          {t.name}, {t.age} anos
-                        </h3>
-                        <span className="text-xs font-semibold text-[var(--vitrip-accent-ink)]">
-                          {MOBILITY_LABELS[t.mobilityLevel]}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-sm text-[var(--vitrip-muted)]">
-                        {t.professionInterests}
-                      </p>
-
-                      <details className="vitrip-disclosure group mt-3 border-t border-[var(--vitrip-divider)] pt-2">
-                        <summary className="flex min-h-10 cursor-pointer items-center justify-between text-xs font-semibold text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]">
-                          <span>Mobilidade e alimentação</span>
-                          <ChevronDown
-                            className="h-4 w-4 transition-transform duration-200 group-open:rotate-180"
-                            aria-hidden="true"
-                          />
-                        </summary>
-                        <dl className="mt-2 space-y-2 text-xs">
-                          <div>
-                            <dt className="font-semibold text-[var(--vitrip-muted)]">
-                              Mobilidade
-                            </dt>
-                            <dd className="text-[var(--vitrip-text)]">
-                              {t.mobilityNotes}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="font-semibold text-[var(--vitrip-muted)]">
-                              Alimentação
-                            </dt>
-                            <dd className="text-[var(--vitrip-text)]">
-                              {t.dietaryPreferences}
-                            </dd>
-                          </div>
-                        </dl>
-                      </details>
-                    </article>
-                  ))}
-                </div>
-              </section>
+              <DemoRagChatCard />
 
               <section aria-labelledby="demo-alerts-heading">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -901,23 +852,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                   ))}
                 </div>
               </section>
-
-              <DemoRagChatCard />
             </div>
-          ) : null}
-
-          {activeTab === "nextTrip" ? (
-            <NextTripPanel
-              mode="demo"
-              embedded
-              travelers={bundle.travelers.map((t) => ({
-                id: t.id,
-                name: t.name,
-                age: t.age,
-                mobilityLevel: t.mobilityLevel,
-              }))}
-              initialRecords={[]}
-            />
           ) : null}
         </div>
       </main>

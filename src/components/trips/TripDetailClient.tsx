@@ -3,8 +3,19 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileUp, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  Compass,
+  FileText,
+  FileUp,
+  Map,
+  Plus,
+  Settings,
+  Utensils,
+  Wallet,
+} from "lucide-react";
 import type { TripAlert, TripDocument, TripEditorialSummary } from "@/domain/ai";
+import { pluralize } from "@/domain/format";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { ExchangeRate, TripWeatherSnapshot } from "@/domain/travel-pulse";
 import type { TravelerProfile } from "@/domain/traveler";
@@ -33,7 +44,6 @@ import {
   computeTripDurationDays,
 } from "@/components/trips/TripHeroBanner";
 import { TripTabs } from "@/components/ui/TripTabs";
-import { TripTravelersTab } from "@/components/trips/TripTravelersTab";
 import { TripAiRagTab } from "@/components/trips/TripAiRagTab";
 import { TripSettingsTab } from "@/components/trips/TripSettingsTab";
 import { type UiAiError } from "@/components/ai/AiErrorCallout";
@@ -41,26 +51,23 @@ import { useAiStatus } from "@/components/ai/AiStatusProvider";
 import { useOfflineWalletSync } from "@/components/pwa/use-offline-wallet-sync";
 
 type DetailTab =
-  | "summary"
-  | "wallet"
-  | "map"
+  | "itinerary"
   | "dining"
-  | "travelers"
-  | "ai"
-  | "settings";
+  | "essentials"
+  | "wallet"
+  | "documents";
 
-const VALID_DETAIL_TABS: readonly DetailTab[] = [
-  "summary",
-  "wallet",
-  "map",
-  "dining",
-  "travelers",
-  "ai",
-  "settings",
-];
+type DetailView = DetailTab | "settings";
 
-function isDetailTab(value: string | null): value is DetailTab {
-  return value !== null && (VALID_DETAIL_TABS as readonly string[]).includes(value);
+function resolveDetailView(value: string | null): DetailView {
+  if (!value) return "itinerary";
+  if (value === "itinerary" || value === "map") return "itinerary";
+  if (value === "dining") return "dining";
+  if (value === "essentials" || value === "summary") return "essentials";
+  if (value === "wallet" || value === "hotels") return "wallet";
+  if (value === "documents" || value === "ai") return "documents";
+  if (value === "settings") return "settings";
+  return "itinerary";
 }
 
 const initialResult: ActionResult = { ok: false, error: null };
@@ -82,7 +89,6 @@ export function TripDetailClient({
   trip,
   itineraryDays,
   linkedTravelers,
-  allTravelers,
   alerts,
   documents,
   initialSummary = null,
@@ -92,7 +98,8 @@ export function TripDetailClient({
   const router = useRouter();
   const { recordAiOutcome } = useAiStatus();
   useOfflineWalletSync(trip);
-  const [tab, setTabState] = useState<DetailTab>("map");
+  const [tab, setTabState] = useState<DetailView>("itinerary");
+  const [essentialsSeen, setEssentialsSeen] = useState(false);
   const [liveDays, setLiveDays] = useState<ItineraryDay[]>(itineraryDays);
   useEffect(() => {
     setLiveDays(itineraryDays);
@@ -134,27 +141,25 @@ export function TripDetailClient({
     if (typeof window === "undefined") return;
     function syncFromUrl() {
       const params = new URLSearchParams(window.location.search);
-      const paramTab = params.get("tab");
-      if (paramTab === "hotels") {
-        setTabState("wallet");
-      } else {
-        setTabState(isDetailTab(paramTab) ? paramTab : "map");
-      }
+      const nextView = resolveDetailView(params.get("tab"));
+      setTabState(nextView);
+      if (nextView === "essentials") setEssentialsSeen(true);
     }
     syncFromUrl();
     const params = new URLSearchParams(window.location.search);
     const failedCount = Number(params.get("uploadWarning") ?? "0");
     if (Number.isFinite(failedCount) && failedCount > 0) {
       setUploadNotice(
-        `${failedCount} PDF(s) não puderam ser enviados na criação. Você pode anexá-los novamente abaixo.`
+        `${pluralize(failedCount, "arquivo PDF não pôde ser enviado", "arquivos PDF não puderam ser enviados")} na criação. Anexe novamente na aba Docs.`
       );
     }
     window.addEventListener("popstate", syncFromUrl);
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
-  function setTab(next: DetailTab) {
+  function setTab(next: DetailView) {
     setTabState(next);
+    if (next === "essentials") setEssentialsSeen(true);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       const hadUploadWarning = url.searchParams.has("uploadWarning");
@@ -247,7 +252,7 @@ export function TripDetailClient({
   }
 
   function openQuickPdfUpload() {
-    setTab("ai");
+    setTab("documents");
     setFocusPdfSignal((n) => n + 1);
   }
 
@@ -308,7 +313,7 @@ export function TripDetailClient({
       if (res.days[0]) setSelectedMapDay(res.days[0].dayNumber);
       setSummaryGenerateNote(
         res.createdDaysCount > 0
-          ? `Roteiro (${res.createdDaysCount} dia(s)) e resumo editorial gerados com sucesso.`
+          ? `Roteiro com ${pluralize(res.createdDaysCount, "dia", "dias")} e resumo da viagem gerados.`
           : "Roteiro já estava completo."
       );
       router.refresh();
@@ -317,6 +322,12 @@ export function TripDetailClient({
       summaryGenLockRef.current = false;
     }
   }
+
+  const totalDiningCount = effectiveDays.reduce(
+    (sum, d) =>
+      sum + d.attractions.reduce((s, a) => s + a.diningOptions.length, 0),
+    0
+  );
 
   return (
     <main
@@ -333,16 +344,34 @@ export function TripDetailClient({
           Minhas viagens
         </Link>
 
-        <button
-          type="button"
-          data-testid="open-pdf-prefill-btn"
-          aria-expanded={showPdfPrefill}
-          onClick={() => setShowPdfPrefill((v) => !v)}
-          className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
-        >
-          <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-          Importar PDF
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="trip-settings-shortcut"
+            aria-label="Editar dados e configurações da viagem"
+            aria-pressed={tab === "settings"}
+            onClick={() => setTab(tab === "settings" ? "itinerary" : "settings")}
+            className={`vitrip-press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${
+              tab === "settings"
+                ? "border-[var(--vitrip-accent)] bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)]"
+                : "border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+            }`}
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Editar</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="open-pdf-prefill-btn"
+            aria-expanded={showPdfPrefill}
+            onClick={() => setShowPdfPrefill((v) => !v)}
+            className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--vitrip-accent)] px-4 text-xs font-semibold text-white hover:bg-[var(--vitrip-accent-hover)]"
+          >
+            <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+            Importar PDF
+          </button>
+        </div>
       </div>
 
       {showPdfPrefill ? (
@@ -354,7 +383,7 @@ export function TripDetailClient({
           />
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-tint)] px-4 py-2.5 text-xs text-[var(--vitrip-muted)]">
             <span>
-              Quer apenas guardar o voucher para consultar no chat com IA?
+              Quer guardar o voucher para consultar depois?
             </span>
             <button
               type="button"
@@ -363,9 +392,9 @@ export function TripDetailClient({
                 setShowPdfPrefill(false);
                 openQuickPdfUpload();
               }}
-              className="vitrip-press min-h-9 rounded-lg px-2.5 font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+              className="vitrip-press min-h-11 rounded-lg px-2.5 font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
             >
-              Anexar em IA & Docs →
+              Anexar em Docs
             </button>
           </div>
         </div>
@@ -450,22 +479,21 @@ export function TripDetailClient({
         activeTab={tab}
         onSelect={setTab}
         items={[
-          { id: "map", label: "Mapa & Roteiro", count: effectiveDays.length },
+          { id: "itinerary", label: "Mapa", icon: Map },
           {
             id: "dining",
             label: "Restaurantes",
-            count: effectiveDays.reduce(
-              (sum, d) =>
-                sum +
-                d.attractions.reduce((s, a) => s + a.diningOptions.length, 0),
-              0
-            ),
+            icon: Utensils,
+            count: totalDiningCount,
           },
-          { id: "summary", label: "Resumo" },
-          { id: "wallet", label: "Carteira" },
-          { id: "travelers", label: "Viajantes", count: linkedTravelers.length },
-          { id: "ai", label: "IA & Docs", count: documents.length + alerts.length },
-          { id: "settings", label: "Editar" },
+          {
+            id: "essentials",
+            label: "Essenciais",
+            icon: Compass,
+            hasNotification: alerts.length > 0 && !essentialsSeen,
+          },
+          { id: "wallet", label: "Carteira", icon: Wallet },
+          { id: "documents", label: "Docs", icon: FileText },
         ]}
       />
 
@@ -498,12 +526,14 @@ export function TripDetailClient({
       ) : null}
 
       <div
-        role="tabpanel"
+        role={tab === "settings" ? "region" : "tabpanel"}
         id={`trip-tab-panel-${tab}`}
-        aria-labelledby={`trip-tab-${tab}`}
+        aria-labelledby={
+          tab === "settings" ? "trip-settings-heading" : `trip-tab-${tab}`
+        }
         className="mt-6"
       >
-        {tab === "summary" ? (
+        {tab === "essentials" ? (
           <TripSummaryTab
             destination={trip.destination}
             country={trip.country}
@@ -519,7 +549,7 @@ export function TripDetailClient({
             onGenerate={handleGenerateFromSummary}
             onOpenMapDay={(dayNum) => {
               setSelectedMapDay(dayNum);
-              setTab("map");
+              setTab("itinerary");
             }}
             onAddHotel={openWalletAddHotel}
           />
@@ -701,7 +731,7 @@ export function TripDetailClient({
           </div>
         ) : null}
 
-        {tab === "map" ? (
+        {tab === "itinerary" ? (
           <TripItineraryTab
             tripId={trip.id}
             destination={trip.destination}
@@ -727,21 +757,13 @@ export function TripDetailClient({
             destinationContext={{ city: trip.destination, country: trip.country }}
             onOpenDayOnMap={(dayNum) => {
               setSelectedMapDay(dayNum);
-              setTab("map");
+              setTab("itinerary");
             }}
             onDeleteDining={handleDeleteDiningFromTab}
           />
         ) : null}
 
-        {tab === "travelers" ? (
-          <TripTravelersTab
-            tripId={trip.id}
-            linkedTravelers={linkedTravelers}
-            allTravelers={allTravelers}
-          />
-        ) : null}
-
-        {tab === "ai" ? (
+        {tab === "documents" ? (
           <TripAiRagTab
             tripId={trip.id}
             initialAlerts={alerts}
@@ -750,7 +772,27 @@ export function TripDetailClient({
           />
         ) : null}
 
-        {tab === "settings" ? <TripSettingsTab trip={trip} /> : null}
+        {tab === "settings" ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="trip-settings-heading"
+                className="font-display text-lg font-bold tracking-tight text-[var(--vitrip-text)]"
+              >
+                Configurações da viagem
+              </h2>
+              <button
+                type="button"
+                onClick={() => setTab("itinerary")}
+                className="vitrip-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3.5 text-xs font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Voltar ao mapa
+              </button>
+            </div>
+            <TripSettingsTab trip={trip} />
+          </div>
+        ) : null}
       </div>
     </main>
   );

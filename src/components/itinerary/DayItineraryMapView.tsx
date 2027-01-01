@@ -240,7 +240,7 @@ export function DayItineraryMapView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => selectDay(day.dayNumber)}
-                className={`vitrip-press vitrip-tab-slide min-h-10 shrink-0 snap-start rounded-full px-4 text-xs font-bold tabular-nums sm:text-sm ${
+                className={`vitrip-press vitrip-tab-slide min-h-11 shrink-0 snap-start rounded-full px-4 text-xs font-bold tabular-nums sm:text-sm ${
                   active
                     ? "bg-[var(--vitrip-text)] text-[var(--vitrip-surface)] shadow-sm"
                     : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:border-[var(--vitrip-accent-ink)]"
@@ -264,7 +264,7 @@ export function DayItineraryMapView({
                 type="button"
                 onClick={() => setFoodFilter(item.id)}
                 aria-pressed={active}
-                className={`vitrip-press min-h-9 shrink-0 rounded-full px-3 text-xs font-bold transition-colors ${
+                className={`vitrip-press min-h-11 shrink-0 rounded-full px-3 text-xs font-bold transition-colors ${
                   active
                     ? "bg-[var(--vitrip-accent)] text-white shadow-sm"
                     : item.pillClass
@@ -279,22 +279,24 @@ export function DayItineraryMapView({
         </div>
       </div>
 
-      {/* Interactive Cartographic Map (full-width on mobile, split rail on desktop) */}
-      <TripDayMap
-        hotel={hotel}
-        attractions={currentDay.attractions}
-        diningPins={allDayDiningPins}
-        selectedAttractionId={selectedAttractionId}
-        diningFilterActive={foodFilter !== "all"}
-        destinationContext={destinationContext}
-        onSelectAttraction={(id) => {
-          setSelectedAttractionId(id);
-          if (id && sheetDetent === "peek") setSheetDetent("half");
-        }}
-        onAddHotelClick={onAddHotelClick}
-      />
+      {/* Interactive Cartographic Map (edge-to-edge on mobile < lg, split rail on desktop lg+) */}
+      <div className="-mx-4 lg:mx-0">
+        <TripDayMap
+          hotel={hotel}
+          attractions={currentDay.attractions}
+          diningPins={allDayDiningPins}
+          selectedAttractionId={selectedAttractionId}
+          diningFilterActive={foodFilter !== "all"}
+          destinationContext={destinationContext}
+          onSelectAttraction={(id) => {
+            setSelectedAttractionId(id);
+            if (id && sheetDetent === "peek") setSheetDetent("half");
+          }}
+          onAddHotelClick={onAddHotelClick}
+        />
+      </div>
 
-      {/* Airbnb-Style Draggable Bottom Sheet Container (Mobile overlaps map slightly; Desktop clean editorial panel) */}
+      {/* Airbnb-Style Draggable Bottom Sheet Container (Mobile < lg overlaps map; Desktop lg+ clean editorial panel) */}
       <section
         aria-label={`Paradas do Dia ${currentDay.dayNumber}`}
         data-testid="itinerary-bottom-sheet"
@@ -304,12 +306,12 @@ export function DayItineraryMapView({
             ? { transform: `translateY(${dragOffsetY}px)` }
             : undefined
         }
-        className={`vitrip-sheet-spring relative z-10 -mt-3 rounded-t-[28px] rounded-b-[24px] border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-4 pt-2.5 pb-5 shadow-[var(--vitrip-shadow-sheet)] sm:mt-0 sm:rounded-[24px] sm:p-5 ${
-          sheetDetent === "full" ? "-mt-10 sm:mt-0" : ""
+        className={`vitrip-sheet-spring relative z-10 -mx-4 -mt-3 rounded-t-[28px] border border-x-0 border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-4 pt-2.5 pb-5 shadow-[var(--vitrip-shadow-sheet)] lg:mx-0 lg:mt-0 lg:rounded-[24px] lg:border-x lg:p-5 ${
+          sheetDetent === "full" ? "-mt-10 lg:mt-0" : ""
         }`}
       >
-        {/* Centered Draggable Handle Pill (mobile detent spring control) */}
-        <div className="mb-2 flex justify-center sm:hidden">
+        {/* Centered Draggable Handle Pill (mobile < lg detent spring control) */}
+        <div className="mb-2 flex justify-center lg:hidden">
           <button
             type="button"
             data-testid="sheet-drag-handle"
@@ -327,7 +329,7 @@ export function DayItineraryMapView({
               dragStartYRef.current = null;
               setDragOffsetY(0);
             }}
-            className="flex min-h-8 w-28 touch-none flex-col items-center justify-center gap-1 rounded-full"
+            className="flex min-h-11 w-36 touch-none flex-col items-center justify-center gap-1 rounded-full"
           >
             <span className="h-1 w-10 rounded-full bg-[var(--vitrip-border-strong)]" />
             <span className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--vitrip-muted)]">
@@ -426,19 +428,20 @@ export function DayItineraryMapView({
           ) : null}
         </div>
 
-        {/* Peek Mode on Mobile: Compact 1-row summary chip */}
+        {/* Peek Mode on Mobile < lg: Compact 1-row summary chip */}
         {sheetDetent === "peek" ? (
-          <div className="pt-3 sm:hidden">
+          <div className="pt-3 lg:hidden">
             <button
               type="button"
               onClick={() => setSheetDetent("half")}
-              className="vitrip-press flex w-full items-center justify-between rounded-2xl bg-[var(--vitrip-surface-low)] px-4 py-3 text-left"
+              className="vitrip-press flex min-h-11 w-full items-center justify-between rounded-2xl bg-[var(--vitrip-surface-low)] px-4 py-3 text-left"
             >
               <span className="font-mono-spec text-xs font-bold text-[var(--vitrip-text)]">
                 {currentDay.attractions.length} paradas no Dia {currentDay.dayNumber}
               </span>
-              <span className="text-xs font-bold text-[var(--vitrip-accent-ink)]">
-                Ver lista completa ›
+              <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[var(--vitrip-accent-ink)]">
+                Ver lista completa
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </button>
           </div>
@@ -447,7 +450,7 @@ export function DayItineraryMapView({
         {/* Photo-First 65/35 Stop Cards Grid (zero walls of text; tap card for full sheet) */}
         <div
           className={`mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 ${
-            sheetDetent === "peek" ? "hidden sm:grid" : ""
+            sheetDetent === "peek" ? "hidden lg:grid" : ""
           }`}
         >
           {currentDay.attractions.length === 0 ? (
