@@ -24,6 +24,7 @@ interface PlaceAutocompleteProps {
   mode: "city" | "address";
   value?: string;
   defaultValue?: string;
+  countryCode?: string;
   countryHint?: string;
   selectedCountryCode?: string;
   selectedCountryName?: string;
@@ -42,6 +43,7 @@ export function PlaceAutocomplete({
   mode,
   value,
   defaultValue = "",
+  countryCode,
   countryHint = "",
   selectedCountryCode,
   selectedCountryName,
@@ -61,6 +63,7 @@ export function PlaceAutocomplete({
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [searchedKey, setSearchedKey] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -72,15 +75,25 @@ export function PlaceAutocomplete({
     name: string;
   } | null>(null);
 
+  const normalizedCountryCode = useMemo(() => {
+    const raw = (countryCode ?? selectedCountryCode ?? "").trim().toUpperCase();
+    return /^[A-Z]{2}$/.test(raw) ? raw : "";
+  }, [countryCode, selectedCountryCode]);
+
   const resolvedSelectedCountry = useMemo(() => {
     const fromProps = resolveCountryFromNameOrCode(
       selectedCountryName,
-      selectedCountryCode
+      normalizedCountryCode || selectedCountryCode
     );
     if (fromProps) return fromProps;
     if (pickedCountry) return pickedCountry;
     return null;
-  }, [selectedCountryName, selectedCountryCode, pickedCountry]);
+  }, [
+    selectedCountryName,
+    normalizedCountryCode,
+    selectedCountryCode,
+    pickedCountry,
+  ]);
 
   function updateValue(next: string) {
     if (!isControlled) setInternalValue(next);
@@ -101,16 +114,27 @@ export function PlaceAutocomplete({
     return () => document.removeEventListener("mousedown", handleOutsidePointer);
   }, []);
 
+  const trimmedQuery = currentValue.trim();
+  const currentRequestKey = `${mode}|${normalizedCountryCode}|${countryHint.trim()}|${trimmedQuery}`;
+
   useEffect(() => {
+    if (disabled) {
+      setOpen(false);
+      setResults([]);
+      setLoading(false);
+      setSearchedKey(null);
+      return;
+    }
+
     if (skipNextFetchRef.current) {
       skipNextFetchRef.current = false;
       return;
     }
 
-    const q = currentValue.trim();
-    if (!open || q.length < 2) {
+    if (!open || trimmedQuery.length < 2) {
       setResults([]);
       setLoading(false);
+      setSearchedKey(null);
       return;
     }
 
@@ -119,8 +143,11 @@ export function PlaceAutocomplete({
       setLoading(true);
       setUnavailable(false);
       try {
-        const qs = new URLSearchParams({ q, mode });
-        if (countryHint.trim()) {
+        const qs = new URLSearchParams({ q: trimmedQuery, mode });
+        if (normalizedCountryCode) {
+          qs.set("countryCode", normalizedCountryCode);
+        }
+        if (countryHint.trim() && (mode === "address" || !normalizedCountryCode)) {
           qs.set("country", countryHint.trim());
         }
         const res = await fetch(`/api/places/search?${qs.toString()}`, {
@@ -130,19 +157,23 @@ export function PlaceAutocomplete({
         if (!res.ok) {
           setResults([]);
           setUnavailable(true);
+          setSearchedKey(currentRequestKey);
           return;
         }
         const data = (await res.json()) as {
           results?: PlacePick[];
           unavailable?: boolean;
         };
-        setResults(data.results ?? []);
+        const nextResults = data.results ?? [];
+        setResults(nextResults);
         setUnavailable(Boolean(data.unavailable));
-        setActiveIndex(data.results && data.results.length > 0 ? 0 : -1);
+        setSearchedKey(currentRequestKey);
+        setActiveIndex(nextResults.length > 0 ? 0 : -1);
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
           setResults([]);
           setUnavailable(true);
+          setSearchedKey(currentRequestKey);
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -155,7 +186,15 @@ export function PlaceAutocomplete({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [currentValue, open, mode, countryHint]);
+  }, [
+    trimmedQuery,
+    currentRequestKey,
+    open,
+    mode,
+    normalizedCountryCode,
+    countryHint,
+    disabled,
+  ]);
 
   function handleSelect(place: PlacePick) {
     skipNextFetchRef.current = true;
@@ -212,10 +251,31 @@ export function PlaceAutocomplete({
     }
   }
 
+  const isCurrentEmpty =
+    !loading &&
+    !unavailable &&
+    results.length === 0 &&
+    searchedKey === currentRequestKey;
+
   const showDropdown =
+    !disabled &&
     open &&
-    currentValue.trim().length >= 2 &&
-    (loading || results.length > 0 || unavailable);
+    trimmedQuery.length >= 2 &&
+    (loading || results.length > 0 || unavailable || isCurrentEmpty);
+
+  const emptyCountryLabel =
+    selectedCountryName?.trim() ||
+    resolvedSelectedCountry?.name ||
+    countryHint.trim();
+
+  const emptyStateMessage =
+    mode === "city"
+      ? emptyCountryLabel
+        ? `Nenhuma cidade encontrada em ${emptyCountryLabel}. Você pode manter o nome digitado.`
+        : "Nenhuma cidade encontrada. Você pode manter o nome digitado."
+      : emptyCountryLabel
+        ? `Nenhum endereço encontrado em ${emptyCountryLabel}. Você pode manter o texto digitado.`
+        : "Nenhum endereço encontrado. Você pode manter o texto digitado.";
 
   const showPrefixFlag = Boolean(
     mode === "city" && currentValue.trim() && resolvedSelectedCountry
@@ -372,6 +432,13 @@ export function PlaceAutocomplete({
           ) : unavailable ? (
             <li className="px-3 py-2.5 text-xs text-[var(--vitrip-muted)]">
               Busca automática indisponível agora. Continue digitando normalmente.
+            </li>
+          ) : isCurrentEmpty ? (
+            <li
+              data-testid={testId ? `${testId}-empty` : undefined}
+              className="px-3 py-2.5 text-xs text-[var(--vitrip-muted)]"
+            >
+              {emptyStateMessage}
             </li>
           ) : null}
         </ul>

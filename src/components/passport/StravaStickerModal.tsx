@@ -10,9 +10,12 @@ import {
   X,
 } from "lucide-react";
 import {
+  groupPassportEntriesByCountry,
   iso2ToIsoNumeric,
   type PassportSummary,
 } from "@/domain/passport";
+import { pluralize } from "@/domain/format";
+import { CountryFlag } from "@/components/ui/CountryFlag";
 import {
   WORLD_VIEWBOX_HEIGHT,
   WORLD_VIEWBOX_WIDTH,
@@ -98,9 +101,18 @@ export function StravaStickerModal({
   onClose,
   summary,
 }: StravaStickerModalProps) {
-  const hasLatestTrip = Boolean(summary.latestTrip);
+  const countryGroups = useMemo(
+    () => groupPassportEntriesByCountry(summary.entries),
+    [summary.entries]
+  );
+  const hasCountries = countryGroups.length > 0;
+  const defaultCountryCode = countryGroups[0]?.countryCode ?? null;
+
   const [mode, setMode] = useState<StickerMode>(
-    hasLatestTrip ? "latest" : "world"
+    hasCountries ? "country" : "world"
+  );
+  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(
+    defaultCountryCode
   );
   const [ink, setInk] = useState<StickerInk>("terracota");
   const [previewPhotoUrl, setPreviewPhotoUrl] = useState<string | null>(null);
@@ -111,9 +123,10 @@ export function StravaStickerModal({
 
   useEffect(() => {
     if (!open) return;
-    setMode(hasLatestTrip ? "latest" : "world");
+    setMode(hasCountries ? "country" : "world");
+    setSelectedCountryCode(defaultCountryCode);
     setFeedback(null);
-  }, [open, hasLatestTrip]);
+  }, [open, hasCountries, defaultCountryCode]);
 
   useEffect(() => {
     if (!open) return;
@@ -147,17 +160,41 @@ export function StravaStickerModal({
     [visitedSet]
   );
 
-  const latestOutline = useMemo(() => {
-    if (!summary.latestTrip) return null;
-    const numericId = iso2ToIsoNumeric(summary.latestTrip.countryCode);
+  const selectedCountry = useMemo(() => {
+    if (!hasCountries) return null;
+    return (
+      countryGroups.find((g) => g.countryCode === selectedCountryCode) ??
+      countryGroups[0]
+    );
+  }, [countryGroups, hasCountries, selectedCountryCode]);
+
+  const selectedOutline = useMemo(() => {
+    if (!selectedCountry) return null;
+    const numericId = iso2ToIsoNumeric(selectedCountry.countryCode);
     if (!numericId) return null;
     return getCountryOutlineShape(numericId, 180, 196, 12);
-  }, [summary.latestTrip]);
+  }, [selectedCountry]);
 
   if (!open) return null;
 
   const effectiveMode: StickerMode =
-    mode === "latest" && summary.latestTrip ? "latest" : "world";
+    mode === "country" && selectedCountry ? "country" : "world";
+  const isMostRecentSelected = Boolean(
+    selectedCountry &&
+      countryGroups[0] &&
+      selectedCountry.countryCode === countryGroups[0].countryCode
+  );
+  const countryEyebrowLabel = isMostRecentSelected
+    ? "Última viagem"
+    : selectedCountry?.latestDateLabel || "Passaporte";
+
+  const selectedCitiesPreview = selectedCountry
+    ? (() => {
+        const base = selectedCountry.cities.slice(0, 3).join(" · ");
+        const extra = selectedCountry.cities.length - 3;
+        return extra > 0 ? `${base} +${extra}` : base;
+      })()
+    : "";
 
   function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -179,8 +216,8 @@ export function StravaStickerModal({
   }
 
   function buildFilename(): string {
-    if (effectiveMode === "latest" && summary.latestTrip) {
-      const slug = summary.latestTrip.countryCode.toLowerCase();
+    if (effectiveMode === "country" && selectedCountry) {
+      const slug = selectedCountry.countryCode.toLowerCase();
       return `vitrip-adesivo-${slug}.png`;
     }
     return "vitrip-passaporte-mapa.png";
@@ -194,6 +231,8 @@ export function StravaStickerModal({
         summary,
         mode: effectiveMode,
         ink,
+        selectedCountry,
+        eyebrowLabel: countryEyebrowLabel,
       });
       const filename = buildFilename();
 
@@ -268,7 +307,7 @@ export function StravaStickerModal({
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                effectiveMode === "latest"
+                effectiveMode === "country"
                   ? "radial-gradient(circle at 75% 24%, rgba(253, 128, 82, 0.42) 0%, rgba(120, 48, 30, 0.35) 34%, rgba(18, 22, 34, 0.92) 78%), linear-gradient(165deg, #2B2028 0%, #4A2A24 42%, #18141A 100%)"
                   : "radial-gradient(circle at 30% 20%, rgba(44, 114, 166, 0.45) 0%, rgba(27, 46, 74, 0.55) 40%, rgba(15, 13, 16, 0.94) 85%), linear-gradient(170deg, #162336 0%, #2B2330 48%, #120E0D 100%)",
             }}
@@ -317,20 +356,26 @@ export function StravaStickerModal({
 
         {/* Pure Transparent Sticker Preview Area (ZERO card box, ZERO border, ZERO dark background) */}
         <div className="relative z-10 flex flex-1 flex-col justify-center px-6 py-2">
-          {effectiveMode === "latest" && summary.latestTrip ? (
+          {effectiveMode === "country" && selectedCountry ? (
             <div className="flex flex-col items-start">
               <div className="flex w-full items-center justify-between gap-3">
-                <div className="min-w-0 space-y-4 drop-shadow-[0_2px_14px_rgba(0,0,0,0.65)]">
+                <div className="min-w-0 space-y-3.5 drop-shadow-[0_2px_14px_rgba(0,0,0,0.65)]">
                   <div>
                     <p className="text-xs font-semibold text-white/90">
-                      Última viagem
+                      {countryEyebrowLabel}
                     </p>
-                    <p className="font-display mt-0.5 truncate text-[26px] leading-tight font-extrabold tracking-tight text-white">
-                      {summary.latestTrip.countryName}
+                    <p
+                      data-testid="sticker-preview-country-name"
+                      className="font-display mt-0.5 truncate text-[26px] leading-tight font-extrabold tracking-tight text-white"
+                    >
+                      {selectedCountry.countryName}
                     </p>
-                    {summary.latestTrip.cities.length > 0 ? (
-                      <p className="mt-0.5 truncate text-xs font-semibold text-white/85">
-                        {summary.latestTrip.cities.slice(0, 3).join(" · ")}
+                    {selectedCitiesPreview ? (
+                      <p
+                        data-testid="sticker-preview-cities"
+                        className="mt-0.5 truncate text-xs font-semibold text-white/85"
+                      >
+                        {selectedCitiesPreview}
                       </p>
                     ) : null}
                   </div>
@@ -338,8 +383,11 @@ export function StravaStickerModal({
                     <p className="text-xs font-semibold text-white/90">
                       Cidades
                     </p>
-                    <p className="font-display mt-0.5 text-[32px] leading-none font-extrabold tabular-nums text-white">
-                      {summary.latestTrip.citiesCount}
+                    <p
+                      data-testid="sticker-preview-cities-count"
+                      className="font-display mt-0.5 text-[32px] leading-none font-extrabold tabular-nums text-white"
+                    >
+                      {selectedCountry.cities.length}
                     </p>
                   </div>
                   <div>
@@ -352,16 +400,16 @@ export function StravaStickerModal({
                   </div>
                 </div>
 
-                <div className="flex h-[196px] w-[172px] shrink-0 items-center justify-center drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
-                  {latestOutline ? (
+                <div className="flex h-[184px] w-[164px] shrink-0 items-center justify-center drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
+                  {selectedOutline ? (
                     <svg
                       viewBox="0 0 180 196"
                       className="h-full w-full"
                       role="img"
-                      aria-label={`Contorno de ${summary.latestTrip.countryName}`}
+                      aria-label={`Contorno de ${selectedCountry.countryName}`}
                     >
                       <path
-                        d={latestOutline.pathD}
+                        d={selectedOutline.pathD}
                         fill={accentSoftFill}
                         stroke={accentColor}
                         strokeWidth="3.6"
@@ -373,7 +421,7 @@ export function StravaStickerModal({
                 </div>
               </div>
 
-              <div className="mt-6">
+              <div className="mt-5">
                 <PinoStickerMark ink={ink} size="md" />
               </div>
             </div>
@@ -465,7 +513,7 @@ export function StravaStickerModal({
         </div>
 
         {/* Bottom Controls Dock */}
-        <div className="relative z-10 space-y-3 px-4 pt-2 pb-6 sm:pb-5">
+        <div className="relative z-10 space-y-2.5 px-4 pt-2 pb-6 sm:pb-5">
           {/* Mode Switcher */}
           <div
             role="tablist"
@@ -475,17 +523,17 @@ export function StravaStickerModal({
             <button
               type="button"
               role="tab"
-              aria-selected={effectiveMode === "latest"}
-              disabled={!hasLatestTrip}
-              onClick={() => setMode("latest")}
-              data-testid="sticker-mode-latest"
+              aria-selected={effectiveMode === "country"}
+              disabled={!hasCountries}
+              onClick={() => setMode("country")}
+              data-testid="sticker-mode-country"
               className={`vitrip-press min-h-11 rounded-full px-3 text-xs font-bold transition-colors disabled:opacity-40 ${
-                effectiveMode === "latest"
+                effectiveMode === "country"
                   ? "bg-white text-[#1F120E]"
                   : "text-white/80 hover:text-white"
               }`}
             >
-              Última viagem
+              Viagem / País
             </button>
             <button
               type="button"
@@ -502,6 +550,48 @@ export function StravaStickerModal({
               Mapa completo
             </button>
           </div>
+
+          {/* Selectable Country Chips (Viagem / País mode) */}
+          {effectiveMode === "country" && countryGroups.length > 0 ? (
+            <div
+              role="group"
+              aria-label="Escolha o país do adesivo"
+              data-testid="sticker-country-selector"
+              className="flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {countryGroups.map((group) => {
+                const isSelected =
+                  selectedCountry?.countryCode === group.countryCode;
+                return (
+                  <button
+                    key={group.countryCode}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setSelectedCountryCode(group.countryCode);
+                      setFeedback(null);
+                    }}
+                    data-testid={`sticker-country-option-${group.countryCode}`}
+                    className={`vitrip-press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-bold transition-colors ${
+                      isSelected
+                        ? "border-[#FD5832] bg-[#FD5832]/30 text-white"
+                        : "border-white/20 bg-black/45 text-white/85 hover:bg-white/15"
+                    }`}
+                  >
+                    <CountryFlag
+                      code={group.countryCode}
+                      name={group.countryName}
+                      className="h-3.5 w-5 rounded-[3px]"
+                    />
+                    <span>{group.countryName}</span>
+                    <span className="text-[11px] font-semibold text-white/80">
+                      ({pluralize(group.cities.length, "cidade", "cidades")})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
 
           {/* Ink Color & Preview Photo Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2">

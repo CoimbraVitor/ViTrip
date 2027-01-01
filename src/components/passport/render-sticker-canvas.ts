@@ -2,6 +2,7 @@
 
 import {
   iso2ToIsoNumeric,
+  type PassportCountryGroup,
   type PassportSummary,
 } from "@/domain/passport";
 import {
@@ -10,7 +11,7 @@ import {
   getWorldMapShapes,
 } from "./world-map-geometry";
 
-export type StickerMode = "latest" | "world";
+export type StickerMode = "country" | "world";
 export type StickerInk = "terracota" | "white";
 
 export const STICKER_WIDTH = 1080;
@@ -135,8 +136,10 @@ export async function renderTransparentStickerBlob(params: {
   summary: PassportSummary;
   mode: StickerMode;
   ink: StickerInk;
+  selectedCountry?: PassportCountryGroup | null;
+  eyebrowLabel?: string;
 }): Promise<Blob> {
-  const { summary, mode, ink } = params;
+  const { summary, mode, ink, selectedCountry, eyebrowLabel } = params;
 
   if (typeof document !== "undefined" && document.fonts?.ready) {
     await document.fonts.ready;
@@ -166,31 +169,53 @@ export async function renderTransparentStickerBlob(params: {
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = 5;
 
-  const effectiveMode: StickerMode =
-    mode === "latest" && summary.latestTrip ? "latest" : "world";
+  const targetCountry = selectedCountry
+    ? {
+        countryCode: selectedCountry.countryCode,
+        countryName: selectedCountry.countryName,
+        cities: selectedCountry.cities,
+        citiesCount: selectedCountry.cities.length,
+        dateLabel: selectedCountry.latestDateLabel,
+      }
+    : summary.latestTrip
+      ? {
+          countryCode: summary.latestTrip.countryCode,
+          countryName: summary.latestTrip.countryName,
+          cities: summary.latestTrip.cities,
+          citiesCount: summary.latestTrip.citiesCount,
+          dateLabel: "",
+        }
+      : null;
 
-  if (effectiveMode === "latest" && summary.latestTrip) {
-    const latest = summary.latestTrip;
+  const effectiveMode: StickerMode =
+    mode === "country" && targetCountry ? "country" : "world";
+
+  if (effectiveMode === "country" && targetCountry) {
     const leftX = 96;
     const topY = 340;
+    const resolvedEyebrow =
+      eyebrowLabel?.trim() || targetCountry.dateLabel || "Passaporte";
 
-    // Metric 1: Latest destination country + cities
+    // Metric 1: Selected destination country + cities
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillStyle = "rgba(255, 255, 255, 0.90)";
     ctx.font = `600 32px ${sans}`;
-    ctx.fillText("Última viagem", leftX, topY);
+    ctx.fillText(resolvedEyebrow, leftX, topY);
 
     ctx.fillStyle = "#FFFFFF";
-    const countryFontSize = latest.countryName.length > 14 ? 54 : 68;
+    const countryFontSize = targetCountry.countryName.length > 14 ? 54 : 68;
     ctx.font = `800 ${countryFontSize}px ${display}`;
     ctx.fillText(
-      fitTextLine(ctx, latest.countryName, 440),
+      fitTextLine(ctx, targetCountry.countryName, 440),
       leftX,
       topY + 42
     );
 
-    const citiesLabel = latest.cities.slice(0, 3).join(" · ");
+    const extraCities = Math.max(0, targetCountry.cities.length - 3);
+    const baseCities = targetCountry.cities.slice(0, 3).join(" · ");
+    const citiesLabel =
+      extraCities > 0 ? `${baseCities} +${extraCities}` : baseCities;
     if (citiesLabel) {
       ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
       ctx.font = `600 28px ${sans}`;
@@ -201,7 +226,7 @@ export async function renderTransparentStickerBlob(params: {
       );
     }
 
-    // Metric 2: Cities count in latest trip
+    // Metric 2: Cities count in selected country
     const m2Y = topY + 215;
     ctx.fillStyle = "rgba(255, 255, 255, 0.90)";
     ctx.font = `600 32px ${sans}`;
@@ -209,7 +234,7 @@ export async function renderTransparentStickerBlob(params: {
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = `800 84px ${display}`;
-    ctx.fillText(String(latest.citiesCount), leftX, m2Y + 42);
+    ctx.fillText(String(targetCountry.citiesCount), leftX, m2Y + 42);
 
     // Metric 3: Total countries visited
     const m3Y = m2Y + 176;
@@ -222,7 +247,7 @@ export async function renderTransparentStickerBlob(params: {
     ctx.fillText(String(summary.metrics.countriesCount), leftX, m3Y + 42);
 
     // Right: Real country contour from world-atlas
-    const numericId = iso2ToIsoNumeric(latest.countryCode);
+    const numericId = iso2ToIsoNumeric(targetCountry.countryCode);
     const outlineBoxW = 440;
     const outlineBoxH = 480;
     const outlineX = 556;
