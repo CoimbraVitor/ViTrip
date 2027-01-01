@@ -1,14 +1,18 @@
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type {
-  CreatePackingItemInput,
-  CreateReservationInput,
-  EssentialsRepository,
-  LoadedTripEssentials,
-  PackingCategory,
-  PackingItem,
-  ReservationStatus,
-  TripReservation,
+import {
+  mergeCopiedPackingItems,
+  type CreatePackingItemInput,
+  type CreateReservationInput,
+  type EssentialsRepository,
+  type LoadedTripEssentials,
+  type PackingCategory,
+  type PackingItem,
+  type PackingSourceTripSummary,
+  type ReservationStatus,
+  type TripReservation,
+  type UpdatePackingItemInput,
+  type UpdateReservationInput,
 } from "@/domain/essentials";
 
 interface PackingItemRow {
@@ -265,6 +269,35 @@ export class SupabaseEssentialsRepository implements EssentialsRepository {
     return { persisted: true };
   }
 
+  async updatePackingItem(
+    userId: string,
+    itemId: string,
+    input: UpdatePackingItemInput
+  ): Promise<{ item: PackingItem | null; persisted: boolean }> {
+    const { data, error } = await this.supabase
+      .from("trip_packing_items")
+      .update({
+        label: input.label.trim(),
+        category: input.category,
+      })
+      .eq("id", itemId)
+      .eq("user_id", userId)
+      .select("*")
+      .maybeSingle();
+
+    if (error) {
+      if (isMissingTableOrColumnError(error)) {
+        return { item: null, persisted: false };
+      }
+      throw new Error(`Erro ao editar item da mala: ${error.message}`);
+    }
+
+    return {
+      item: data ? mapPackingItem(data as PackingItemRow) : null,
+      persisted: true,
+    };
+  }
+
   async removePackingItem(
     userId: string,
     itemId: string
@@ -283,6 +316,169 @@ export class SupabaseEssentialsRepository implements EssentialsRepository {
     }
 
     return { persisted: true };
+  }
+
+  async listOtherTripsWithPackingLists(
+    userId: string,
+    excludeTripId: string
+  ): Promise<{ trips: PackingSourceTripSummary[]; persistenceAvailable: boolean }> {
+    const { data: itemRows, error: itemsError } = await this.supabase
+      .from("trip_packing_items")
+      .select("trip_id")
+      .eq("user_id", userId)
+      .neq("trip_id", excludeTripId);
+
+    if (itemsError) {
+      if (isMissingTableOrColumnError(itemsError)) {
+        return { trips: [], persistenceAvailable: false };
+      }
+      throw new Error(
+        `Erro ao buscar listas de mala de outras viagens: ${itemsError.message}`
+      );
+    }
+
+    const countsByTrip = new Map<string, number>();
+    for (const row of itemRows ?? []) {
+      const tid = (row as { trip_id?: string }).trip_id;
+      if (!tid) continue;
+      countsByTrip.set(tid, (countsByTrip.get(tid) ?? 0) + 1);
+    }
+
+    const tripIds = Array.from(countsByTrip.keys());
+    if (tripIds.length === 0) {
+      return { trips: [], persistenceAvailable: true };
+    }
+
+    const { data: tripsData, error: tripsError } = await this.supabase
+      .from("trips")
+      .select("id, title, destination, start_date")
+      .eq("user_id", userId)
+      .in("id", tripIds)
+      .order("start_date", { ascending: false });
+
+    if (tripsError) {
+      if (isMissingTableOrColumnError(tripsError)) {
+        return { trips: [], persistenceAvailable: false };
+      }
+      throw new Error(
+        `Erro ao carregar viagens anteriores: ${tripsError.message}`
+      );
+    }
+
+    const trips: PackingSourceTripSummary[] = (tripsData ?? []).map((row) => {
+      const typed = row as {
+        id: string;
+        title: string | null;
+        destination: string | null;
+        start_date: string | null;
+      };
+      return {
+        tripId: typed.id,
+        title: (typed.title ?? typed.destination ?? "Viagem").trim(),
+        destination: (typed.destination ?? "").trim(),
+        startDate: typed.start_date ?? "",
+        itemCount: countsByTrip.get(typed.id) ?? 0,
+      };
+    });
+
+    return { trips, persistenceAvailable: true };
+  }
+
+  async copyPackingItemsFromTrip(
+    userId: string,
+    sourceTripId: string,
+    targetTripId: string
+  ): Promise<{
+    items: PackingItem[];
+    addedCount: number;
+    skippedCount: number;
+    persisted: boolean;
+  }> {
+    const [targetTripCheck, sourceRes, targetRes] = await Promise.all([
+      this.supabase
+        .from("trips")
+        .select("id")
+        .eq("id", targetTripId)
+        .eq("user_id", userId)
+        .maybeSingle(),
+      this.supabase
+        .from("trip_packing_items")
+        .select("*")
+        .eq("trip_id", sourceTripId)
+        .eq("user_id", userId)
+        .order("created_at", { ascending: true }),
+      this.supabase
+        .from("trip_packing_items")
+        .select("*")
+        .eq("trip_id", targetTripId)
+        .eq("user_id", userId)
+        .order("created_at", { ascending: true }),
+    ]);
+
+    if (targetTripCheck.error) {
+      throw new Error(
+        `Erro ao validar viagem de destino: ${targetTripCheck.error.message}`
+      );
+    }
+    if (!targetTripCheck.data) {
+      throw new Error("Viagem de destino não encontrada.");
+    }
+
+    if (sourceRes.error) {
+      if (isMissingTableOrColumnError(sourceRes.error)) {
+        return { items: [], addedCount: 0, skippedCount: 0, persisted: false };
+      }
+      throw new Error(
+        `Erro ao ler itens da viagem de origem: ${sourceRes.error.message}`
+      );
+    }
+
+    if (targetRes.error) {
+      if (isMissingTableOrColumnError(targetRes.error)) {
+        return { items: [], addedCount: 0, skippedCount: 0, persisted: false };
+      }
+      throw new Error(
+        `Erro ao ler itens atuais da mala: ${targetRes.error.message}`
+      );
+    }
+
+    const sourceItems = (sourceRes.data ?? []).map((row) =>
+      mapPackingItem(row as PackingItemRow)
+    );
+    const existingItems = (targetRes.data ?? []).map((row) =>
+      mapPackingItem(row as PackingItemRow)
+    );
+
+    const { itemsToAdd, skippedCount } = mergeCopiedPackingItems(
+      existingItems,
+      sourceItems
+    );
+
+    if (itemsToAdd.length === 0) {
+      return {
+        items: [],
+        addedCount: 0,
+        skippedCount,
+        persisted: true,
+      };
+    }
+
+    const inserted = await this.createPackingItemsBatch(
+      userId,
+      itemsToAdd.map((item) => ({
+        tripId: targetTripId,
+        label: item.label,
+        category: item.category,
+        packed: false,
+      }))
+    );
+
+    return {
+      items: inserted.items,
+      addedCount: inserted.items.length,
+      skippedCount,
+      persisted: inserted.persisted,
+    };
   }
 
   async createReservation(
@@ -372,6 +568,36 @@ export class SupabaseEssentialsRepository implements EssentialsRepository {
       reservations: (data ?? []).map((row) =>
         mapReservation(row as ReservationRow)
       ),
+    };
+  }
+
+  async updateReservation(
+    userId: string,
+    reservationId: string,
+    input: UpdateReservationInput
+  ): Promise<{ reservation: TripReservation | null; persisted: boolean }> {
+    const { data, error } = await this.supabase
+      .from("trip_reservations")
+      .update({
+        title: input.title.trim(),
+        subtitle: input.subtitle?.trim() || null,
+        url: input.url?.trim() || null,
+      })
+      .eq("id", reservationId)
+      .eq("user_id", userId)
+      .select("*")
+      .maybeSingle();
+
+    if (error) {
+      if (isMissingTableOrColumnError(error)) {
+        return { reservation: null, persisted: false };
+      }
+      throw new Error(`Erro ao editar reserva: ${error.message}`);
+    }
+
+    return {
+      reservation: data ? mapReservation(data as ReservationRow) : null,
+      persisted: true,
     };
   }
 

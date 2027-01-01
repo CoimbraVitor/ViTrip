@@ -6,8 +6,11 @@ import {
   buildInitialReservationSuggestions,
   buildTripRouteSegments,
   buildWeatherNoticeSummary,
+  filterPackingItems,
   formatRouteDistanceKm,
   formatRouteDuration,
+  mergeCopiedPackingItems,
+  type PackingItem,
 } from "./essentials";
 import type { TripWeatherSnapshot } from "./travel-pulse";
 import type { FlightSegment, HotelOption, TripLeg } from "./trip";
@@ -242,5 +245,70 @@ describe("essentials domain (0% AI deterministic rules)", () => {
     assert.equal(formatRouteDuration(42), "~42 min");
     assert.equal(formatRouteDuration(125), "~2h05");
     assert.equal(formatRouteDuration(120), "~2h");
+  });
+
+  it("filters packing items by Faltam (remaining), all, and category", () => {
+    const items: PackingItem[] = [
+      {
+        id: "1",
+        tripId: "t1",
+        label: "Passaporte válido",
+        category: "documents",
+        packed: true,
+        createdAt: "2026-09-01T00:00:00Z",
+      },
+      {
+        id: "2",
+        tripId: "t1",
+        label: "Adaptador de tomada",
+        category: "electronics",
+        packed: false,
+        createdAt: "2026-09-01T00:00:01Z",
+      },
+      {
+        id: "3",
+        tripId: "t1",
+        label: "Casaco leve",
+        category: "clothes",
+        packed: false,
+        createdAt: "2026-09-01T00:00:02Z",
+      },
+    ];
+
+    assert.equal(filterPackingItems(items, "all").length, 3);
+    assert.deepEqual(
+      filterPackingItems(items, "remaining").map((i) => i.id),
+      ["2", "3"]
+    );
+    assert.deepEqual(
+      filterPackingItems(items, "documents").map((i) => i.id),
+      ["1"]
+    );
+    assert.deepEqual(
+      filterPackingItems(items, "other").map((i) => i.id),
+      []
+    );
+  });
+
+  it("merges copied packing items deduplicating accents, casing, and extra spaces", () => {
+    const existing = [
+      { label: "Passaporte válido", category: "documents" as const },
+      { label: "Carregador portátil", category: "electronics" as const },
+    ];
+    const source = [
+      { label: "  PASSAPORTE   VALÍDO ", category: "documents" as const },
+      { label: "carregador portatil", category: "electronics" as const },
+      { label: "Protetor labial", category: "other" as const },
+      { label: "protetor   labial", category: "other" as const },
+      { label: "Óculos de sol", category: "clothes" as const },
+      { label: "   ", category: "other" as const },
+    ];
+
+    const result = mergeCopiedPackingItems(existing, source);
+    assert.equal(result.skippedCount, 3);
+    assert.deepEqual(result.itemsToAdd, [
+      { label: "Protetor labial", category: "other" },
+      { label: "Óculos de sol", category: "clothes" },
+    ]);
   });
 });
