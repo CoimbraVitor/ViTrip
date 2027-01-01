@@ -19,6 +19,9 @@ export interface DiningRecommendation {
   category: DiningCategory;
   specialty: string;
   whyRecommended?: string;
+  closedDay?: string | null;
+  reservationTip?: string | null;
+  verificationStatus?: "verified" | "unverified_ai";
   priceRange: string;
   walkingMinutes: number;
   latitude: number;
@@ -44,6 +47,7 @@ export interface Attraction {
   imageUrl?: string | null;
   imageAttribution?: string | null;
   personaMatch?: string | null;
+  verificationStatus?: "verified" | "unverified_ai";
   source: AttractionSource;
   diningOptions: DiningRecommendation[];
 }
@@ -85,6 +89,7 @@ export interface CreateAttractionInput {
   imageUrl?: string | null;
   imageAttribution?: string | null;
   personaMatch?: string | null;
+  verificationStatus?: "verified" | "unverified_ai";
   source: AttractionSource;
 }
 
@@ -107,6 +112,9 @@ export interface CreateDiningInput {
   category: DiningCategory;
   specialty: string;
   whyRecommended?: string;
+  closedDay?: string | null;
+  reservationTip?: string | null;
+  verificationStatus?: "verified" | "unverified_ai";
   priceRange: string;
   walkingMinutes: number;
   latitude: number;
@@ -154,7 +162,7 @@ export interface ItineraryRepository {
 export const DINING_CATEGORY_LABELS: Record<DiningCategory, string> = {
   fast_food: "Econômico / Rápido",
   cost_benefit: "Custo-Benefício",
-  must_try: "Indispensável",
+  must_try: "Imperdível",
   fine_dining: "Famoso / Especial",
 };
 

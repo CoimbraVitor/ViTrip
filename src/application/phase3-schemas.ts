@@ -62,6 +62,10 @@ export const byokKeySchema = z.object({
     .max(200, "Chave inválida"),
 });
 
+export const verificationStatusSchema = z
+  .enum(["verified", "unverified_ai"])
+  .optional();
+
 export const generatedDiningDraftSchema = z.object({
   name: z.string().trim().min(2).max(120),
   category: z
@@ -71,6 +75,17 @@ export const generatedDiningDraftSchema = z.object({
   whyRecommended: z
     .unknown()
     .transform((v) => (typeof v === "string" ? v.trim().slice(0, 260) : "")),
+  closedDay: z
+    .unknown()
+    .transform((v) =>
+      typeof v === "string" && v.trim() ? v.trim().slice(0, 100) : null
+    ),
+  reservationTip: z
+    .unknown()
+    .transform((v) =>
+      typeof v === "string" && v.trim() ? v.trim().slice(0, 180) : null
+    ),
+  verificationStatus: verificationStatusSchema,
   priceRange: z.string().trim().max(24).default("€€"),
   walkingMinutes: z.coerce.number().int().min(0).max(60).default(5),
   latitude: z.coerce.number().min(-90).max(90),
@@ -97,6 +112,7 @@ export const generatedAttractionDraftSchema = z.object({
   personaMatch: z
     .unknown()
     .transform((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 180) : null)),
+  verificationStatus: verificationStatusSchema,
   diningOptions: z.array(generatedDiningDraftSchema).max(5).default([]),
 });
 
@@ -119,7 +135,7 @@ export const generateItineraryRequestSchema = z
     targetDayNumbers: z
       .array(z.coerce.number().int().min(1).max(30))
       .min(1)
-      .max(7)
+      .max(10)
       .optional(),
     replaceExisting: z.boolean().optional(),
     isFirstBatch: z.boolean().optional(),

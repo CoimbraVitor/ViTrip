@@ -28,6 +28,9 @@ interface DiningRow {
   category: string;
   specialty: string;
   why_recommended?: string | null;
+  closed_day?: string | null;
+  reservation_tip?: string | null;
+  verification_status?: string | null;
   price_range: string;
   walking_minutes: number;
   latitude: number;
@@ -50,6 +53,7 @@ interface AttractionRow {
   image_url?: string | null;
   image_attribution?: string | null;
   persona_match?: string | null;
+  verification_status?: string | null;
   latitude: number;
   longitude: number;
   address: string;
@@ -92,6 +96,10 @@ function mapDining(row: DiningRow): DiningRecommendation {
     category: row.category as DiningCategory,
     specialty: row.specialty,
     whyRecommended: row.why_recommended ?? "",
+    closedDay: row.closed_day ?? null,
+    reservationTip: row.reservation_tip ?? null,
+    verificationStatus:
+      row.verification_status === "unverified_ai" ? "unverified_ai" : "verified",
     priceRange: row.price_range,
     walkingMinutes: row.walking_minutes,
     latitude: row.latitude,
@@ -116,6 +124,8 @@ function mapAttraction(row: AttractionRow): Attraction {
     imageUrl: row.image_url ?? null,
     imageAttribution: row.image_attribution ?? null,
     personaMatch: row.persona_match ?? null,
+    verificationStatus:
+      row.verification_status === "unverified_ai" ? "unverified_ai" : "verified",
     latitude: row.latitude,
     longitude: row.longitude,
     address: row.address,
@@ -299,38 +309,63 @@ export class SupabaseItineraryRepository implements ItineraryRepository {
       visited: Boolean(input.visited),
     };
 
+    const phase7Payload = {
+      ...extendedPayload,
+      image_url: input.imageUrl ?? null,
+      image_attribution: input.imageAttribution ?? null,
+      persona_match: input.personaMatch ?? null,
+    };
+
     const { data, error } = await this.supabase
       .from("attractions")
       .insert({
-        ...extendedPayload,
-        image_url: input.imageUrl ?? null,
-        image_attribution: input.imageAttribution ?? null,
-        persona_match: input.personaMatch ?? null,
+        ...phase7Payload,
+        verification_status: input.verificationStatus ?? "verified",
       })
       .select("*")
       .single();
 
     if (error && isMissingColumnError(error)) {
-      const retryExtended = await this.supabase
+      const retryPhase7 = await this.supabase
         .from("attractions")
-        .insert(extendedPayload)
+        .insert(phase7Payload)
         .select("*")
         .single();
-      if (!retryExtended.error) {
-        return mapAttraction(retryExtended.data as AttractionRow);
+      if (!retryPhase7.error) {
+        return {
+          ...mapAttraction(retryPhase7.data as AttractionRow),
+          verificationStatus: input.verificationStatus ?? "verified",
+        };
       }
-      if (isMissingColumnError(retryExtended.error)) {
-        const retryBase = await this.supabase
+      if (isMissingColumnError(retryPhase7.error)) {
+        const retryExtended = await this.supabase
           .from("attractions")
-          .insert(basePayload)
+          .insert(extendedPayload)
           .select("*")
           .single();
-        if (retryBase.error) {
-          throw new Error(`Erro ao adicionar atração: ${retryBase.error.message}`);
+        if (!retryExtended.error) {
+          return {
+            ...mapAttraction(retryExtended.data as AttractionRow),
+            verificationStatus: input.verificationStatus ?? "verified",
+          };
         }
-        return mapAttraction(retryBase.data as AttractionRow);
+        if (isMissingColumnError(retryExtended.error)) {
+          const retryBase = await this.supabase
+            .from("attractions")
+            .insert(basePayload)
+            .select("*")
+            .single();
+          if (retryBase.error) {
+            throw new Error(`Erro ao adicionar atração: ${retryBase.error.message}`);
+          }
+          return {
+            ...mapAttraction(retryBase.data as AttractionRow),
+            verificationStatus: input.verificationStatus ?? "verified",
+          };
+        }
+        throw new Error(`Erro ao adicionar atração: ${retryExtended.error.message}`);
       }
-      throw new Error(`Erro ao adicionar atração: ${retryExtended.error.message}`);
+      throw new Error(`Erro ao adicionar atração: ${retryPhase7.error.message}`);
     }
 
     if (error) throw new Error(`Erro ao adicionar atração: ${error.message}`);
@@ -476,27 +511,57 @@ export class SupabaseItineraryRepository implements ItineraryRepository {
       address: input.address,
     };
 
+    const phase7DiningPayload = {
+      ...basePayload,
+      why_recommended: input.whyRecommended ?? "",
+    };
+
     const { data, error } = await this.supabase
       .from("dining_recommendations")
       .insert({
-        ...basePayload,
-        why_recommended: input.whyRecommended ?? "",
+        ...phase7DiningPayload,
+        closed_day: input.closedDay ?? null,
+        reservation_tip: input.reservationTip ?? null,
+        verification_status: input.verificationStatus ?? "verified",
       })
       .select("*")
       .single();
 
     if (error && isMissingColumnError(error)) {
-      const retry = await this.supabase
+      const retryPhase7 = await this.supabase
         .from("dining_recommendations")
-        .insert(basePayload)
+        .insert(phase7DiningPayload)
         .select("*")
         .single();
-      if (retry.error) {
-        throw new Error(
-          `Erro ao adicionar sugestão de comida: ${retry.error.message}`
-        );
+      if (!retryPhase7.error) {
+        return {
+          ...mapDining(retryPhase7.data as DiningRow),
+          closedDay: input.closedDay ?? null,
+          reservationTip: input.reservationTip ?? null,
+          verificationStatus: input.verificationStatus ?? "verified",
+        };
       }
-      return mapDining(retry.data as DiningRow);
+      if (isMissingColumnError(retryPhase7.error)) {
+        const retry = await this.supabase
+          .from("dining_recommendations")
+          .insert(basePayload)
+          .select("*")
+          .single();
+        if (retry.error) {
+          throw new Error(
+            `Erro ao adicionar sugestão de comida: ${retry.error.message}`
+          );
+        }
+        return {
+          ...mapDining(retry.data as DiningRow),
+          closedDay: input.closedDay ?? null,
+          reservationTip: input.reservationTip ?? null,
+          verificationStatus: input.verificationStatus ?? "verified",
+        };
+      }
+      throw new Error(
+        `Erro ao adicionar sugestão de comida: ${retryPhase7.error.message}`
+      );
     }
 
     if (error) {

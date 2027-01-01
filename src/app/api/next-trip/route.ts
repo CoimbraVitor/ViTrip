@@ -6,7 +6,9 @@ import { tripProfileSchema } from "@/application/trip-schemas";
 import type { AiProviderPort } from "@/domain/ai";
 import { classifyAiError } from "@/domain/ai-errors";
 import { resolveTripTravelersContext } from "@/domain/trip";
+import { getVerifiedFallbackNextTripOptions } from "@/infrastructure/ai/mock-next-trip-catalog";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
+import { verifyDestinationTouristVocation } from "@/infrastructure/places/wikidata-client";
 import { fetchVerifiedPlacePhoto } from "@/infrastructure/places/wikimedia-photo-client";
 import {
   buildIdempotencyKey,
@@ -104,6 +106,14 @@ export async function POST(request: Request) {
           {
             aiProvider: effectiveAiProvider,
             nextTripRepo,
+            verifyDestinationVocation: ({ destination, country }) =>
+              verifyDestinationTouristVocation({
+                destination,
+                country,
+                isMock: aiProvider.isMock,
+              }),
+            fallbackSuggestions: (constraints, exclude) =>
+              getVerifiedFallbackNextTripOptions(constraints, exclude),
             enrichDestinationPhoto: ({ destination }) =>
               fetchVerifiedPlacePhoto({
                 name: destination,

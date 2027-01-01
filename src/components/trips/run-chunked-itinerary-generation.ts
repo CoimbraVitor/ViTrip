@@ -9,6 +9,13 @@ import type { UiAiError } from "@/components/ai/AiErrorCallout";
 
 const BATCH_SIZE = 3;
 
+export interface ItineraryGenerationProgress {
+  stage: 1 | 2 | 3;
+  percent: number;
+  label: string;
+  estimatedSecondsLeft: number;
+}
+
 export function computePlannedDayCount(
   startDate?: string,
   endDate?: string
@@ -18,7 +25,7 @@ export function computePlannedDayCount(
   const end = Date.parse(`${endDate}T00:00:00Z`);
   if (Number.isNaN(start) || Number.isNaN(end) || end < start) return 3;
   const raw = Math.round((end - start) / 86_400_000) + 1;
-  return Math.max(1, Math.min(raw, 7));
+  return Math.max(1, Math.min(raw, 10));
 }
 
 export function chunkDayNumbers(days: number[], size = BATCH_SIZE): number[][] {
@@ -31,9 +38,9 @@ export function chunkDayNumbers(days: number[], size = BATCH_SIZE): number[][] {
 
 function formatBatchLabel(chunk: number[], totalTarget: number): string {
   if (chunk.length === 1) {
-    return `Gerando dia ${chunk[0]} de ${totalTarget}…`;
+    return `Detalhando dia ${chunk[0]} de ${totalTarget}…`;
   }
-  return `Gerando dias ${chunk[0]} a ${chunk[chunk.length - 1]} de ${totalTarget}…`;
+  return `Detalhando dias ${chunk[0]} a ${chunk[chunk.length - 1]} de ${totalTarget}…`;
 }
 
 export interface ChunkedGenerationResult {
@@ -48,9 +55,44 @@ export interface ChunkedGenerationResult {
   errorCode?: string;
 }
 
+function startSingleCallStageTimers(
+  report: (progress: ItineraryGenerationProgress) => void,
+  initialLabel: string
+): () => void {
+  report({
+    stage: 1,
+    percent: 24,
+    label: initialLabel,
+    estimatedSecondsLeft: 22,
+  });
+
+  const t1 = window.setTimeout(() => {
+    report({
+      stage: 2,
+      percent: 58,
+      label: "Agrupando bairros e detalhando paradas do dia…",
+      estimatedSecondsLeft: 12,
+    });
+  }, 3500);
+
+  const t2 = window.setTimeout(() => {
+    report({
+      stage: 3,
+      percent: 84,
+      label: "Separando restaurantes imperdíveis e conferindo locais no mapa…",
+      estimatedSecondsLeft: 5,
+    });
+  }, 9500);
+
+  return () => {
+    window.clearTimeout(t1);
+    window.clearTimeout(t2);
+  };
+}
+
 /**
- * Orchestrates itinerary generation in fast <=3-day batches so 5–7 day trips
- * never hit Gemini/Vercel timeouts and update progressively on screen.
+ * Orchestrates itinerary generation in fast <=3-day batches so 5-10 day trips
+ * never hit timeouts and report clean 3-stage progress to the Pino loading screen.
  */
 export async function runChunkedItineraryGeneration(params: {
   tripId: string;
@@ -60,6 +102,7 @@ export async function runChunkedItineraryGeneration(params: {
   mode: Exclude<ItineraryGenerationMode, "replace_batch">;
   targetDayNumber?: number;
   onProgress?: (label: string) => void;
+  onStageProgress?: (progress: ItineraryGenerationProgress) => void;
   onBatchComplete?: (update: {
     days: ItineraryDay[];
     summary: TripEditorialSummary | null;
@@ -73,18 +116,31 @@ export async function runChunkedItineraryGeneration(params: {
     mode,
     targetDayNumber,
     onProgress,
+    onStageProgress,
     onBatchComplete,
   } = params;
 
+  const report = (progress: ItineraryGenerationProgress) => {
+    onProgress?.(progress.label);
+    onStageProgress?.(progress);
+  };
+
   const totalTripDays = computePlannedDayCount(startDate, endDate);
 
-  // Single-day regeneration or short <=3-day trips go in one direct fast call
+  // Single-day regeneration
   if (mode === "replace_day" && targetDayNumber) {
-    onProgress?.(`Refazendo Dia ${targetDayNumber}…`);
-    return postGenerationPayload(tripId, {
-      mode: "replace_day",
-      targetDayNumber,
-    });
+    const stopTimers = startSingleCallStageTimers(
+      report,
+      `Conferindo clássicos e horários para refazer o Dia ${targetDayNumber}…`
+    );
+    try {
+      return await postGenerationPayload(tripId, {
+        mode: "replace_day",
+        targetDayNumber,
+      });
+    } finally {
+      stopTimers();
+    }
   }
 
   const existingByNum = new Map(existingDays.map((d) => [d.dayNumber, d]));
@@ -110,16 +166,22 @@ export async function runChunkedItineraryGeneration(params: {
     };
   }
 
+  // Short <=3-day trips go in one direct fast call with 3-stage progress reporting
   if (targetDays.length <= BATCH_SIZE) {
-    onProgress?.(
+    const stopTimers = startSingleCallStageTimers(
+      report,
       mode === "replace_all"
-        ? `Refazendo ${targetDays.length} dia(s)…`
-        : `Gerando ${targetDays.length} dia(s)…`
+        ? `Pesquisando clássicos e refazendo ${targetDays.length} dia(s)…`
+        : `Pesquisando clássicos e montando ${targetDays.length} dia(s)…`
     );
-    return postGenerationPayload(tripId, { mode });
+    try {
+      return await postGenerationPayload(tripId, { mode });
+    } finally {
+      stopTimers();
+    }
   }
 
-  // Progressive 3-day chunks for 4–7 day trips (each finishes in ~6–12s!)
+  // Progressive 3-day chunks for 4-10 day trips mapped cleanly across Stages 1 -> 2 -> 3
   const chunks = chunkDayNumbers(targetDays, BATCH_SIZE);
   let latestDays: ItineraryDay[] = existingDays;
   let firstSummary: TripEditorialSummary | null = null;
@@ -131,7 +193,23 @@ export async function runChunkedItineraryGeneration(params: {
 
   for (let i = 0; i < chunks.length; i += 1) {
     const chunk = chunks[i];
-    onProgress?.(formatBatchLabel(chunk, totalTripDays));
+    const stage: 1 | 2 | 3 =
+      i === 0 ? 1 : i === chunks.length - 1 ? 3 : 2;
+    const percent = Math.round(((i + 0.5) / chunks.length) * 90);
+    const remainingBatches = chunks.length - i;
+    const estimatedSecondsLeft = Math.max(5, remainingBatches * 9);
+
+    report({
+      stage,
+      percent,
+      label:
+        stage === 1
+          ? `Conferindo clássicos e gerando dias ${chunk[0]} a ${chunk[chunk.length - 1]}…`
+          : stage === 3
+            ? `Finalizando dias ${chunk[0]} a ${chunk[chunk.length - 1]} e conferindo restaurantes…`
+            : formatBatchLabel(chunk, totalTripDays),
+      estimatedSecondsLeft,
+    });
 
     const batchRes = await postGenerationPayload(tripId, {
       mode: "replace_batch",
@@ -145,7 +223,7 @@ export async function runChunkedItineraryGeneration(params: {
     if (!batchRes.ok) {
       const partialHint =
         i > 0
-          ? "Os lotes anteriores já foram salvos — clique em Completar dias vazios para finalizar os dias restantes."
+          ? "Os lotes anteriores já foram salvos. Clique em Completar dias vazios para finalizar os dias restantes."
           : batchRes.error?.actionHint;
       return {
         ok: false,
@@ -176,7 +254,6 @@ export async function runChunkedItineraryGeneration(params: {
       degradedReason = degradedReason ?? batchRes.degradedReason;
     }
 
-    // Collect newly generated attraction names from this chunk so next chunk never repeats them
     const chunkSet = new Set(chunk);
     for (const day of latestDays) {
       if (chunkSet.has(day.dayNumber)) {

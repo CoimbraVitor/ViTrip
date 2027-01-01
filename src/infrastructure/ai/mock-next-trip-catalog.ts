@@ -1,4 +1,9 @@
-import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
+import {
+  evaluateNextTripOptionVocation,
+  type NextTripConstraints,
+  type NextTripOption,
+  type NextTripPromptInput,
+} from "@/domain/next-trip";
 
 const MOCK_DESTINATION_MEDIA: Record<
   string,
@@ -107,7 +112,12 @@ const MOCK_DESTINATION_MEDIA: Record<
 export function buildMockNextTripSuggestions(
   input: NextTripPromptInput
 ): NextTripOption[] {
-  return buildBaseMockNextTripSuggestions(input).map((opt) => {
+  const originCity = input.constraints.originCity;
+  const excludeSet = new Set(
+    (input.excludeDestinations ?? []).map((s) => s.trim().toLowerCase())
+  );
+
+  const decorate = (opt: NextTripOption): NextTripOption => {
     const media = MOCK_DESTINATION_MEDIA[opt.destination];
     if (!media) return opt;
     return {
@@ -116,6 +126,58 @@ export function buildMockNextTripSuggestions(
       imageAttribution: media.imageAttribution ?? null,
       sources: media.sources,
     };
+  };
+
+  const primary = buildBaseMockNextTripSuggestions(input)
+    .map(decorate)
+    .filter((opt) => {
+      if (excludeSet.has(opt.destination.trim().toLowerCase())) return false;
+      return evaluateNextTripOptionVocation(opt, { originCity }).valid;
+    });
+
+  if (primary.length >= 3) {
+    return primary.slice(0, 3);
+  }
+
+  // Fallback across other tiers if exclusion or origin filter trimmed < 3 options
+  const fallbackBudgets: Array<NextTripConstraints["budget"]> = [
+    "low",
+    "moderate",
+    "flexible",
+  ];
+  const merged = [...primary];
+  for (const budget of fallbackBudgets) {
+    if (merged.length >= 3) break;
+    const pool = buildBaseMockNextTripSuggestions({
+      ...input,
+      constraints: { ...input.constraints, budget },
+    }).map(decorate);
+    for (const candidate of pool) {
+      if (merged.length >= 3) break;
+      if (
+        merged.some(
+          (m) => m.destination.toLowerCase() === candidate.destination.toLowerCase()
+        )
+      ) {
+        continue;
+      }
+      if (evaluateNextTripOptionVocation(candidate, { originCity }).valid) {
+        merged.push(candidate);
+      }
+    }
+  }
+
+  return merged.slice(0, 3);
+}
+
+export function getVerifiedFallbackNextTripOptions(
+  constraints: NextTripConstraints,
+  excludeDestinations: string[] = []
+): NextTripOption[] {
+  return buildMockNextTripSuggestions({
+    travelers: [],
+    constraints,
+    excludeDestinations,
   });
 }
 

@@ -1,5 +1,7 @@
 import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
+import { buildItineraryDaySchedules } from "@/domain/itinerary-calendar";
 import { buildMockNextTripSuggestions } from "./mock-next-trip-catalog";
+import { tryBuildFlagshipMockItinerary } from "./mock-itinerary-scenarios";
 import {
   createDeterministicEmbedding,
   type AiProviderPort,
@@ -225,6 +227,26 @@ export class MockAiAdapter implements AiProviderPort {
   async generateItinerary(
     input: GenerateItineraryInput
   ): Promise<GeneratedItineraryBundle> {
+    input.onStageProgress?.(1, "Montando o esqueleto macro por bairros e datas…");
+    const flagship = tryBuildFlagshipMockItinerary(input);
+    if (flagship) {
+      input.onStageProgress?.(2, "Detalhando atrações e horários…");
+      input.onStageProgress?.(3, "Separando restaurantes imperdíveis…");
+      return flagship;
+    }
+
+    const schedules =
+      input.daySchedules && input.daySchedules.length > 0
+        ? input.daySchedules
+        : buildItineraryDaySchedules({
+            startDate: input.startDate,
+            targetDayNumbers: input.targetDayNumbers,
+            destination: input.destination,
+            country: input.country,
+            tripLegs: input.tripLegs ?? null,
+            selectedHotels: input.selectedHotels ?? null,
+          });
+
     const primaryHotel =
       input.selectedHotels?.[0] ?? input.selectedHotel ?? null;
     const baseLat = primaryHotel?.latitude ?? 38.7117;
@@ -455,14 +477,16 @@ export class MockAiAdapter implements AiProviderPort {
 
     const days = input.targetDayNumbers.map((dayNumber, idx) => {
       const tpl = templates[idx % templates.length];
+      const sch = schedules[idx];
+      const weekdayPrefix = sch?.weekday ? `${sch.weekday} · ` : "";
       const jitter = Math.floor(idx / templates.length) * 0.0018;
       const wikivoyageUrl = `https://pt.wikivoyage.org/wiki/${encodeURIComponent(
         input.destination
       )}`;
       return {
         dayNumber,
-        date: null,
-        title: tpl.title,
+        date: sch?.date ?? null,
+        title: `${weekdayPrefix}${tpl.title}`,
         summary: tpl.summary,
         sources: [
           {
@@ -478,6 +502,7 @@ export class MockAiAdapter implements AiProviderPort {
           curiosities: a.curiosities,
           physicalEffortWarning: a.physicalEffortWarning,
           transportTip: a.transportTip,
+          verificationStatus: "verified" as const,
           personaMatch:
             input.travelers.length > 0
               ? `Curado para ${input.travelers.map((t) => t.name).join(" e ")} respeitando ritmo e interesses do grupo.`
@@ -488,6 +513,12 @@ export class MockAiAdapter implements AiProviderPort {
           diningOptions: a.dining.map((d, dIdx) => ({
             ...d,
             whyRecommended: `Referência tradicional próxima a ${a.name}, selecionada fora das armadilhas turísticas.`,
+            closedDay: d.category === "must_try" ? "Confira horário às segundas-feiras" : null,
+            reservationTip:
+              d.category === "fine_dining" || d.category === "must_try"
+                ? "Recomenda-se reservar com antecedência nos fins de semana."
+                : null,
+            verificationStatus: "verified" as const,
             latitude: Number(
               (baseLat + a.latOffset + jitter + 0.0007 * (dIdx + 1)).toFixed(5)
             ),

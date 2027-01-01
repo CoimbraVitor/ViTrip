@@ -17,6 +17,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
+import { UNVERIFIED_AI_BADGE_LABEL } from "@/domain/existence-gate";
 import {
   filterDiningByCategory,
   type DiningCategory,
@@ -35,6 +36,9 @@ export interface ItineraryDiningView {
   category: DiningCategory;
   specialty: string;
   whyRecommended?: string;
+  closedDay?: string | null;
+  reservationTip?: string | null;
+  verificationStatus?: "verified" | "unverified_ai";
   priceRange: string;
   walkingMinutes: number;
   latitude: number;
@@ -55,6 +59,7 @@ export interface ItineraryAttractionView {
   imageUrl?: string | null;
   imageAttribution?: string | null;
   personaMatch?: string | null;
+  verificationStatus?: "verified" | "unverified_ai";
   latitude: number;
   longitude: number;
   address: string;
@@ -112,7 +117,7 @@ const DINING_FILTER_ITEMS: ReadonlyArray<{
   },
   {
     id: "must_try",
-    label: "Indispensável",
+    label: "Imperdível",
     pillClass: "vitrip-badge-indispensavel",
   },
   {
@@ -659,6 +664,19 @@ export function DayItineraryMapView({
                           />
                         ) : null}
                         <span className="truncate">{subtitleLine}</span>
+                      </p>
+                    ) : null}
+
+                    {attr.verificationStatus === "unverified_ai" ? (
+                      <p
+                        data-testid={`unverified-ai-badge-${attr.id}`}
+                        className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-warning)]"
+                      >
+                        <AlertTriangle
+                          className="h-3 w-3 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{UNVERIFIED_AI_BADGE_LABEL}</span>
                       </p>
                     ) : null}
                   </button>

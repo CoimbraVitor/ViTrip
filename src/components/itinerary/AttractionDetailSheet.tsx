@@ -6,18 +6,22 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   BookOpen,
+  CalendarCheck,
   Car,
   Check,
   Clock,
+  Flame,
   MapPin,
   Navigation,
   Pencil,
+  Sparkles,
   UserCheck,
   Utensils,
   X,
 } from "lucide-react";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { VerifiedPlacePhoto } from "@/components/ui/VerifiedPlacePhoto";
+import { UNVERIFIED_AI_BADGE_LABEL } from "@/domain/existence-gate";
 import {
   DINING_CATEGORY_LABELS,
   type DiningCategory,
@@ -163,6 +167,22 @@ export function AttractionDetailSheet({
               <span>
                 <strong className="font-bold">Como chegar:</strong>{" "}
                 {attraction.transportTip}
+              </span>
+            </div>
+          ) : null}
+
+          {attraction.verificationStatus === "unverified_ai" ? (
+            <div
+              data-testid="detail-unverified-ai-notice"
+              className="flex items-start gap-2 rounded-2xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--vitrip-warning)]"
+            >
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                {UNVERIFIED_AI_BADGE_LABEL}. Confirme endereço e funcionamento
+                antes de sair.
               </span>
             </div>
           ) : null}
@@ -354,8 +374,13 @@ export function AttractionDetailSheet({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${DINING_BADGE_CLASS[food.category]}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${DINING_BADGE_CLASS[food.category]}`}
                         >
+                          {food.category === "must_try" ? (
+                            <Flame className="h-3 w-3" aria-hidden="true" />
+                          ) : food.category === "fine_dining" ? (
+                            <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          ) : null}
                           {DINING_CATEGORY_LABELS[food.category]}
                         </span>
                         <span className="font-mono-spec text-xs font-semibold text-[var(--vitrip-muted)]">
@@ -380,6 +405,28 @@ export function AttractionDetailSheet({
                             Por que vale:
                           </strong>{" "}
                           {food.whyRecommended}
+                        </p>
+                      ) : null}
+                      {food.closedDay || food.reservationTip ? (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {food.closedDay ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)]">
+                              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              {food.closedDay}
+                            </span>
+                          ) : null}
+                          {food.reservationTip ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-secondary)]">
+                              <CalendarCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              {food.reservationTip}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {food.verificationStatus === "unverified_ai" ? (
+                        <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-warning)]">
+                          <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{UNVERIFIED_AI_BADGE_LABEL}</span>
                         </p>
                       ) : null}
 

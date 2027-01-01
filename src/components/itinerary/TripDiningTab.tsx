@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
+  CalendarCheck,
   Car,
+  Clock,
   Compass,
   ExternalLink,
   Flame,
@@ -11,6 +14,7 @@ import {
   Sparkles,
   Utensils,
 } from "lucide-react";
+import { UNVERIFIED_AI_BADGE_LABEL } from "@/domain/existence-gate";
 import {
   DINING_CATEGORY_LABELS,
   type DiningCategory,
@@ -150,7 +154,7 @@ export function TripDiningTab({
         </h2>
         <p className="mx-auto mt-1.5 max-w-md text-sm text-[var(--vitrip-muted)]">
           Gere ou refaça o roteiro em Mapa &amp; Roteiro para receber opções
-          econômicas, custo-benefício, indispensáveis e famosas por toda a
+          econômicas, custo-benefício, imperdíveis e especiais por toda a
           viagem.
         </p>
         {onOpenDayOnMap ? (
@@ -232,6 +236,33 @@ export function TripDiningTab({
                 Por que vale:
               </strong>{" "}
               {dining.whyRecommended}
+            </p>
+          ) : null}
+
+          {dining.closedDay || dining.reservationTip ? (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {dining.closedDay ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)]">
+                  <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  {dining.closedDay}
+                </span>
+              ) : null}
+              {dining.reservationTip ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-secondary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-secondary)]">
+                  <CalendarCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  {dining.reservationTip}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
+          {dining.verificationStatus === "unverified_ai" ? (
+            <p
+              data-testid={`dining-unverified-badge-${dining.id}`}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-warning)]"
+            >
+              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{UNVERIFIED_AI_BADGE_LABEL}</span>
             </p>
           ) : null}
         </div>

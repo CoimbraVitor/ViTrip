@@ -120,20 +120,77 @@ export class OpenAiCompatibleAiAdapter implements AiProviderPort {
     return headers;
   }
 
+  private resolveModelForRequest(enableWebSearch?: boolean): string {
+    if (
+      enableWebSearch &&
+      this.providerId === "openrouter" &&
+      !this.model.endsWith(":online") &&
+      !this.model.endsWith(":free")
+    ) {
+      return `${this.model}:online`;
+    }
+    return this.model;
+  }
+
+  /**
+   * Native OpenAI Responses API `web_search` tool for grounded restaurant & niche discovery.
+   * Fail-safe: returns empty notes if the account/model does not support Responses web_search.
+   */
+  private async runOpenAiWebSearch(queryPrompt: string): Promise<string> {
+    if (this.providerId !== "openai") return "";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 14_000);
+    try {
+      const res = await this.fetchImpl(`${this.baseUrl}/responses`, {
+        method: "POST",
+        headers: this.buildHeaders(),
+        body: JSON.stringify({
+          model: this.model,
+          tools: [{ type: "web_search" }],
+          input: queryPrompt,
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) return "";
+      const payload = (await res.json().catch(() => ({}))) as {
+        output_text?: string;
+        output?: Array<{
+          content?: Array<{ type?: string; text?: string }>;
+        }>;
+      };
+      if (typeof payload.output_text === "string" && payload.output_text.trim()) {
+        return payload.output_text.trim().slice(0, 6000);
+      }
+      const chunks = (payload.output ?? [])
+        .flatMap((o) => o.content ?? [])
+        .filter((c) => typeof c.text === "string")
+        .map((c) => c.text ?? "");
+      return chunks.join("\n").trim().slice(0, 6000);
+    } catch {
+      return "";
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private async requestChatCompletion(params: {
     systemPrompt: string;
     userPrompt: string;
     expectJson: boolean;
     temperature?: number;
     maxTokens?: number;
+    enableWebSearch?: boolean;
   }): Promise<string> {
-    const runOnce = async (useResponseFormat: boolean): Promise<string> => {
+    const runOnce = async (
+      useResponseFormat: boolean,
+      modelName: string
+    ): Promise<string> => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
       try {
         const body: Record<string, unknown> = {
-          model: this.model,
+          model: modelName,
           temperature: params.temperature ?? 0.25,
           messages: [
             { role: "system", content: params.systemPrompt },
@@ -186,9 +243,19 @@ export class OpenAiCompatibleAiAdapter implements AiProviderPort {
       }
     };
 
+    const targetModel = this.resolveModelForRequest(params.enableWebSearch);
+
     try {
-      return await runOnce(params.expectJson);
+      return await runOnce(params.expectJson, targetModel);
     } catch (err) {
+      // Fallback if OpenRouter `:online` variant is rejected by the selected model
+      if (
+        targetModel !== this.model &&
+        err instanceof AiHttpError &&
+        (err.status === 400 || err.status === 404)
+      ) {
+        return runOnce(params.expectJson, this.model);
+      }
       // Some third-party models on OpenRouter/Groq reject response_format: json_object with HTTP 400.
       if (
         params.expectJson &&
@@ -196,7 +263,7 @@ export class OpenAiCompatibleAiAdapter implements AiProviderPort {
         err.status === 400 &&
         /response_format|json_object/i.test(err.message)
       ) {
-        return runOnce(false);
+        return runOnce(false, this.model);
       }
       throw err;
     }
@@ -320,6 +387,7 @@ export class OpenAiCompatibleAiAdapter implements AiProviderPort {
       userPrompt: buildSuggestNextTripsPrompt(input),
       expectJson: true,
       temperature: 0.45,
+      enableWebSearch: true,
     });
 
     const parsed = nextTripAiResponseSchema.parse(extractJsonObject(raw));
@@ -329,22 +397,27 @@ export class OpenAiCompatibleAiAdapter implements AiProviderPort {
   async generateItinerary(
     input: GenerateItineraryInput
   ): Promise<GeneratedItineraryBundle> {
+    let researchNotes = "";
+    if (this.providerId === "openai") {
+      researchNotes = await this.runOpenAiWebSearch(
+        `Pesquise restaurantes icônicos (com prato famoso, dia em que fecha e necessidade de reserva) e lugares ligados aos interesses do grupo em ${input.destination} (${input.country}). Liste apenas locais reais e existentes.`
+      );
+    }
+
     const raw = await this.requestChatCompletion({
       systemPrompt:
         "Você é o editor de roteiros do ViTrip e responde estritamente em JSON válido em português do Brasil.",
-      userPrompt: buildGenerateItineraryPrompt(input),
+      userPrompt: buildGenerateItineraryPrompt(input, researchNotes || undefined),
       expectJson: true,
       temperature: 0.3,
+      enableWebSearch: true,
     });
 
     const parsed = generatedItineraryResponseSchema.parse(
       extractJsonObject(raw)
     );
 
-    const allSources = [
-      ...(input.wikivoyageSources ?? []),
-      ...(input.osmDiningSources ?? []),
-    ];
+    const allSources = [...(input.wikivoyageSources ?? [])];
 
     const daysWithSources = parsed.days.map((day) => ({
       ...day,

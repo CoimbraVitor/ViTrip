@@ -272,10 +272,7 @@ export class AnthropicAiAdapter implements AiProviderPort {
       extractJsonObject(raw)
     );
 
-    const allSources = [
-      ...(input.wikivoyageSources ?? []),
-      ...(input.osmDiningSources ?? []),
-    ];
+    const allSources = [...(input.wikivoyageSources ?? [])];
 
     const daysWithSources = parsed.days.map((day) => ({
       ...day,

@@ -1,5 +1,7 @@
 import type { DiningCategory } from "./itinerary";
+import type { DayScheduleContext } from "./itinerary-calendar";
 import type { NextTripOption, NextTripPromptInput } from "./next-trip";
+import type { TripLeg } from "./trip";
 
 export type AiProviderId =
   | "gemini"
@@ -230,11 +232,55 @@ export interface WeatherForecastSummary {
   hasSevereWeather: boolean;
 }
 
+export interface ClassicLandmarkRef {
+  name: string;
+  aliases?: string[];
+  city?: string;
+  wikidataId?: string;
+  sitelinks: number;
+  description: string;
+  latitude: number | null;
+  longitude: number | null;
+  wikipediaTitle?: string | null;
+  url?: string;
+}
+
+export interface InterestPlaceRef {
+  name: string;
+  interest: string;
+  city?: string;
+  description: string;
+  latitude: number | null;
+  longitude: number | null;
+  wikipediaTitle?: string | null;
+  url?: string;
+}
+
+export interface DestinationGuideCacheRecord {
+  destinationKey: string;
+  city: string;
+  country: string;
+  classics: ClassicLandmarkRef[];
+  eatGuide: string | null;
+  seeGuide: string | null;
+  sources: AlertSource[];
+  fetchedAt: string;
+  expiresAt: string;
+}
+
+export interface DestinationGuidesCachePort {
+  get(destinationKey: string): Promise<DestinationGuideCacheRecord | null>;
+  upsert(record: DestinationGuideCacheRecord): Promise<void>;
+}
+
 export interface GeneratedDiningDraft {
   name: string;
   category: DiningCategory;
   specialty: string;
   whyRecommended?: string;
+  closedDay?: string | null;
+  reservationTip?: string | null;
+  verificationStatus?: "verified" | "unverified_ai";
   priceRange: string;
   walkingMinutes: number;
   latitude: number;
@@ -257,6 +303,7 @@ export interface GeneratedAttractionDraft {
   personaMatch?: string | null;
   imageUrl?: string | null;
   imageAttribution?: string | null;
+  verificationStatus?: "verified" | "unverified_ai";
   diningOptions: GeneratedDiningDraft[];
 }
 
@@ -324,11 +371,14 @@ export interface GenerateItineraryInput {
     dietaryPreferences: string;
   }>;
   agencyItineraryExcerpt: string | null;
+  tripLegs?: TripLeg[] | null;
+  daySchedules?: DayScheduleContext[];
+  classics?: ClassicLandmarkRef[];
+  interestPlaces?: InterestPlaceRef[];
   wikivoyageExcerpt?: string | null;
+  wikivoyageSeeExcerpt?: string | null;
+  wikivoyageEatExcerpt?: string | null;
   wikivoyageSources?: AlertSource[];
-  /** Optional real local restaurants & cafes fetched from OpenStreetMap Overpass (0 tokens, free) */
-  osmDiningExcerpt?: string | null;
-  osmDiningSources?: AlertSource[];
   /** Preserved stops (visited or manual) in target day during replace_day */
   lockedDayAttractions?: Array<{
     dayNumber: number;
@@ -337,6 +387,8 @@ export interface GenerateItineraryInput {
   }>;
   /** Attraction names already present in OTHER days to avoid repetition */
   otherDaysAttractionNames?: string[];
+  /** Optional stage progress callback for the 3-stage pipeline */
+  onStageProgress?: (stage: 1 | 2 | 3, label: string) => void;
 }
 export type DocumentType =
   | "itinerary_pdf"

@@ -10,8 +10,12 @@ import {
   resolveTripTravelersContext,
 } from "@/domain/trip";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
-import { fetchOsmDiningDirectory } from "@/infrastructure/places/osm-dining-client";
+import { verifyItineraryExistence } from "@/infrastructure/places/existence-gate";
 import { refineCoastalAttractionCoordinates } from "@/infrastructure/places/refine-coordinates";
+import {
+  fetchDestinationClassics,
+  searchInterestPlaces,
+} from "@/infrastructure/places/wikidata-client";
 import { enrichItineraryWithVerifiedPhotos } from "@/infrastructure/places/wikimedia-photo-client";
 import { fetchWikivoyageCityGuides } from "@/infrastructure/places/wikivoyage-client";
 import {
@@ -20,6 +24,7 @@ import {
 } from "@/infrastructure/security/idempotency";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseAiRepository } from "@/infrastructure/supabase/ai-repository";
+import { SupabaseDestinationGuidesCacheRepository } from "@/infrastructure/supabase/destination-guides-cache-repository";
 import { SupabaseItineraryRepository } from "@/infrastructure/supabase/itinerary-repository";
 import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
 import { SupabaseTripRepository } from "@/infrastructure/supabase/trip-repository";
@@ -91,6 +96,9 @@ export async function POST(
         const itineraryRepo = new SupabaseItineraryRepository(supabase);
         const travelerRepo = new SupabaseTravelerRepository(supabase);
         const aiRepo = new SupabaseAiRepository(supabase);
+        const guidesCacheRepo = new SupabaseDestinationGuidesCacheRepository(
+          supabase
+        );
 
         const [travelers, agencyExcerpt] = await Promise.all([
           travelerRepo.listByTrip(user.id, tripId).catch(() => []),
@@ -127,19 +135,31 @@ export async function POST(
               fetchWikivoyageCityGuides(destinations.join(" / "), {
                 isMock: aiProvider.isMock,
               }),
-            fetchOsmDining: () =>
-              fetchOsmDiningDirectory({
-                destination: trip.destination,
-                country: trip.country,
-                anchorCoords: selectedHotels
-                  .filter((h) => h.latitude !== null && h.longitude !== null)
-                  .map((h) => ({
-                    city: h.city,
-                    lat: h.latitude!,
-                    lng: h.longitude!,
-                  })),
+            fetchClassics: (destinations) =>
+              fetchDestinationClassics({
+                destinations,
+                cache: guidesCacheRepo,
                 isMock: aiProvider.isMock,
               }),
+            searchInterestPlaces: ({ destinations, country, interests }) =>
+              searchInterestPlaces({
+                destinations,
+                country,
+                interests,
+                isMock: aiProvider.isMock,
+              }),
+            verifyExistence: async (days, meta) => {
+              const gated = await verifyItineraryExistence(days, {
+                destination: meta.destination,
+                country: meta.country,
+                classics: meta.classics,
+                interestPlaces: meta.interestPlaces,
+                wikivoyageSeeExcerpt: meta.wikivoyageSeeExcerpt,
+                wikivoyageEatExcerpt: meta.wikivoyageEatExcerpt,
+                isMock: aiProvider.isMock,
+              });
+              return gated.days;
+            },
             enrichPhotos: (days, meta) =>
               enrichItineraryWithVerifiedPhotos(days, {
                 destination: meta.destination,
@@ -168,6 +188,7 @@ export async function POST(
               country: trip.country,
               startDate: trip.startDate,
               endDate: trip.endDate,
+              tripLegs: trip.tripLegs ?? null,
               selectedHotel: hotel
                 ? {
                     name: hotel.hotelName,
