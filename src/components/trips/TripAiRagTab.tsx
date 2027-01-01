@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Clock,
+  Download,
   FileText,
   Loader2,
   Send,
@@ -17,6 +18,7 @@ import {
   type TripAlert,
   type TripDocument,
 } from "@/domain/ai";
+import { validatePdfUpload } from "@/domain/pdf-validation";
 import {
   AiErrorCallout,
   type UiAiError,
@@ -104,6 +106,16 @@ export function TripAiRagTab({
       setUploadError({
         message: "Selecione um arquivo PDF antes de enviar.",
       });
+      return;
+    }
+
+    const headerBytes = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+    const validation = validatePdfUpload(
+      { size: file.size, name: file.name, mimeType: file.type },
+      headerBytes
+    );
+    if (!validation.ok) {
+      setUploadError({ message: validation.message });
       return;
     }
 
@@ -454,13 +466,29 @@ export function TripAiRagTab({
                     </p>
                   </div>
 
-                  <ConfirmActionButton
-                    label={`Remover ${doc.fileName}`}
-                    confirmLabel="Remover"
-                    ariaLabel={`Remover ${doc.fileName}`}
-                    iconOnly
-                    onConfirm={() => handleDeleteDocument(doc.id)}
-                  />
+                  <div className="flex shrink-0 items-center gap-2">
+                    <a
+                      href={`/api/trips/${tripId}/documents/${doc.id}/download`}
+                      download={doc.fileName}
+                      aria-label={`Baixar PDF ${doc.fileName}`}
+                      data-testid={`download-doc-${doc.id}`}
+                      className="vitrip-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface)] px-3 text-xs font-semibold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-surface-subtle)]"
+                    >
+                      <Download
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Baixar PDF</span>
+                    </a>
+
+                    <ConfirmActionButton
+                      label={`Remover ${doc.fileName}`}
+                      confirmLabel="Remover"
+                      ariaLabel={`Remover ${doc.fileName}`}
+                      iconOnly
+                      onConfirm={() => handleDeleteDocument(doc.id)}
+                    />
+                  </div>
                 </li>
               );
             })}
