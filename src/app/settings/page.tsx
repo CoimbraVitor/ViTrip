@@ -27,7 +27,7 @@ export default async function SettingsPage() {
       />
       <main
         id="main-content"
-        className="mx-auto max-w-4xl px-4 py-6 pb-24 md:pb-16"
+        className="mx-auto max-w-4xl px-4 py-6 pb-28 md:pb-16"
       >
         <ByokSettingsForm status={status} />
       </main>

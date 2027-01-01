@@ -1,11 +1,18 @@
-import type {
-  AiProviderPort,
-  UserAiKeyStatus,
-  UserSettingsRepositoryPort,
+import {
+  AI_PROVIDER_CATALOG,
+  type AiProviderConfig,
+  type AiProviderId,
+  type AiProviderPort,
+  type StoredAiProviderConfig,
+  type UserAiKeyStatus,
+  type UserSettingsRepositoryPort,
 } from "@/domain/ai";
 import { decryptSecret } from "@/infrastructure/security/crypto";
+import { AnthropicAiAdapter } from "./anthropic-ai-adapter";
+import { FallbackAiAdapter } from "./fallback-ai-adapter";
 import { GeminiAiAdapter } from "./gemini-ai-adapter";
 import { MockAiAdapter } from "./mock-ai-adapter";
+import { OpenAiCompatibleAiAdapter } from "./openai-compatible-ai-adapter";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
@@ -97,7 +104,6 @@ export function parseOwnerEmails(env: AiRuntimeEnv = process.env): string[] {
 
 /**
  * Checks if the authenticated user email matches OWNER_EMAIL (case/whitespace/quote safe).
- * When OWNER_EMAIL is not configured, returns true only if fallback-for-all is intended.
  */
 export function isOwnerAccountEmail(
   userEmail: string | null | undefined,
@@ -175,8 +181,6 @@ export function resolveAiKeyDecision(params: {
         };
       }
     } catch {
-      // If the owner account has a stale/unreadable BYOK key (e.g. APP_ENCRYPTION_KEY changed
-      // between local and production), fall back to the server GEMINI_API_KEY instead of blocking.
       if (ownerEnvKey) {
         console.warn(
           "[ViTrip AI] BYOK decryption failed for OWNER_EMAIL account; falling back to server GEMINI_API_KEY."
@@ -190,7 +194,7 @@ export function resolveAiKeyDecision(params: {
         };
       }
       throw new AiByokDecryptError(
-        "Não foi possível descriptografar sua chave BYOK salva (verifique APP_ENCRYPTION_KEY no servidor ou salve a chave novamente em Ajustes)."
+        "Não foi possível descriptografar sua chave salva (verifique APP_ENCRYPTION_KEY no servidor ou salve a chave novamente em Ajustes)."
       );
     }
   }
@@ -213,8 +217,113 @@ export function resolveAiKeyDecision(params: {
   }
 
   throw new AiKeyRequiredError(
-    "Nenhuma chave da Gemini API configurada para sua conta. Acesse Configurações para cadastrar sua própria chave gratuita do Google AI Studio (BYOK)."
+    "Nenhuma chave de IA configurada para sua conta. Acesse Ajustes para cadastrar sua chave pessoal."
   );
+}
+
+export function createAiAdapterForProvider(params: {
+  provider: AiProviderId;
+  apiKey: string;
+  model?: string;
+}): AiProviderPort {
+  const model =
+    params.model?.trim() || AI_PROVIDER_CATALOG[params.provider].defaultModel;
+
+  switch (params.provider) {
+    case "gemini":
+      return new GeminiAiAdapter(params.apiKey, model);
+    case "anthropic":
+      return new AnthropicAiAdapter({ apiKey: params.apiKey, model });
+    case "openai":
+    case "groq":
+    case "openrouter":
+      return new OpenAiCompatibleAiAdapter({
+        provider: params.provider,
+        apiKey: params.apiKey,
+        model,
+      });
+  }
+}
+
+async function loadMergedStoredProviders(
+  settingsRepo: UserSettingsRepositoryPort,
+  userId: string,
+  env: AiRuntimeEnv
+): Promise<{
+  providers: StoredAiProviderConfig[];
+  legacyEncryptedKey: string | null;
+  legacyKeyLast4: string | null;
+  tableAvailable: boolean;
+}> {
+  let storedProviders: StoredAiProviderConfig[] = [];
+  let tableAvailable = false;
+
+  if (typeof settingsRepo.listAiProviders === "function") {
+    try {
+      const listed = await settingsRepo.listAiProviders(userId);
+      storedProviders = listed.providers;
+      tableAvailable = listed.tableAvailable;
+    } catch {
+      storedProviders = [];
+      tableAvailable = false;
+    }
+  }
+
+  let legacyEncryptedKey: string | null = null;
+  let legacyKeyLast4: string | null = null;
+  try {
+    const legacy = await settingsRepo.getEncryptedKey(userId);
+    legacyEncryptedKey = legacy.encryptedKey;
+    legacyKeyLast4 = legacy.keyLast4;
+  } catch {
+    legacyEncryptedKey = null;
+    legacyKeyLast4 = null;
+  }
+
+  const merged = [...storedProviders];
+  const hasGeminiRow = merged.some((p) => p.provider === "gemini");
+  if (!hasGeminiRow && legacyEncryptedKey) {
+    const hasPriority1 = merged.some((p) => p.priority === 1);
+    const hasPriority2 = merged.some((p) => p.priority === 2);
+    merged.unshift({
+      provider: "gemini",
+      model: resolveGeminiModel(env),
+      encryptedApiKey: legacyEncryptedKey,
+      keyLast4: legacyKeyLast4 ?? "",
+      priority: hasPriority1 ? (hasPriority2 ? null : 2) : 1,
+      enabled: true,
+      isLegacyGemini: true,
+    });
+  }
+
+  return {
+    providers: merged,
+    legacyEncryptedKey,
+    legacyKeyLast4,
+    tableAvailable,
+  };
+}
+
+function selectPrimaryAndReserve(providers: StoredAiProviderConfig[]): {
+  primary: StoredAiProviderConfig | null;
+  reserve: StoredAiProviderConfig | null;
+} {
+  if (providers.length === 0) {
+    return { primary: null, reserve: null };
+  }
+
+  const primary =
+    providers.find((p) => p.priority === 1 && p.enabled) ??
+    providers.find((p) => p.priority === 1) ??
+    providers.find((p) => p.enabled) ??
+    providers[0];
+
+  const reserve =
+    providers.find(
+      (p) => p.priority === 2 && p.provider !== primary.provider
+    ) ?? null;
+
+  return { primary, reserve };
 }
 
 export async function getUserAiKeyStatus(
@@ -223,29 +332,61 @@ export async function getUserAiKeyStatus(
   userEmail: string | null | undefined,
   env: AiRuntimeEnv = process.env
 ): Promise<UserAiKeyStatus> {
-  let encryptedKey: string | null = null;
-  let keyLast4: string | null = null;
+  const { providers, legacyKeyLast4, tableAvailable } =
+    await loadMergedStoredProviders(settingsRepo, userId, env);
 
-  try {
-    const record = await settingsRepo.getEncryptedKey(userId);
-    encryptedKey = record.encryptedKey;
-    keyLast4 = record.keyLast4;
-  } catch {
-    // Keep ownerEnvKeyAvailable status resilient even if user_settings lookup fails transiently
-  }
+  const { primary, reserve } = selectPrimaryAndReserve(providers);
+
+  const publicProviders: AiProviderConfig[] = providers.map((item) => ({
+    provider: item.provider,
+    model: item.model,
+    keyLast4: item.keyLast4,
+    priority: item.priority,
+    enabled: item.enabled,
+    isLegacyGemini: item.isLegacyGemini,
+  }));
 
   const isOwner = isOwnerAccountEmail(userEmail, env);
   const hasServerKey = Boolean(cleanEnvValue(env.GEMINI_API_KEY));
 
   return {
-    hasByokKey: Boolean(encryptedKey),
-    keyLast4,
+    hasByokKey: publicProviders.length > 0,
+    keyLast4: primary?.keyLast4 ?? legacyKeyLast4,
     mockAiActive: isMockAiEnabled(env),
     ownerEnvKeyAvailable: isOwnerEligibleForEnvKey(userEmail, env),
     isOwnerAccount: isOwner,
     serverEnvKeyMissing: isOwner && !hasServerKey,
-    configuredModel: resolveGeminiModel(env),
+    configuredModel: primary?.model ?? resolveGeminiModel(env),
+    providers: publicProviders,
+    primaryProvider: primary?.provider ?? null,
+    reserveProvider: reserve?.provider ?? null,
+    fallbackEnabled: reserve ? reserve.enabled : false,
+    multiProviderTableAvailable: tableAvailable,
   };
+}
+
+export async function resolveStoredProviderKey(params: {
+  settingsRepo: UserSettingsRepositoryPort;
+  userId: string;
+  provider: AiProviderId;
+  env?: AiRuntimeEnv;
+}): Promise<{ apiKey: string; model: string } | null> {
+  const env = params.env ?? process.env;
+  const { providers } = await loadMergedStoredProviders(
+    params.settingsRepo,
+    params.userId,
+    env
+  );
+  const match = providers.find((p) => p.provider === params.provider);
+  if (!match) return null;
+
+  const masterSecret = cleanEnvValue(env.APP_ENCRYPTION_KEY);
+  const decrypted = cleanEnvValue(
+    decryptSecret(match.encryptedApiKey, masterSecret)
+  );
+  if (!decrypted) return null;
+
+  return { apiKey: decrypted, model: match.model };
 }
 
 export async function resolveAiProviderForUser(
@@ -258,23 +399,95 @@ export async function resolveAiProviderForUser(
     return new MockAiAdapter();
   }
 
-  let encryptedByokKey: string | null = null;
+  let mergedProviders: StoredAiProviderConfig[] = [];
+  let legacyEncryptedKey: string | null = null;
+
   try {
-    const record = await settingsRepo.getEncryptedKey(userId);
-    encryptedByokKey = record.encryptedKey;
+    const loaded = await loadMergedStoredProviders(settingsRepo, userId, env);
+    mergedProviders = loaded.providers;
+    legacyEncryptedKey = loaded.legacyEncryptedKey;
   } catch (err) {
-    // If user_settings lookup fails for OWNER_EMAIL, still allow server GEMINI_API_KEY fallback
     if (!resolveOwnerEnvKey(userEmail, env)) {
       throw err;
     }
     console.warn(
-      "[ViTrip AI] Failed to read user_settings for OWNER_EMAIL; falling back to server GEMINI_API_KEY."
+      "[ViTrip AI] Failed to read AI settings for OWNER_EMAIL; falling back to server GEMINI_API_KEY."
     );
+  }
+
+  const { primary, reserve } = selectPrimaryAndReserve(mergedProviders);
+
+  if (primary) {
+    const masterSecret = cleanEnvValue(env.APP_ENCRYPTION_KEY);
+    const ownerEnvKey = resolveOwnerEnvKey(userEmail, env);
+
+    let primaryApiKey: string | null = null;
+    try {
+      primaryApiKey = cleanEnvValue(
+        decryptSecret(primary.encryptedApiKey, masterSecret)
+      );
+    } catch {
+      if (ownerEnvKey) {
+        console.warn(
+          "[ViTrip AI] Primary BYOK decryption failed for OWNER_EMAIL; falling back to server GEMINI_API_KEY."
+        );
+        return new GeminiAiAdapter(ownerEnvKey, resolveGeminiModel(env));
+      }
+      throw new AiByokDecryptError(
+        "Não foi possível descriptografar sua chave salva (verifique APP_ENCRYPTION_KEY no servidor ou salve a chave novamente em Ajustes)."
+      );
+    }
+
+    if (primaryApiKey) {
+      const primaryAdapter = createAiAdapterForProvider({
+        provider: primary.provider,
+        apiKey: primaryApiKey,
+        model: primary.model,
+      });
+
+      let reserveEntry: {
+        provider: AiProviderId;
+        model: string;
+        adapter: AiProviderPort;
+      } | null = null;
+
+      if (reserve && reserve.enabled) {
+        try {
+          const reserveApiKey = cleanEnvValue(
+            decryptSecret(reserve.encryptedApiKey, masterSecret)
+          );
+          if (reserveApiKey) {
+            reserveEntry = {
+              provider: reserve.provider,
+              model: reserve.model,
+              adapter: createAiAdapterForProvider({
+                provider: reserve.provider,
+                apiKey: reserveApiKey,
+                model: reserve.model,
+              }),
+            };
+          }
+        } catch {
+          console.warn(
+            `[ViTrip AI] Reserve provider "${reserve.provider}" key could not be decrypted; continuing with primary "${primary.provider}".`
+          );
+        }
+      }
+
+      return new FallbackAiAdapter(
+        {
+          provider: primary.provider,
+          model: primary.model,
+          adapter: primaryAdapter,
+        },
+        reserveEntry
+      );
+    }
   }
 
   const decision = resolveAiKeyDecision({
     userEmail,
-    encryptedByokKey,
+    encryptedByokKey: legacyEncryptedKey,
     env,
   });
 
