@@ -5,11 +5,13 @@ import {
   type AiProviderPort,
   type AiRepositoryPort,
   type AuditContextInput,
+  type ClassicLandmarkRef,
   type DocumentType,
   type ExtractedTripPdfData,
   type ExtractionMode,
   type GeneratedItineraryDayDraft,
   type GenerateItineraryInput,
+  type InterestPlaceRef,
   type ItineraryGenerationMode,
   type PdfExtractorPort,
   type RagAnswerResult,
@@ -23,6 +25,7 @@ import type {
   ItineraryRepository,
   PlaceSource,
 } from "@/domain/itinerary";
+import { buildItineraryDaySchedules } from "@/domain/itinerary-calendar";
 import { sanitizeGeneratedDays } from "@/domain/itinerary-guardrails";
 import { resolveTripTravelersContext, type TripProfile } from "@/domain/trip";
 import {
@@ -270,7 +273,7 @@ function computeTripDayCount(startDate: string, endDate: string): number {
   const end = Date.parse(`${endDate}T00:00:00Z`);
   if (Number.isNaN(start) || Number.isNaN(end) || end < start) return 3;
   const raw = Math.round((end - start) / 86_400_000) + 1;
-  return Math.max(1, Math.min(raw, 7)); // cap per generation to 7 days for crisp JSON & token economy
+  return Math.max(1, Math.min(raw, 10)); // cap per generation to 10 days for crisp JSON & token economy
 }
 
 function addDaysIso(startDate: string, offsetDays: number): string | null {
@@ -304,11 +307,31 @@ export async function generateAndPersistItinerary(
     aiRepo?: Pick<AiRepositoryPort, "getEditorialSummary" | "saveEditorialSummary">;
     fetchWikivoyage?: (
       destinations: string[]
-    ) => Promise<{ excerpt: string | null; sources: PlaceSource[] }>;
-    fetchOsmDining?: () => Promise<{
+    ) => Promise<{
       excerpt: string | null;
+      seeGuide?: string | null;
+      eatGuide?: string | null;
       sources: PlaceSource[];
     }>;
+    fetchClassics?: (
+      destinations: Array<{ city: string; country: string }>
+    ) => Promise<{ classics: ClassicLandmarkRef[]; sources: PlaceSource[] }>;
+    searchInterestPlaces?: (params: {
+      destinations: string[];
+      country: string;
+      interests: string[];
+    }) => Promise<{ places: InterestPlaceRef[]; sources: PlaceSource[] }>;
+    verifyExistence?: (
+      days: GeneratedItineraryDayDraft[],
+      meta: {
+        destination: string;
+        country: string;
+        classics: ClassicLandmarkRef[];
+        interestPlaces: InterestPlaceRef[];
+        wikivoyageSeeExcerpt: string | null;
+        wikivoyageEatExcerpt: string | null;
+      }
+    ) => Promise<GeneratedItineraryDayDraft[]>;
     enrichPhotos?: (
       days: GeneratedItineraryDayDraft[],
       meta: { destination: string }
@@ -434,52 +457,121 @@ export async function generateAndPersistItinerary(
     }
   }
 
-  // Fetch Wikivoyage + OpenStreetMap dining in parallel (0 tokens, free, fail-safe)
+  // Layer 1 · Real searches BEFORE AI (0 tokens, parallel, fail-safe):
+  // Wikidata classics + Wikipedia interest places + Wikivoyage (separate See & Eat budgets)
   let wikivoyageExcerpt: string | null = params.input.wikivoyageExcerpt ?? null;
+  let wikivoyageSeeExcerpt: string | null = params.input.wikivoyageSeeExcerpt ?? null;
+  let wikivoyageEatExcerpt: string | null = params.input.wikivoyageEatExcerpt ?? null;
   let wikivoyageSources: PlaceSource[] = params.input.wikivoyageSources ?? [];
-  let osmDiningExcerpt: string | null = params.input.osmDiningExcerpt ?? null;
-  let osmDiningSources: PlaceSource[] = params.input.osmDiningSources ?? [];
+  let classics: ClassicLandmarkRef[] = params.input.classics ?? [];
+  let interestPlaces: InterestPlaceRef[] = params.input.interestPlaces ?? [];
+
+  const resolvedTravelers = resolveTripTravelersContext(
+    params.tripProfile,
+    params.input.travelers
+  );
+
+  const daySchedules =
+    params.input.daySchedules ??
+    buildItineraryDaySchedules({
+      startDate: params.input.startDate,
+      targetDayNumbers,
+      destination: params.input.destination,
+      country: params.input.country,
+      tripLegs: params.input.tripLegs ?? null,
+      selectedHotels: params.input.selectedHotels ?? (
+        params.input.selectedHotel
+          ? [
+              {
+                name: params.input.selectedHotel.name,
+                address: params.input.selectedHotel.address,
+              },
+            ]
+          : []
+      ),
+    });
 
   const destCandidates = Array.from(
     new Set(
       [
+        ...(params.input.tripLegs?.map((l) => l.city).filter(Boolean) ?? []),
         params.input.destination,
         ...(params.input.selectedHotels?.map((h) => h.city).filter(Boolean) ?? []),
       ].filter((s): s is string => Boolean(s && s.trim()))
     )
   );
 
-  const [wikiRes, osmRes] = await Promise.all([
-    deps.fetchWikivoyage && !wikivoyageExcerpt
-      ? deps.fetchWikivoyage(destCandidates).catch(() => ({ excerpt: null, sources: [] }))
+  const classicTargets =
+    params.input.tripLegs && params.input.tripLegs.length > 0
+      ? params.input.tripLegs.map((l) => ({
+          city: l.city,
+          country: l.country || params.input.country,
+        }))
+      : destCandidates.map((city) => ({ city, country: params.input.country }));
+
+  const interestKeywords = Array.from(
+    new Set(
+      [
+        ...(params.tripProfile?.interests ?? []),
+        ...resolvedTravelers.flatMap((t) =>
+          t.professionInterests
+            .split(/[,;/·]+/)
+            .map((s) => s.trim())
+            .filter((s) => s.length >= 3)
+        ),
+      ].filter(Boolean)
+    )
+  );
+
+  const [wikiRes, classicsRes, interestRes] = await Promise.all([
+    deps.fetchWikivoyage && !wikivoyageExcerpt && !wikivoyageSeeExcerpt
+      ? deps
+          .fetchWikivoyage(destCandidates)
+          .catch(() => ({ excerpt: null, seeGuide: null, eatGuide: null, sources: [] }))
       : Promise.resolve(null),
-    deps.fetchOsmDining && !osmDiningExcerpt
-      ? deps.fetchOsmDining().catch(() => ({ excerpt: null, sources: [] }))
+    deps.fetchClassics && classics.length === 0
+      ? deps
+          .fetchClassics(classicTargets)
+          .catch(() => ({ classics: [], sources: [] }))
+      : Promise.resolve(null),
+    deps.searchInterestPlaces && interestPlaces.length === 0 && interestKeywords.length > 0
+      ? deps
+          .searchInterestPlaces({
+            destinations: destCandidates,
+            country: params.input.country,
+            interests: interestKeywords,
+          })
+          .catch(() => ({ places: [], sources: [] }))
       : Promise.resolve(null),
   ]);
 
   if (wikiRes) {
     wikivoyageExcerpt = wikiRes.excerpt;
-    wikivoyageSources = wikiRes.sources;
+    wikivoyageSeeExcerpt = wikiRes.seeGuide ?? wikiRes.excerpt;
+    wikivoyageEatExcerpt = wikiRes.eatGuide ?? null;
+    wikivoyageSources = [...wikivoyageSources, ...wikiRes.sources];
   }
-  if (osmRes) {
-    osmDiningExcerpt = osmRes.excerpt;
-    osmDiningSources = osmRes.sources;
+  if (classicsRes) {
+    classics = classicsRes.classics;
+    wikivoyageSources = [...wikivoyageSources, ...classicsRes.sources];
+  }
+  if (interestRes) {
+    interestPlaces = interestRes.places;
+    wikivoyageSources = [...wikivoyageSources, ...interestRes.sources];
   }
 
-  // Step 1: Generate BEFORE any destructive DB mutation!
-  const resolvedTravelers = resolveTripTravelersContext(
-    params.tripProfile,
-    params.input.travelers
-  );
+  // Layer 2 · Generate BEFORE any destructive DB mutation (3-stage logical pipeline)
   const rawBundle = await deps.aiProvider.generateItinerary({
     ...params.input,
     travelers: resolvedTravelers,
     targetDayNumbers,
+    daySchedules,
+    classics,
+    interestPlaces,
     wikivoyageExcerpt,
+    wikivoyageSeeExcerpt,
+    wikivoyageEatExcerpt,
     wikivoyageSources,
-    osmDiningExcerpt,
-    osmDiningSources,
     lockedDayAttractions,
     otherDaysAttractionNames,
   });
@@ -501,12 +593,24 @@ export async function generateAndPersistItinerary(
     blockedNames: mode === "replace_batch" ? otherDaysAttractionNames : undefined,
   });
 
-  // Step 3: Enrich verified Wikimedia Commons photos & refine coastal coordinates
-  const withPhotos = deps.enrichPhotos
-    ? await deps.enrichPhotos(sanitizedDays, {
+  // Layer 3 · Existence Gate (anti-hallucination post-check against geocoder + classics + guides)
+  const verifiedDays = deps.verifyExistence
+    ? await deps.verifyExistence(sanitizedDays, {
         destination: params.input.destination,
+        country: params.input.country,
+        classics,
+        interestPlaces,
+        wikivoyageSeeExcerpt,
+        wikivoyageEatExcerpt,
       })
     : sanitizedDays;
+
+  // Step 3: Enrich verified Wikimedia Commons photos & refine coastal coordinates
+  const withPhotos = deps.enrichPhotos
+    ? await deps.enrichPhotos(verifiedDays, {
+        destination: params.input.destination,
+      })
+    : verifiedDays;
 
   const refinedDays = deps.refineCoordinates
     ? await deps.refineCoordinates(withPhotos, {
@@ -610,6 +714,7 @@ export async function generateAndPersistItinerary(
             imageUrl: attr.imageUrl ?? null,
             imageAttribution: attr.imageAttribution ?? null,
             personaMatch: attr.personaMatch ?? null,
+            verificationStatus: attr.verificationStatus,
             latitude: attr.latitude,
             longitude: attr.longitude,
             address: attr.address,
@@ -626,6 +731,9 @@ export async function generateAndPersistItinerary(
             category: dining.category,
             specialty: dining.specialty,
             whyRecommended: dining.whyRecommended ?? "",
+            closedDay: dining.closedDay ?? null,
+            reservationTip: dining.reservationTip ?? null,
+            verificationStatus: dining.verificationStatus,
             priceRange: dining.priceRange,
             walkingMinutes: dining.walkingMinutes,
             latitude: dining.latitude,
@@ -676,6 +784,7 @@ export async function generateAndPersistItinerary(
           imageUrl: attr.imageUrl ?? null,
           imageAttribution: attr.imageAttribution ?? null,
           personaMatch: attr.personaMatch ?? null,
+          verificationStatus: attr.verificationStatus,
           latitude: attr.latitude,
           longitude: attr.longitude,
           address: attr.address,
@@ -691,6 +800,9 @@ export async function generateAndPersistItinerary(
           category: dining.category,
           specialty: dining.specialty,
           whyRecommended: dining.whyRecommended ?? "",
+          closedDay: dining.closedDay ?? null,
+          reservationTip: dining.reservationTip ?? null,
+          verificationStatus: dining.verificationStatus,
           priceRange: dining.priceRange,
           walkingMinutes: dining.walkingMinutes,
           latitude: dining.latitude,

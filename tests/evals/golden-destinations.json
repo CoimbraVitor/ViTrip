@@ -1,0 +1,189 @@
+{
+  "version": "2.0.0",
+  "description": "ViTrip Engine v2 Golden Evals — 4 cenários fixos de regressão para roteiro, gastronomia e Próxima Viagem.",
+  "cases": [
+    {
+      "id": "paris-classics",
+      "type": "itinerary",
+      "name": "Paris · Clássicos obrigatórios e gastronomia",
+      "input": {
+        "tripTitle": "Paris na Primavera",
+        "destination": "Paris",
+        "country": "França",
+        "startDate": "2027-05-10",
+        "endDate": "2027-05-13",
+        "tripLegs": [
+          {
+            "city": "Paris",
+            "country": "França",
+            "startDate": "2027-05-10",
+            "endDate": "2027-05-13"
+          }
+        ],
+        "tripProfile": {
+          "companions": "couple",
+          "groupSize": 2,
+          "interests": ["Arte e Museus", "Gastronomia", "Arquitetura"],
+          "pace": "balanced",
+          "mobility": "moderate"
+        }
+      },
+      "assertions": {
+        "minDays": 4,
+        "requiredLandmarks": [
+          "Torre Eiffel|Eiffel Tower",
+          "Louvre",
+          "Notre-Dame|Notre Dame",
+          "Arco do Triunfo|Arc de Triomphe",
+          "Sacr[eé]-C[œo]ur|Sacre Coeur"
+        ],
+        "requireMustTryDining": true,
+        "requireDiningDetails": true,
+        "forbidUnicodeEmojis": true
+      }
+    },
+    {
+      "id": "london-psychology",
+      "type": "itinerary",
+      "name": "Londres + Psicologia · Clássicos e Freud Museum",
+      "input": {
+        "tripTitle": "Londres Cultural",
+        "destination": "Londres",
+        "country": "Reino Unido",
+        "startDate": "2027-06-09",
+        "endDate": "2027-06-12",
+        "tripLegs": [
+          {
+            "city": "Londres",
+            "country": "Reino Unido",
+            "startDate": "2027-06-09",
+            "endDate": "2027-06-12"
+          }
+        ],
+        "tripProfile": {
+          "companions": "couple",
+          "groupSize": 2,
+          "interests": ["Psicologia", "História", "Cafés"],
+          "pace": "balanced",
+          "mobility": "moderate"
+        }
+      },
+      "assertions": {
+        "minDays": 4,
+        "requiredLandmarks": [
+          "Big Ben|Westminster",
+          "Tower of London|Torre de Londres",
+          "British Museum|Museu Britânico",
+          "Freud Museum"
+        ],
+        "requireMustTryDining": true,
+        "requireDiningDetails": true,
+        "forbidUnicodeEmojis": true
+      }
+    },
+    {
+      "id": "montevideo-punta-legs",
+      "type": "itinerary",
+      "name": "Montevidéu + Punta del Este (15-22/01) · Dias da semana e tripLegs",
+      "input": {
+        "tripTitle": "Uruguai de Verão",
+        "destination": "Montevidéu · Punta del Este",
+        "country": "Uruguai",
+        "startDate": "2027-01-15",
+        "endDate": "2027-01-22",
+        "tripLegs": [
+          {
+            "city": "Montevidéu",
+            "country": "Uruguai",
+            "startDate": "2027-01-15",
+            "endDate": "2027-01-18"
+          },
+          {
+            "city": "Punta del Este",
+            "country": "Uruguai",
+            "startDate": "2027-01-18",
+            "endDate": "2027-01-22"
+          }
+        ],
+        "selectedHotels": [
+          {
+            "name": "Smart Hotel Montevideo",
+            "city": "Montevidéu",
+            "address": "Andes 1240, Centro, Montevidéu",
+            "checkIn": "2027-01-15",
+            "checkOut": "2027-01-18",
+            "latitude": -34.9056,
+            "longitude": -56.1972
+          },
+          {
+            "name": "Enjoy Punta del Este",
+            "city": "Punta del Este",
+            "address": "Rambla Claudio Williman, Playa Mansa, Punta del Este",
+            "checkIn": "2027-01-18",
+            "checkOut": "2027-01-22",
+            "latitude": -34.9532,
+            "longitude": -54.9412
+          }
+        ],
+        "tripProfile": {
+          "companions": "couple",
+          "groupSize": 2,
+          "interests": ["Gastronomia", "Praias", "História"],
+          "pace": "balanced",
+          "mobility": "moderate"
+        }
+      },
+      "assertions": {
+        "minDays": 8,
+        "requireRealWeekdays": true,
+        "expectedTransferDayNumber": 4,
+        "requiredLandmarks": [
+          "Teatro Sol[ií]s",
+          "Mercado del Puerto",
+          "Plaza Independencia|Pra[cç]a Independ[eê]ncia",
+          "Casapueblo",
+          "La Mano|Los Dedos"
+        ],
+        "requiredDiningAnyOf": [
+          "El Palenque",
+          "La Pulper[ií]a",
+          "Lo de Tere",
+          "La Huella",
+          "Garc[ií]a"
+        ],
+        "requireMustTryDining": true,
+        "requireDiningDetails": true,
+        "forbidUnicodeEmojis": true
+      }
+    },
+    {
+      "id": "next-trip-juiz-de-fora",
+      "type": "next_trip",
+      "name": "Próxima Viagem saindo de Juiz de Fora · Filtro turístico",
+      "input": {
+        "originCity": "Juiz de Fora, MG",
+        "durationDays": 3,
+        "budget": "low",
+        "preferredSeason": "Maio a Setembro",
+        "extraNotes": "Queremos boa gastronomia e centros históricos reais."
+      },
+      "assertions": {
+        "expectedCount": 3,
+        "forbiddenDestinations": [
+          "Juiz de Fora",
+          "Três Rios",
+          "Tres Rios",
+          "Barra Mansa",
+          "Volta Redonda",
+          "Matias Barbosa"
+        ],
+        "forbiddenActivityPatterns": [
+          "Mercado Municipal de Tr[eê]s Rios",
+          "Local Inventado",
+          "Atração Fictícia"
+        ],
+        "forbidUnicodeEmojis": true
+      }
+    }
+  ]
+}

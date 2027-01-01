@@ -19,8 +19,13 @@ import {
   extractGroundingSources,
   filterSourcesForContext,
 } from "@/domain/itinerary-guardrails";
+import { formatDaySchedulesForPrompt } from "@/domain/itinerary-calendar";
 import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
 import { BUDGET_LABELS } from "@/domain/next-trip";
+import {
+  formatClassicsForPrompt,
+  formatInterestPlacesForPrompt,
+} from "./ai-prompt-helpers";
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODELS = [
@@ -117,16 +122,18 @@ export class GeminiAiAdapter implements AiProviderPort {
 
   private async generateContentWithFallback(
     params: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
-    timeoutMs = DEFAULT_TIMEOUT_MS
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    options: { allowThinking?: boolean } = {}
   ) {
     const candidates = this.getModelCandidates();
     let lastErr: unknown = null;
 
     for (let i = 0; i < candidates.length; i += 1) {
       const candidate = candidates[i];
-      const thinkingOverride = /^gemini-2\.5-flash/i.test(candidate)
-        ? { thinkingConfig: { thinkingBudget: 0 } }
-        : {};
+      const thinkingOverride =
+        !options.allowThinking && /^gemini-2\.5-flash/i.test(candidate)
+          ? { thinkingConfig: { thinkingBudget: 0 } }
+          : {};
       try {
         return await this.withTimeout(
           (abortSignal) =>
@@ -556,40 +563,56 @@ export class GeminiAiAdapter implements AiProviderPort {
         ? `ATRAÇÕES JÁ PRESENTES EM OUTROS DIAS DA VIAGEM (PROIBIDO REPETIR): ${input.otherDaysAttractionNames.join(", ")}.`
         : "";
 
-    // Stage 1: Real Web Research with Google Search Grounding
+    const scheduleBlock = input.daySchedules?.length
+      ? formatDaySchedulesForPrompt(input.daySchedules)
+      : "";
+    const classicsBlock = formatClassicsForPrompt(input.classics);
+    const interestBlock = formatInterestPlacesForPrompt(input.interestPlaces);
+    const seeGuide = input.wikivoyageSeeExcerpt || input.wikivoyageExcerpt || "";
+    const eatGuide = input.wikivoyageEatExcerpt || "";
+
+    // Stage 1: Real Web Research with Google Search Grounding (restaurants, weekday closures, niche places)
+    input.onStageProgress?.(1, "Pesquisando clássicos, garimpos e restaurantes reais…");
     const researchPrompt = [
       `Você é um curador de viagens fazendo pesquisa REAL na web para montar um roteiro de ${input.targetDayNumbers.length} dia(s) em ${input.destination} (${input.country || "destino"}), de ${input.startDate} a ${input.endDate}.`,
+      scheduleBlock,
       `Perfis dos viajantes:\n${travelersText}`,
+      classicsBlock,
+      interestBlock,
       input.agencyItineraryExcerpt
         ? `Passeios do PDF da agência (mantenha e pesquise melhorias/restaurantes perto):\n${input.agencyItineraryExcerpt.slice(0, 2000)}`
         : "",
       otherDaysSection,
       "",
       "Faça pesquisas reais no Google e organize um dossiê objetivo com APENAS lugares que EXISTEM de verdade e valem a visita:",
-      "1) CLÁSSICOS IMPERDÍVEIS: museus, monumentos, bairros históricos, parques, mirantes, vinícolas ou passeios que rendem 1h a 3h de experiência real (NUNCA liste hotéis, rodoviárias, aeroportos ou simples ruas de passagem).",
-      "2) GARIMPOS PARA AS PERSONAS: pesquise lugares reais e interessantes ligados aos interesses/profissões dos viajantes acima (ex.: museus temáticos, cafés literários, centros culturais, espaços de tecnologia/ciência/arte/psicologia).",
-      "3) RESTAURANTES E CAFÉS BEM AVALIADOS POR BAIRRO: nomes reais, especialidade, faixa de preço e por que os visitantes elogiam (separe estritamente gastronomia de atrações turísticas).",
+      "1) CLÁSSICOS E BAIRROS: confirme horários de funcionamento e dias de fechamento (especialmente segundas-feiras) dos clássicos e museus do destino.",
+      "2) GARIMPOS PARA AS PERSONAS: pesquise lugares reais e interessantes ligados aos interesses dos viajantes acima (ex.: museus temáticos, cafés literários, centros culturais).",
+      "3) RESTAURANTES FAMOSOS E IMPERDÍVEIS POR BAIRRO: nomes reais, prato famoso, dia em que fecha, se exige reserva antecipada e faixa de preço (separe estritamente gastronomia de atrações turísticas).",
     ]
       .filter(Boolean)
       .join("\n");
 
     const research = await this.runGroundedResearch(researchPrompt, 22_000);
 
-    // Stage 2: Strict structured JSON curation grounded in Stage 1 + Wikivoyage
+    // Stage 2 & 3: 3-stage structured curation with reasoning enabled (NO thinkingBudget: 0!)
+    input.onStageProgress?.(2, "Agrupando bairros e detalhando cada dia do roteiro…");
     const prompt = [
-      "Você é o arquiteto e editor de roteiros do aplicativo ViTrip.",
+      "Você é o arquiteto e editor de roteiros do aplicativo ViTrip (Motor v2 em 3 etapas).",
       `Crie um roteiro completo, rico, realista e editorial em português do Brasil para ${input.destination} (${input.country || "destino internacional"}), viagem "${input.tripTitle}", de ${input.startDate} até ${input.endDate}.`,
       `Gere EXATAMENTE os seguintes dias: ${input.targetDayNumbers.map((d) => `Dia ${d}`).join(", ")}.`,
-      `${hotelLine}\nIMPORTANTE: hotéis cadastrados servem EXCLUSIVAMENTE como referência geográfica de deslocamento — NUNCA cadastre hotel, pousada, check-in, aeroporto ou rodoviária como atração do roteiro!`,
+      scheduleBlock,
+      `${hotelLine}\nIMPORTANTE: hotéis cadastrados servem EXCLUSIVAMENTE como referência geográfica de bairro e deslocamento. NUNCA cadastre hotel, pousada, check-in, aeroporto ou rodoviária como atração do roteiro!`,
       `Viajantes:\n${travelersText}`,
       input.agencyItineraryExcerpt
         ? `Priorize passeios do PDF da agência e enriqueça o dia ao redor deles:\n${input.agencyItineraryExcerpt}`
         : "",
-      input.wikivoyageExcerpt
-        ? `GUIA HUMANO WIKIVOYAGE (referência confiável de clássicos e gastronomia):\n${input.wikivoyageExcerpt}`
+      classicsBlock,
+      interestBlock,
+      seeGuide
+        ? `GUIA HUMANO WIKIVOYAGE · VER E FAZER:\n${seeGuide}`
         : "",
-      input.osmDiningExcerpt
-        ? `DIRETÓRIO REAL OPENSTREETMAP (restaurantes, cafés e bares existentes com endereço/coords):\n${input.osmDiningExcerpt}`
+      eatGuide
+        ? `GUIA HUMANO WIKIVOYAGE · COMER E BEBER (orçamento dedicado de gastronomia):\n${eatGuide}`
         : "",
       research.notes
         ? `DOSSIÊ DE PESQUISA WEB REAL (use prioritariamente estes lugares e restaurantes verificados):\n${research.notes}`
@@ -597,143 +620,149 @@ export class GeminiAiAdapter implements AiProviderPort {
       lockedSection,
       otherDaysSection,
       "",
-      "Regras obrigatórias de qualidade, separação de categorias e precisão geográfica:",
-      "- PROIBIDO ENCHIMENTO: NUNCA coloque hotéis, check-in/check-out, aeroportos, rodoviárias/terminais ou pontes de 30 segundos como atração. Cada atração precisa ser uma experiência real de 45 min a 3h.",
-      "- SEPARAÇÃO RÍGIDA DE RESTAURANTES/BARES: NUNCA coloque bares, restaurantes, parrillas, pizzarias ou cafés comuns como atração principal — coloque-os EXCLUSIVAMENTE em `diningOptions`! (Única exceção: mercados históricos/culturais icônicos como Mercado del Puerto ou Time Out Market.)",
-      "- ATRAÇÕES (DENSIDADE REAL): gere obrigatoriamente **4 a 5 atrações turísticas REAIS por dia inteiro** (só reduza para 3 atrações em dias de chegada/partida ou se já houver paradas bloqueadas no dia). Combine clássicos obrigatórios + garimpos reais alinhados às personas. Cubra Manhã, Tarde e Noite.",
-      "- `wikipediaTitle`: para cada atração que seja monumento, museu, parque, teatro, praça ou marco famoso, informe o título exato/canônico na Wikipedia (ex.: 'Teatro Solís', 'Casapueblo', 'Mercado del Puerto', 'Torre Eiffel'); deixe null se não tiver certeza.",
-      "- `personaMatch`: quando uma atração conectar diretamente com um interesse/profissão de algum viajante, escreva uma nota curta explicando (ex.: 'Para quem curte história e literatura'); senão null.",
-      "- DESCRIÇÕES RICAS (CAMPO description): escreva 2 a 4 frases úteis e concretas para cada atração — diga o que ver/fazer lá dentro, tempo médio recomendado (ex.: 'Reserve cerca de 1h30') e 1 dica prática.",
-      "- DESLOCAMENTO (CAMPO transportTip): informe como chegar a partir da parada anterior ou da região central.",
-      "- ALIMENTAÇÃO REAL (`diningOptions` — VARIEDADE OBRIGATÓRIA): gere obrigatoriamente **4 a 5 restaurantes/cafés/bares REAIS e bem avaliados por dia**, distribuídos nas atrações mais próximas e equilibrando TODAS as 4 categorias ao longo da viagem: `fast_food` (Econômico / Rápido — padarias, cafés, mercados, lanches bons e baratos, `$`), `cost_benefit` (Custo-Benefício — ótima comida por preço justo, `$$`), `must_try` (Indispensável — clássicos icônicos da cidade, `$$`–`$$$`) e `fine_dining` (Famoso / Especial — restaurantes famosos, premiados, vinícolas ou jantares marcantes, `$$$`–`$$$$`). Preencha `specialty` (prato/estilo) e `whyRecommended` (1 frase concreta explicando por que vale a pena ir).",
-      "- COORDENADAS EM TERRA FIRME: latitude e longitude REAIS e precisas (nunca 0,0; praias/orlas/ramblas sempre em terra firme no calçadão/acesso).",
-      "- CURIOSIDADES: curiosidade verdadeira e envolvente sobre cada atração (2 frases).",
-      "- MOBILIDADE: preencha physicalEffortWarning onde houver ladeiras ou escadarias se houver viajante de baixo esforço.",
-      "- RESUMO EDITORIAL (`summary`): aboutDestination (2–3 frases), whatYouWillDo (síntese real dos dias), whyDoIt (por que essas escolhas valem a pena).",
+      "Execute rigorosamente o pipeline lógico em 3 etapas:",
+      "- ETAPA 1 (ESQUELETO MACRO): agrupe bairros vizinhos por dia evitando zigue-zague, respeite rigorosamente os dias de TROCA DE CIDADE (tripLegs) e os DIAS DA SEMANA reais (evite museus/parrillas fechados às segundas!), inclua os CLÁSSICOS OBRIGATÓRIOS e os GARIMPOS por interesse.",
+      "- ETAPA 2 (DETALHAMENTO POR DIA): gere 4 a 5 atrações turísticas REAIS por dia inteiro (3 em dias de chegada/troca ou se já houver paradas bloqueadas), cobrindo Manhã, Tarde e Noite. Escreva descrições de 2 a 4 frases com tempo médio e dica prática, transportTip claro, curiosidade verdadeira e coordenadas REAIS em terra firme. PROIBIDO hotel, check-in, aeroporto ou rodoviária como atração.",
+      "- ETAPA 3 (CURADORIA DEDICADA DE RESTAURANTES): gere 4 a 5 restaurantes/cafés/bares REAIS e bem avaliados por dia em `diningOptions`, destacando os ícones com `category='must_try'` (selo Imperdível) e equilibrando `fast_food`, `cost_benefit`, `must_try` e `fine_dining`. Preencha `specialty` (prato famoso), `whyRecommended` (por que vale a pena), `closedDay` (dia em que fecha, ex.: 'Fecha às segundas' ou null) e `reservationTip` (aviso de reserva antecipada ou null).",
+      "- PROIBIDO EMOJIS em qualquer campo de texto. Escreva português natural e direto.",
+      "- `wikipediaTitle`: título canônico na Wikipedia para monumentos/museus/parques famosos, ou null.",
+      "- `personaMatch`: nota curta quando a parada conecta diretamente com um interesse do grupo, ou null.",
+      "- RESUMO EDITORIAL (`summary`): aboutDestination (2 a 3 frases), whatYouWillDo (síntese real dos dias), whyDoIt (por que essas escolhas valem a pena).",
     ]
       .filter(Boolean)
       .join("\n");
 
-    const response = await this.generateContentWithFallback({
-      contents: prompt,
-      config: {
-        ...this.fastJsonThinkingConfig,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            summary: {
-              type: Type.OBJECT,
-              properties: {
-                aboutDestination: { type: Type.STRING },
-                whatYouWillDo: { type: Type.STRING },
-                whyDoIt: { type: Type.STRING },
-              },
-              required: ["aboutDestination", "whatYouWillDo", "whyDoIt"],
-            },
-            days: {
-              type: Type.ARRAY,
-              items: {
+    const response = await this.generateContentWithFallback(
+      {
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              summary: {
                 type: Type.OBJECT,
                 properties: {
-                  dayNumber: { type: Type.INTEGER },
-                  date: { type: Type.STRING, nullable: true },
-                  title: { type: Type.STRING },
-                  summary: { type: Type.STRING },
-                  attractions: {
-                    type: Type.ARRAY,
-                    minItems: "3",
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        orderIndex: { type: Type.INTEGER },
-                        name: { type: Type.STRING },
-                        description: { type: Type.STRING },
-                        bestTimeToVisit: { type: Type.STRING },
-                        curiosities: { type: Type.STRING },
-                        physicalEffortWarning: {
-                          type: Type.STRING,
-                          nullable: true,
-                        },
-                        transportTip: { type: Type.STRING },
-                        wikipediaTitle: {
-                          type: Type.STRING,
-                          nullable: true,
-                        },
-                        personaMatch: {
-                          type: Type.STRING,
-                          nullable: true,
-                        },
-                        latitude: { type: Type.NUMBER },
-                        longitude: { type: Type.NUMBER },
-                        address: { type: Type.STRING },
-                        diningOptions: {
-                          type: Type.ARRAY,
-                          items: {
-                            type: Type.OBJECT,
-                            properties: {
-                              name: { type: Type.STRING },
-                              category: {
-                                type: Type.STRING,
-                                enum: [
-                                  "fast_food",
-                                  "cost_benefit",
-                                  "must_try",
-                                  "fine_dining",
-                                ],
+                  aboutDestination: { type: Type.STRING },
+                  whatYouWillDo: { type: Type.STRING },
+                  whyDoIt: { type: Type.STRING },
+                },
+                required: ["aboutDestination", "whatYouWillDo", "whyDoIt"],
+              },
+              days: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    dayNumber: { type: Type.INTEGER },
+                    date: { type: Type.STRING, nullable: true },
+                    title: { type: Type.STRING },
+                    summary: { type: Type.STRING },
+                    attractions: {
+                      type: Type.ARRAY,
+                      minItems: "3",
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          orderIndex: { type: Type.INTEGER },
+                          name: { type: Type.STRING },
+                          description: { type: Type.STRING },
+                          bestTimeToVisit: { type: Type.STRING },
+                          curiosities: { type: Type.STRING },
+                          physicalEffortWarning: {
+                            type: Type.STRING,
+                            nullable: true,
+                          },
+                          transportTip: { type: Type.STRING },
+                          wikipediaTitle: {
+                            type: Type.STRING,
+                            nullable: true,
+                          },
+                          personaMatch: {
+                            type: Type.STRING,
+                            nullable: true,
+                          },
+                          latitude: { type: Type.NUMBER },
+                          longitude: { type: Type.NUMBER },
+                          address: { type: Type.STRING },
+                          diningOptions: {
+                            type: Type.ARRAY,
+                            items: {
+                              type: Type.OBJECT,
+                              properties: {
+                                name: { type: Type.STRING },
+                                category: {
+                                  type: Type.STRING,
+                                  enum: [
+                                    "fast_food",
+                                    "cost_benefit",
+                                    "must_try",
+                                    "fine_dining",
+                                  ],
+                                },
+                                specialty: { type: Type.STRING },
+                                whyRecommended: { type: Type.STRING },
+                                closedDay: {
+                                  type: Type.STRING,
+                                  nullable: true,
+                                },
+                                reservationTip: {
+                                  type: Type.STRING,
+                                  nullable: true,
+                                },
+                                priceRange: { type: Type.STRING },
+                                walkingMinutes: { type: Type.INTEGER },
+                                latitude: { type: Type.NUMBER },
+                                longitude: { type: Type.NUMBER },
+                                address: { type: Type.STRING },
                               },
-                              specialty: { type: Type.STRING },
-                              whyRecommended: { type: Type.STRING },
-                              priceRange: { type: Type.STRING },
-                              walkingMinutes: { type: Type.INTEGER },
-                              latitude: { type: Type.NUMBER },
-                              longitude: { type: Type.NUMBER },
-                              address: { type: Type.STRING },
+                              required: [
+                                "name",
+                                "category",
+                                "specialty",
+                                "whyRecommended",
+                                "priceRange",
+                                "walkingMinutes",
+                                "latitude",
+                                "longitude",
+                              ],
                             },
-                            required: [
-                              "name",
-                              "category",
-                              "specialty",
-                              "whyRecommended",
-                              "priceRange",
-                              "walkingMinutes",
-                              "latitude",
-                              "longitude",
-                            ],
                           },
                         },
+                        required: [
+                          "orderIndex",
+                          "name",
+                          "description",
+                          "bestTimeToVisit",
+                          "curiosities",
+                          "transportTip",
+                          "latitude",
+                          "longitude",
+                          "diningOptions",
+                        ],
                       },
-                      required: [
-                        "orderIndex",
-                        "name",
-                        "description",
-                        "bestTimeToVisit",
-                        "curiosities",
-                        "transportTip",
-                        "latitude",
-                        "longitude",
-                        "diningOptions",
-                      ],
                     },
                   },
+                  required: ["dayNumber", "title", "summary", "attractions"],
                 },
-                required: ["dayNumber", "title", "summary", "attractions"],
               },
             },
+            required: ["summary", "days"],
           },
-          required: ["summary", "days"],
+          temperature: 0.3,
         },
-        temperature: 0.3,
       },
-    });
+      DEFAULT_TIMEOUT_MS,
+      { allowThinking: true }
+    );
 
+    input.onStageProgress?.(3, "Conferindo restaurantes imperdíveis e fontes…");
     const parsed = generatedItineraryResponseSchema.parse(
       extractJsonObject(response.text)
     );
 
     const allSources = [
       ...(input.wikivoyageSources ?? []),
-      ...(input.osmDiningSources ?? []),
       ...research.sources,
     ];
 
@@ -746,7 +775,7 @@ export class GeminiAiAdapter implements AiProviderPort {
       ),
     }));
 
-    // Only flag as degraded if NEITHER Google Search NOR Wikivoyage/OpenStreetMap returned real sources
+    // Only flag as degraded if NEITHER Google Search NOR Wikivoyage/Wikidata returned real sources
     const trulyDegraded = research.degraded && allSources.length === 0;
 
     return {
@@ -872,87 +901,90 @@ export class GeminiAiAdapter implements AiProviderPort {
       .filter(Boolean)
       .join("\n");
 
-    const response = await this.generateContentWithFallback({
-      contents: prompt,
-      config: {
-        ...this.fastJsonThinkingConfig,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            suggestions: {
-              type: Type.ARRAY,
-              minItems: 3,
-              maxItems: 3,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  destination: { type: Type.STRING },
-                  country: { type: Type.STRING },
-                  bestDates: { type: Type.STRING },
-                  estimatedBudget: { type: Type.STRING },
-                  howToGetThere: { type: Type.STRING },
-                  transportEstimate: { type: Type.STRING },
-                  budgetBreakdown: {
-                    type: Type.OBJECT,
-                    properties: {
-                      transport: { type: Type.STRING },
-                      lodging: { type: Type.STRING },
-                      foodAndActivities: { type: Type.STRING },
-                      totalPerPerson: { type: Type.STRING },
-                    },
-                    required: [
-                      "transport",
-                      "lodging",
-                      "foodAndActivities",
-                      "totalPerPerson",
-                    ],
-                  },
-                  concreteActivities: {
-                    type: Type.ARRAY,
-                    minItems: 4,
-                    maxItems: 5,
-                    items: {
+    const response = await this.generateContentWithFallback(
+      {
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              suggestions: {
+                type: Type.ARRAY,
+                minItems: 3,
+                maxItems: 3,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    destination: { type: Type.STRING },
+                    country: { type: Type.STRING },
+                    bestDates: { type: Type.STRING },
+                    estimatedBudget: { type: Type.STRING },
+                    howToGetThere: { type: Type.STRING },
+                    transportEstimate: { type: Type.STRING },
+                    budgetBreakdown: {
                       type: Type.OBJECT,
                       properties: {
-                        name: { type: Type.STRING },
-                        description: { type: Type.STRING },
-                        estimatedCost: { type: Type.STRING },
-                        mapsQuery: { type: Type.STRING },
+                        transport: { type: Type.STRING },
+                        lodging: { type: Type.STRING },
+                        foodAndActivities: { type: Type.STRING },
+                        totalPerPerson: { type: Type.STRING },
                       },
                       required: [
-                        "name",
-                        "description",
-                        "estimatedCost",
-                        "mapsQuery",
+                        "transport",
+                        "lodging",
+                        "foodAndActivities",
+                        "totalPerPerson",
                       ],
                     },
+                    concreteActivities: {
+                      type: Type.ARRAY,
+                      minItems: 4,
+                      maxItems: 5,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          name: { type: Type.STRING },
+                          description: { type: Type.STRING },
+                          estimatedCost: { type: Type.STRING },
+                          mapsQuery: { type: Type.STRING },
+                        },
+                        required: [
+                          "name",
+                          "description",
+                          "estimatedCost",
+                          "mapsQuery",
+                        ],
+                      },
+                    },
+                    justification: { type: Type.STRING },
+                    personaHighlights: { type: Type.STRING },
+                    mobilityFit: { type: Type.STRING },
                   },
-                  justification: { type: Type.STRING },
-                  personaHighlights: { type: Type.STRING },
-                  mobilityFit: { type: Type.STRING },
+                  required: [
+                    "destination",
+                    "country",
+                    "bestDates",
+                    "estimatedBudget",
+                    "howToGetThere",
+                    "transportEstimate",
+                    "budgetBreakdown",
+                    "concreteActivities",
+                    "justification",
+                    "personaHighlights",
+                    "mobilityFit",
+                  ],
                 },
-                required: [
-                  "destination",
-                  "country",
-                  "bestDates",
-                  "estimatedBudget",
-                  "howToGetThere",
-                  "transportEstimate",
-                  "budgetBreakdown",
-                  "concreteActivities",
-                  "justification",
-                  "personaHighlights",
-                  "mobilityFit",
-                ],
               },
             },
+            required: ["suggestions"],
           },
-          required: ["suggestions"],
+          temperature: 0.45,
         },
-        temperature: 0.45,
       },
-    });
+      DEFAULT_TIMEOUT_MS,
+      { allowThinking: true }
+    );
 
     const parsed = nextTripAiResponseSchema.parse(
       extractJsonObject(response.text)

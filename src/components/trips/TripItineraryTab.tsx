@@ -45,7 +45,11 @@ import type {
   ItineraryGenerationMode,
   TripEditorialSummary,
 } from "@/domain/ai";
-import { runChunkedItineraryGeneration } from "@/components/trips/run-chunked-itinerary-generation";
+import { PinoLoadingScreen } from "@/components/trips/PinoLoadingScreen";
+import {
+  runChunkedItineraryGeneration,
+  type ItineraryGenerationProgress,
+} from "@/components/trips/run-chunked-itinerary-generation";
 
 const initialResult: Phase2ActionResult = { ok: false, error: null };
 
@@ -139,7 +143,7 @@ function AddDiningInlineForm({
           >
             <option value="fast_food">Econômico / Rápido</option>
             <option value="cost_benefit">Custo-Benefício</option>
-            <option value="must_try">Indispensável</option>
+            <option value="must_try">Imperdível</option>
             <option value="fine_dining">Famoso / Especial</option>
           </select>
         </div>
@@ -357,6 +361,8 @@ export function TripItineraryTab({
   const [actionError, setActionError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generatingLabel, setGeneratingLabel] = useState<string | null>(null);
+  const [generationProgress, setGenerationProgress] =
+    useState<ItineraryGenerationProgress | null>(null);
   const [generateError, setGenerateError] = useState<UiAiError | null>(null);
   const [generateNote, setGenerateNote] = useState<string | null>(null);
   const [degradedReason, setDegradedReason] = useState<string | null>(null);
@@ -422,6 +428,12 @@ export function TripItineraryTab({
     generateLockRef.current = true;
     setGenerating(true);
     setGeneratingLabel("Preparando roteiro…");
+    setGenerationProgress({
+      stage: 1,
+      percent: 22,
+      label: "Conferindo clássicos e garimpos do destino…",
+      estimatedSecondsLeft: 22,
+    });
     setGenerateError(null);
     setGenerateNote(null);
     setDegradedReason(null);
@@ -435,6 +447,7 @@ export function TripItineraryTab({
         mode,
         targetDayNumber,
         onProgress: (label) => setGeneratingLabel(label),
+        onStageProgress: (progress) => setGenerationProgress(progress),
         onBatchComplete: ({ days: partialDays, summary: partialSummary }) => {
           setLiveDays(partialDays);
           onItineraryGenerated?.({ days: partialDays, summary: partialSummary });
@@ -486,6 +499,7 @@ export function TripItineraryTab({
     } finally {
       setGenerating(false);
       setGeneratingLabel(null);
+      setGenerationProgress(null);
       generateLockRef.current = false;
     }
   }
@@ -645,8 +659,22 @@ export function TripItineraryTab({
 
   return (
     <div className="space-y-5">
+      {/* Screen 11 · Pino Editorial Loading Experience during AI Itinerary Generation */}
+      {generating ? (
+        <PinoLoadingScreen
+          destination={destination || destinationHint}
+          country={country}
+          startDate={tripStartDate}
+          endDate={tripEndDate}
+          stage={generationProgress?.stage ?? 1}
+          percent={generationProgress?.percent}
+          estimatedSecondsLeft={generationProgress?.estimatedSecondsLeft}
+          statusOverride={generationProgress?.label ?? generatingLabel}
+        />
+      ) : null}
+
       {/* Highlighted empty-state CTA to generate the full itinerary with AI */}
-      {totalAttractions === 0 ? (
+      {!generating && totalAttractions === 0 ? (
         <section className="vitrip-card rounded-2xl p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>

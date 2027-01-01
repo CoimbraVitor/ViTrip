@@ -4,6 +4,7 @@ import type {
   GenerateItineraryInput,
   MatchedChunk,
 } from "@/domain/ai";
+import { formatDaySchedulesForPrompt } from "@/domain/itinerary-calendar";
 import { BUDGET_LABELS, type NextTripPromptInput } from "@/domain/next-trip";
 
 export class AiHttpError extends Error {
@@ -131,8 +132,44 @@ export function buildRagAnswerPrompt(
   ].join("\n");
 }
 
+export function formatClassicsForPrompt(
+  classics: GenerateItineraryInput["classics"]
+): string {
+  if (!classics || classics.length === 0) return "";
+  const lines = classics.slice(0, 12).map((c) => {
+    const coord =
+      typeof c.latitude === "number" && typeof c.longitude === "number"
+        ? ` (${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)})`
+        : "";
+    const cityTag = c.city ? `[${c.city}] ` : "";
+    return `- ${cityTag}${c.name}${coord}${c.description ? ` · ${c.description}` : ""}`;
+  });
+  return [
+    "CLÁSSICOS OBRIGATÓRIOS DO DESTINO (Wikidata/Wikipedia por relevância global — inclua os marcos essenciais no roteiro):",
+    ...lines,
+  ].join("\n");
+}
+
+export function formatInterestPlacesForPrompt(
+  places: GenerateItineraryInput["interestPlaces"]
+): string {
+  if (!places || places.length === 0) return "";
+  const lines = places.slice(0, 6).map((p) => {
+    const coord =
+      typeof p.latitude === "number" && typeof p.longitude === "number"
+        ? ` (${p.latitude.toFixed(4)}, ${p.longitude.toFixed(4)})`
+        : "";
+    return `- [${p.interest}] ${p.name}${coord}${p.description ? ` · ${p.description}` : ""}`;
+  });
+  return [
+    "GARIMPOS REAIS PARA OS INTERESSES DO GRUPO (verificados na Wikipedia/Wikidata — encaixe com personaMatch):",
+    ...lines,
+  ].join("\n");
+}
+
 export function buildGenerateItineraryPrompt(
-  input: GenerateItineraryInput
+  input: GenerateItineraryInput,
+  researchNotes?: string
 ): string {
   const travelersText =
     input.travelers.length > 0
@@ -147,7 +184,7 @@ export function buildGenerateItineraryPrompt(
   const hotelLine =
     input.selectedHotels && input.selectedHotels.length > 0
       ? [
-          "Hotéis selecionados por cidade/estadia (use apenas como referência geográfica de deslocamento):",
+          "Hotéis selecionados por cidade/estadia (use apenas como referência geográfica de bairro e deslocamento):",
           ...input.selectedHotels.map(
             (h) =>
               `- ${h.city ? `[${h.city}] ` : ""}${h.name} (${h.address || "endereço não informado"})${h.checkIn || h.checkOut ? ` | ${h.checkIn ?? "?"} a ${h.checkOut ?? "?"}` : ""} | coords: ${h.latitude ?? "n/d"}, ${h.longitude ?? "n/d"}`
@@ -156,6 +193,12 @@ export function buildGenerateItineraryPrompt(
       : input.selectedHotel
         ? `Hotel base: ${input.selectedHotel.name} (${input.selectedHotel.address || "endereço não informado"}) | coords: ${input.selectedHotel.latitude ?? "n/d"}, ${input.selectedHotel.longitude ?? "n/d"}`
         : `Hospedagem: nenhum hotel cadastrado ainda. Organize os dias a partir das regiões centrais de ${input.destination}.`;
+
+  const scheduleBlock = input.daySchedules?.length
+    ? formatDaySchedulesForPrompt(input.daySchedules)
+    : "";
+  const classicsBlock = formatClassicsForPrompt(input.classics);
+  const interestBlock = formatInterestPlacesForPrompt(input.interestPlaces);
 
   const lockedSection =
     input.lockedDayAttractions && input.lockedDayAttractions.length > 0
@@ -173,30 +216,36 @@ export function buildGenerateItineraryPrompt(
       ? `ATRAÇÕES DE OUTROS DIAS (proibido repetir): ${input.otherDaysAttractionNames.join(", ")}.`
       : "";
 
+  const seeGuide = input.wikivoyageSeeExcerpt || input.wikivoyageExcerpt || "";
+  const eatGuide = input.wikivoyageEatExcerpt || "";
+
   return [
-    "Você é o curador de roteiros do aplicativo ViTrip.",
+    "Você é o editor de roteiros do aplicativo ViTrip (Motor v2 em 3 etapas).",
     `Crie um roteiro realista em português do Brasil para ${input.destination} (${input.country || "destino"}), viagem "${input.tripTitle}", de ${input.startDate} até ${input.endDate}.`,
     `Gere EXATAMENTE estes dias: ${input.targetDayNumbers.map((d) => `Dia ${d}`).join(", ")}.`,
+    scheduleBlock,
     hotelLine,
     `Viajantes:\n${travelersText}`,
     input.agencyItineraryExcerpt
-      ? `PDF da agência:\n${input.agencyItineraryExcerpt}`
+      ? `PDF da agência (peso primário):\n${input.agencyItineraryExcerpt}`
       : "",
-    input.wikivoyageExcerpt ? `Guia Wikivoyage:\n${input.wikivoyageExcerpt}` : "",
-    input.osmDiningExcerpt
-      ? `Restaurantes reais OpenStreetMap:\n${input.osmDiningExcerpt}`
-      : "",
+    classicsBlock,
+    interestBlock,
+    seeGuide ? `GUIA WIKIVOYAGE (VER E FAZER):\n${seeGuide}` : "",
+    eatGuide ? `GUIA WIKIVOYAGE DEDICADO A GASTRONOMIA (COMER E BEBER):\n${eatGuide}` : "",
+    researchNotes ? `DOSSIÊ DE PESQUISA WEB REAL:\n${researchNotes}` : "",
     lockedSection,
     otherDaysSection,
     "",
-    "Regras:",
-    "- Nunca coloque hotéis, aeroportos ou rodoviárias como atração. Separe restaurantes em diningOptions.",
-    "- Gere 3 a 5 atrações reais por dia cobrindo manhã, tarde e noite, com coordenadas reais em terra firme.",
-    "- Inclua restaurantes reais em diningOptions com category em fast_food | cost_benefit | must_try | fine_dining.",
-    "- Retorne APENAS um objeto JSON válido com este formato exato:",
+    "Execute mentalmente as 3 ETAPAS antes de responder:",
+    "ETAPA 1 (ESQUELETO MACRO): agrupe bairros próximos por dia sem zigue-zague, respeite rigorosamente os dias de TROCA DE CIDADE (tripLegs) e os DIAS DA SEMANA reais (nunca agende museus ou parrillas que fecham na segunda em uma segunda-feira!), aloque os CLÁSSICOS OBRIGATÓRIOS e os GARIMPOS por interesse.",
+    "ETAPA 2 (DETALHAMENTO POR DIA): gere 4 a 5 atrações REAIS por dia inteiro (3 em dias de chegada/troca), com descrição prática (2 a 4 frases com tempo médio), melhor horário, curiosidade verdadeira, transporte a partir da parada anterior e coordenadas reais em terra firme. Nunca coloque hotel, rodoviária ou aeroporto como atração.",
+    "ETAPA 3 (CURADORIA DEDICADA DE RESTAURANTES): inclua 3 a 5 restaurantes REAIS e bem avaliados por dia em diningOptions, destacando os clássicos como category='must_try' (selo Imperdível) e equilibrando fast_food, cost_benefit, must_try e fine_dining. Informe specialty (prato famoso), whyRecommended (por que vale), closedDay (dia em que fecha, ex.: 'Fecha às segundas' ou null) e reservationTip (aviso de reserva antecipada ou null). Zero emojis em todo o texto.",
+    "",
+    "Retorne APENAS um objeto JSON válido com este formato exato:",
     "{",
     '  "summary": { "aboutDestination": string, "whatYouWillDo": string, "whyDoIt": string },',
-    '  "days": [{ "dayNumber": number, "date": string | null, "title": string, "summary": string, "attractions": [{ "orderIndex": number, "name": string, "description": string, "bestTimeToVisit": string, "curiosities": string, "physicalEffortWarning": string | null, "transportTip": string, "wikipediaTitle": string | null, "personaMatch": string | null, "latitude": number, "longitude": number, "address": string, "diningOptions": [{ "name": string, "category": "fast_food" | "cost_benefit" | "must_try" | "fine_dining", "specialty": string, "whyRecommended": string, "priceRange": string, "walkingMinutes": number, "latitude": number, "longitude": number, "address": string }] }] }]',
+    '  "days": [{ "dayNumber": number, "date": string | null, "title": string, "summary": string, "attractions": [{ "orderIndex": number, "name": string, "description": string, "bestTimeToVisit": string, "curiosities": string, "physicalEffortWarning": string | null, "transportTip": string, "wikipediaTitle": string | null, "personaMatch": string | null, "latitude": number, "longitude": number, "address": string, "diningOptions": [{ "name": string, "category": "fast_food" | "cost_benefit" | "must_try" | "fine_dining", "specialty": string, "whyRecommended": string, "closedDay": string | null, "reservationTip": string | null, "priceRange": string, "walkingMinutes": number, "latitude": number, "longitude": number, "address": string }] }] }]',
     "}",
   ]
     .filter(Boolean)
@@ -224,7 +273,7 @@ export function buildSuggestNextTripsPrompt(input: NextTripPromptInput): string 
 
   return [
     "Você é o curador especialista de viagens do aplicativo ViTrip.",
-    "Sugira EXATAMENTE 3 destinos turísticos reais, distintos e coerentes com os critérios abaixo.",
+    "Sugira EXATAMENTE 3 destinos turísticos REAIS, consolidados e com vocação turística comprovada (nunca cidades rodoviárias/industriais sem turismo real como Três Rios, Barra Mansa ou Volta Redonda, nunca a própria cidade de origem, e NUNCA invente nomes de locais ou mercados).",
     `Personas:\n${travelersBlock}`,
     `- Cidade de origem (não sugerir a própria cidade): ${originText}`,
     `- Orçamento: ${BUDGET_LABELS[input.constraints.budget]}`,
@@ -234,7 +283,7 @@ export function buildSuggestNextTripsPrompt(input: NextTripPromptInput): string 
     `- Observações: ${input.constraints.extraNotes || "Nenhuma"}`,
     `- Diversidade: ${excludeBlock}`,
     "",
-    "Retorne APENAS um objeto JSON válido em português do Brasil com este formato exato:",
+    "Zero emojis em todo o texto. Retorne APENAS um objeto JSON válido em português do Brasil com este formato exato:",
     "{",
     '  "suggestions": [',
     "    {",

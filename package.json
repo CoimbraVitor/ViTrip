@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "arch:check": "node scripts/arch-check.mjs",
+    "eval:itinerary": "tsx scripts/eval-itinerary.mjs",
     "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
