@@ -39,10 +39,35 @@ export const togglePackingItemSchema = z.object({
   packed: z.boolean(),
 });
 
+export const updatePackingItemSchema = z.object({
+  tripId: uuidSchema,
+  itemId: uuidSchema,
+  label: z
+    .string()
+    .trim()
+    .min(1, "Informe o nome do item para a mala.")
+    .max(160, "Nome do item muito longo (máximo 160 caracteres)."),
+  category: packingCategorySchema,
+});
+
 export const deletePackingItemSchema = z.object({
   tripId: uuidSchema,
   itemId: uuidSchema,
 });
+
+export const listOtherPackingTripsSchema = z.object({
+  tripId: uuidSchema,
+});
+
+export const copyPackingFromTripSchema = z
+  .object({
+    targetTripId: uuidSchema,
+    sourceTripId: uuidSchema,
+  })
+  .refine((data) => data.targetTripId !== data.sourceTripId, {
+    message: "Escolha uma viagem diferente da atual para copiar a mala.",
+    path: ["sourceTripId"],
+  });
 
 export const reservationStatusSchema = z.enum(["pending", "reserved"]);
 
@@ -102,6 +127,27 @@ export const seedReservationsSchema = z.object({
       })
     )
     .max(30),
+});
+
+export const updateReservationSchema = z.object({
+  tripId: uuidSchema,
+  reservationId: uuidSchema,
+  title: z
+    .string()
+    .trim()
+    .min(1, "Informe o nome da reserva ou ingresso.")
+    .max(160, "Título muito longo (máximo 160 caracteres)."),
+  subtitle: z
+    .string()
+    .trim()
+    .max(200, "Detalhe muito longo (máximo 200 caracteres).")
+    .optional()
+    .nullable()
+    .transform((val) => {
+      const clean = (val ?? "").trim();
+      return clean.length > 0 ? clean : null;
+    }),
+  url: optionalSafeUrlSchema,
 });
 
 export const updateReservationStatusSchema = z.object({

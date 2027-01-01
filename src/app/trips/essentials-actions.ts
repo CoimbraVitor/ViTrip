@@ -3,20 +3,25 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  copyPackingFromTripSchema,
   createPackingItemSchema,
   createReservationSchema,
   deletePackingItemSchema,
   deleteReservationSchema,
+  listOtherPackingTripsSchema,
   markNoticesReadSchema,
   seedPackingItemsSchema,
   seedReservationsSchema,
   togglePackingItemSchema,
+  updatePackingItemSchema,
+  updateReservationSchema,
   updateReservationStatusSchema,
 } from "@/application/essentials-schemas";
 import { formatActionError } from "@/application/format-action-error";
 import type {
   PackingCategory,
   PackingItem,
+  PackingSourceTripSummary,
   ReservationStatus,
   TripReservation,
 } from "@/domain/essentials";
@@ -119,6 +124,40 @@ export async function togglePackingItemAction(input: {
   }
 }
 
+export async function updatePackingItemAction(input: {
+  tripId: string;
+  itemId: string;
+  label: string;
+  category: PackingCategory;
+}): Promise<{
+  ok: boolean;
+  item: PackingItem | null;
+  persisted: boolean;
+  error: string | null;
+}> {
+  const { userId, repo } = await requireAuthenticatedEssentialsRepo();
+  try {
+    const parsed = updatePackingItemSchema.parse(input);
+    const { item, persisted } = await repo.updatePackingItem(
+      userId,
+      parsed.itemId,
+      {
+        label: parsed.label,
+        category: parsed.category,
+      }
+    );
+    if (persisted) revalidatePath(`/trips/${parsed.tripId}`);
+    return { ok: true, item, persisted, error: null };
+  } catch (err) {
+    return {
+      ok: false,
+      item: null,
+      persisted: false,
+      error: formatActionError(err),
+    };
+  }
+}
+
 export async function deletePackingItemAction(input: {
   tripId: string;
   itemId: string;
@@ -131,6 +170,63 @@ export async function deletePackingItemAction(input: {
     return { ok: true, persisted, error: null };
   } catch (err) {
     return { ok: false, persisted: false, error: formatActionError(err) };
+  }
+}
+
+export async function listOtherPackingTripsAction(input: {
+  tripId: string;
+}): Promise<{
+  ok: boolean;
+  trips: PackingSourceTripSummary[];
+  persistenceAvailable: boolean;
+  error: string | null;
+}> {
+  const { userId, repo } = await requireAuthenticatedEssentialsRepo();
+  try {
+    const parsed = listOtherPackingTripsSchema.parse(input);
+    const { trips, persistenceAvailable } =
+      await repo.listOtherTripsWithPackingLists(userId, parsed.tripId);
+    return { ok: true, trips, persistenceAvailable, error: null };
+  } catch (err) {
+    return {
+      ok: false,
+      trips: [],
+      persistenceAvailable: false,
+      error: formatActionError(err),
+    };
+  }
+}
+
+export async function copyPackingFromTripAction(input: {
+  targetTripId: string;
+  sourceTripId: string;
+}): Promise<{
+  ok: boolean;
+  items: PackingItem[];
+  addedCount: number;
+  skippedCount: number;
+  persisted: boolean;
+  error: string | null;
+}> {
+  const { userId, repo } = await requireAuthenticatedEssentialsRepo();
+  try {
+    const parsed = copyPackingFromTripSchema.parse(input);
+    const result = await repo.copyPackingItemsFromTrip(
+      userId,
+      parsed.sourceTripId,
+      parsed.targetTripId
+    );
+    if (result.persisted) revalidatePath(`/trips/${parsed.targetTripId}`);
+    return { ok: true, ...result, error: null };
+  } catch (err) {
+    return {
+      ok: false,
+      items: [],
+      addedCount: 0,
+      skippedCount: 0,
+      persisted: false,
+      error: formatActionError(err),
+    };
   }
 }
 
@@ -198,6 +294,42 @@ export async function seedReservationsAction(input: {
     return {
       ok: false,
       reservations: [],
+      persisted: false,
+      error: formatActionError(err),
+    };
+  }
+}
+
+export async function updateReservationAction(input: {
+  tripId: string;
+  reservationId: string;
+  title: string;
+  subtitle?: string | null;
+  url?: string | null;
+}): Promise<{
+  ok: boolean;
+  reservation: TripReservation | null;
+  persisted: boolean;
+  error: string | null;
+}> {
+  const { userId, repo } = await requireAuthenticatedEssentialsRepo();
+  try {
+    const parsed = updateReservationSchema.parse(input);
+    const { reservation, persisted } = await repo.updateReservation(
+      userId,
+      parsed.reservationId,
+      {
+        title: parsed.title,
+        subtitle: parsed.subtitle,
+        url: parsed.url,
+      }
+    );
+    if (persisted) revalidatePath(`/trips/${parsed.tripId}`);
+    return { ok: true, reservation, persisted, error: null };
+  } catch (err) {
+    return {
+      ok: false,
+      reservation: null,
       persisted: false,
       error: formatActionError(err),
     };

@@ -32,11 +32,36 @@ export interface PackingItem {
   createdAt: string;
 }
 
+export type PackingFilter = "all" | "remaining" | PackingCategory;
+
+export interface PackingItemLike {
+  label: string;
+  category: PackingCategory;
+}
+
 export interface CreatePackingItemInput {
   tripId: string;
   label: string;
   category: PackingCategory;
   packed?: boolean;
+}
+
+export interface UpdatePackingItemInput {
+  label: string;
+  category: PackingCategory;
+}
+
+export interface PackingSourceTripSummary {
+  tripId: string;
+  title: string;
+  destination: string;
+  startDate: string;
+  itemCount: number;
+}
+
+export interface MergeCopiedPackingResult {
+  itemsToAdd: PackingSuggestionDraft[];
+  skippedCount: number;
 }
 
 export type ReservationStatus = "pending" | "reserved";
@@ -57,6 +82,12 @@ export interface CreateReservationInput {
   subtitle?: string | null;
   url?: string | null;
   status?: ReservationStatus;
+}
+
+export interface UpdateReservationInput {
+  title: string;
+  subtitle?: string | null;
+  url?: string | null;
 }
 
 export interface RouteCoords {
@@ -108,10 +139,29 @@ export interface EssentialsRepository {
     itemId: string,
     packed: boolean
   ): Promise<{ persisted: boolean }>;
+  updatePackingItem(
+    userId: string,
+    itemId: string,
+    input: UpdatePackingItemInput
+  ): Promise<{ item: PackingItem | null; persisted: boolean }>;
   removePackingItem(
     userId: string,
     itemId: string
   ): Promise<{ persisted: boolean }>;
+  listOtherTripsWithPackingLists(
+    userId: string,
+    excludeTripId: string
+  ): Promise<{ trips: PackingSourceTripSummary[]; persistenceAvailable: boolean }>;
+  copyPackingItemsFromTrip(
+    userId: string,
+    sourceTripId: string,
+    targetTripId: string
+  ): Promise<{
+    items: PackingItem[];
+    addedCount: number;
+    skippedCount: number;
+    persisted: boolean;
+  }>;
   createReservation(
     userId: string,
     input: CreateReservationInput
@@ -120,6 +170,11 @@ export interface EssentialsRepository {
     userId: string,
     inputs: CreateReservationInput[]
   ): Promise<{ reservations: TripReservation[]; persisted: boolean }>;
+  updateReservation(
+    userId: string,
+    reservationId: string,
+    input: UpdateReservationInput
+  ): Promise<{ reservation: TripReservation | null; persisted: boolean }>;
   updateReservationStatus(
     userId: string,
     reservationId: string,
@@ -170,6 +225,64 @@ function foldMatch(value: string): string {
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function normalizePackingLabel(label: string): string {
+  return label
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Filters packing list items by "all", "remaining" (unpacked only), or category.
+ */
+export function filterPackingItems(
+  items: readonly PackingItem[],
+  filter: PackingFilter
+): PackingItem[] {
+  if (filter === "all") return [...items];
+  if (filter === "remaining") return items.filter((item) => !item.packed);
+  return items.filter((item) => item.category === filter);
+}
+
+/**
+ * Pure helper to merge packing items copied from another trip without duplicating
+ * labels (normalizing accents, casing, and repeated whitespace).
+ */
+export function mergeCopiedPackingItems(
+  existingItems: readonly PackingItemLike[],
+  sourceItems: readonly PackingItemLike[]
+): MergeCopiedPackingResult {
+  const seen = new Set<string>();
+  for (const item of existingItems) {
+    const key = normalizePackingLabel(item.label);
+    if (key) seen.add(key);
+  }
+
+  const itemsToAdd: PackingSuggestionDraft[] = [];
+  let skippedCount = 0;
+
+  for (const item of sourceItems) {
+    const trimmedLabel = item.label.trim();
+    const key = normalizePackingLabel(trimmedLabel);
+    if (!key) continue;
+
+    if (seen.has(key)) {
+      skippedCount += 1;
+      continue;
+    }
+
+    seen.add(key);
+    itemsToAdd.push({
+      label: trimmedLabel,
+      category: item.category,
+    });
+  }
+
+  return { itemsToAdd, skippedCount };
 }
 
 function hasValidCoords(
