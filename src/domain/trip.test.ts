@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  TRIP_INTEREST_PRESETS,
+  addCustomInterest,
   buildDefaultExtractedHotelSelection,
   buildGoogleMapsUrl,
   buildInitialTripLegsFromTrip,
@@ -18,10 +20,13 @@ import {
   groupExtractedHotelsForSelection,
   groupHotelsByStay,
   nextHotelOptionLabel,
+  normalizeInterestKey,
   pickSelectedExtractedHotels,
+  removeInterest,
   removeTripLeg,
   resolveTripTravelersContext,
   selectHotelOptionInList,
+  splitPresetAndCustomInterests,
   updateTripLegDates,
   type HotelOption,
   type TripLegDraft,
@@ -432,4 +437,110 @@ test("formatTripProfileSummary and findLastTripProfile work cleanly without emoj
   ]);
   assert.deepEqual(last, profile);
   assert.equal(findLastTripProfile([{ tripProfile: null }]), null);
+});
+
+test("TRIP_INTEREST_PRESETS keeps 10 universal travel presets without hardcoded Psicologia", () => {
+  assert.deepEqual(TRIP_INTEREST_PRESETS, [
+    "Gastronomia",
+    "História",
+    "Arte e Museus",
+    "Natureza",
+    "Praias",
+    "Arquitetura",
+    "Compras",
+    "Vida noturna",
+    "Cafés",
+    "Aventura",
+  ]);
+  assert.equal(TRIP_INTEREST_PRESETS.length, 10);
+  assert.equal(
+    TRIP_INTEREST_PRESETS.some(
+      (item) => normalizeInterestKey(item) === "psicologia"
+    ),
+    false
+  );
+});
+
+test("normalizeInterestKey trims, lowercases, strips accents and collapses spaces", () => {
+  assert.equal(normalizeInterestKey("  História  "), "historia");
+  assert.equal(normalizeInterestKey("Arte   e   Museus"), "arte e museus");
+  assert.equal(normalizeInterestKey("CAFÉS"), "cafes");
+  assert.equal(normalizeInterestKey("Vinícolas"), "vinicolas");
+});
+
+test("addCustomInterest supports multiple comma-separated interests, deduplication and maxCount", () => {
+  const initial = ["Gastronomia", "História"];
+  const withMultiple = addCustomInterest(
+    initial,
+    "Psicologia, Vinícolas, historia, vinicolas, Cafes, Jazz"
+  );
+
+  // Pure function: does not mutate input
+  assert.deepEqual(initial, ["Gastronomia", "História"]);
+  assert.deepEqual(withMultiple, [
+    "Gastronomia",
+    "História",
+    "Psicologia",
+    "Vinícolas",
+    "Cafés",
+    "Jazz",
+  ]);
+
+  // Respects custom maxCount
+  const capped = addCustomInterest(
+    ["Gastronomia", "Praias"],
+    "Jazz, Livrarias antigas, Fotografia",
+    4
+  );
+  assert.deepEqual(capped, [
+    "Gastronomia",
+    "Praias",
+    "Jazz",
+    "Livrarias antigas",
+  ]);
+
+  // Respects default maxCount = 12
+  const many = addCustomInterest(
+    [],
+    "Um, Dois, Três, Quatro, Cinco, Seis, Sete, Oito, Nove, Dez, Onze, Doze, Treze, Quatorze"
+  );
+  assert.equal(many.length, 12);
+  assert.equal(many[11], "Doze");
+
+  // Ignores blanks and caps each label at 60 characters
+  const longLabel = "A".repeat(80);
+  const cleaned = addCustomInterest([], `  , ; , ${longLabel}`);
+  assert.equal(cleaned.length, 1);
+  assert.equal(cleaned[0].length, 60);
+});
+
+test("removeInterest removes matching labels case- and accent-insensitively", () => {
+  const list = ["Gastronomia", "Psicologia", "Vinícolas", "História"];
+  assert.deepEqual(removeInterest(list, "psicologia"), [
+    "Gastronomia",
+    "Vinícolas",
+    "História",
+  ]);
+  assert.deepEqual(removeInterest(list, "vinicolas"), [
+    "Gastronomia",
+    "Psicologia",
+    "História",
+  ]);
+  assert.deepEqual(removeInterest(list, "   "), list);
+  // Original remains untouched
+  assert.equal(list.length, 4);
+});
+
+test("splitPresetAndCustomInterests separates universal presets and legacy/custom interests", () => {
+  const legacySelected = [
+    "Gastronomia",
+    "Psicologia",
+    "historia",
+    "Vinícolas",
+    "Livrarias antigas",
+    "psicologia",
+  ];
+  const { presets, custom } = splitPresetAndCustomInterests(legacySelected);
+  assert.deepEqual(presets, ["Gastronomia", "História"]);
+  assert.deepEqual(custom, ["Psicologia", "Vinícolas", "Livrarias antigas"]);
 });
