@@ -262,7 +262,7 @@ export class AnthropicAiAdapter implements AiProviderPort {
   ): Promise<GeneratedItineraryBundle> {
     const raw = await this.requestMessage({
       systemPrompt:
-        "Você é o editor de roteiros do ViTrip e responde estritamente em JSON válido em português do Brasil.",
+        "Você é o editor de roteiros do ViTrip e responde estritamente em JSON válido em português do Brasil. Em gastronomia, informe sempre pratos ou pedidos assinatura concretos em specialty e fatos reais de história, ambiente ou cozinha em whyRecommended, sem categorias genéricas nem clichês de proximidade.",
       userContent: buildGenerateItineraryPrompt(input),
       temperature: 0.3,
       maxTokens: 8192,

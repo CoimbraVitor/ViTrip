@@ -23,6 +23,8 @@ import { formatDaySchedulesForPrompt } from "@/domain/itinerary-calendar";
 import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
 import { BUDGET_LABELS } from "@/domain/next-trip";
 import {
+  DINING_CURATION_PROMPT_RULES,
+  DINING_RESEARCH_PROMPT_RULE,
   formatClassicsForPrompt,
   formatInterestPlacesForPrompt,
 } from "./ai-prompt-helpers";
@@ -587,7 +589,7 @@ export class GeminiAiAdapter implements AiProviderPort {
       "Faça pesquisas reais no Google e organize um dossiê objetivo com APENAS lugares que EXISTEM de verdade e valem a visita:",
       "1) CLÁSSICOS E BAIRROS: confirme horários de funcionamento e dias de fechamento (especialmente segundas-feiras) dos clássicos e museus do destino.",
       "2) GARIMPOS PARA AS PERSONAS: pesquise lugares reais e interessantes ligados aos interesses dos viajantes acima (ex.: museus temáticos, cafés literários, centros culturais).",
-      "3) RESTAURANTES FAMOSOS E IMPERDÍVEIS POR BAIRRO: nomes reais, prato famoso, dia em que fecha, se exige reserva antecipada e faixa de preço (separe estritamente gastronomia de atrações turísticas).",
+      `3) ${DINING_RESEARCH_PROMPT_RULE}`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -623,7 +625,8 @@ export class GeminiAiAdapter implements AiProviderPort {
       "Execute rigorosamente o pipeline lógico em 3 etapas:",
       "- ETAPA 1 (ESQUELETO MACRO): agrupe bairros vizinhos por dia evitando zigue-zague, respeite rigorosamente os dias de TROCA DE CIDADE (tripLegs) e os DIAS DA SEMANA reais (evite museus/parrillas fechados às segundas!), inclua os CLÁSSICOS OBRIGATÓRIOS e os GARIMPOS por interesse.",
       "- ETAPA 2 (DETALHAMENTO POR DIA): gere 4 a 5 atrações turísticas REAIS por dia inteiro (3 em dias de chegada/troca ou se já houver paradas bloqueadas), cobrindo Manhã, Tarde e Noite. Escreva descrições de 2 a 4 frases com tempo médio e dica prática, transportTip claro, curiosidade verdadeira e coordenadas REAIS em terra firme. PROIBIDO hotel, check-in, aeroporto ou rodoviária como atração.",
-      "- ETAPA 3 (CURADORIA DEDICADA DE RESTAURANTES): gere 4 a 5 restaurantes/cafés/bares REAIS e bem avaliados por dia em `diningOptions`, destacando os ícones com `category='must_try'` (selo Imperdível) e equilibrando `fast_food`, `cost_benefit`, `must_try` e `fine_dining`. Preencha `specialty` (prato famoso), `whyRecommended` (por que vale a pena), `closedDay` (dia em que fecha, ex.: 'Fecha às segundas' ou null) e `reservationTip` (aviso de reserva antecipada ou null).",
+      "- ETAPA 3 (CURADORIA DEDICADA DE RESTAURANTES): gere 4 a 5 restaurantes/cafés/bares REAIS e bem avaliados por dia em `diningOptions`.",
+      DINING_CURATION_PROMPT_RULES,
       "- PROIBIDO EMOJIS em qualquer campo de texto. Escreva português natural e direto.",
       "- `wikipediaTitle`: título canônico na Wikipedia para monumentos/museus/parques famosos, ou null.",
       "- `personaMatch`: nota curta quando a parada conecta diretamente com um interesse do grupo, ou null.",
@@ -700,8 +703,16 @@ export class GeminiAiAdapter implements AiProviderPort {
                                     "fine_dining",
                                   ],
                                 },
-                                specialty: { type: Type.STRING },
-                                whyRecommended: { type: Type.STRING },
+                                specialty: {
+                                  type: Type.STRING,
+                                  description:
+                                    "Prato, bebida ou pedido assinatura real e concreto da casa (nunca categoria genérica como 'comida típica' ou 'cafeteria local').",
+                                },
+                                whyRecommended: {
+                                  type: Type.STRING,
+                                  description:
+                                    "Fato concreto sobre história, ambiente, tradição ou diferencial gastronômico real da casa (proibido frases rasas de proximidade como 'ótima parada logo após').",
+                                },
                                 closedDay: {
                                   type: Type.STRING,
                                   nullable: true,

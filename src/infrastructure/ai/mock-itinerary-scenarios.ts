@@ -50,9 +50,10 @@ function buildParisScenario(
             {
               name: "Café Constant / Rue Cler",
               category: "cost_benefit",
-              specialty: "Bistrô de bairro na Rue Cler com croque-monsieur e pratos do dia",
+              specialty:
+                "Croque-monsieur gratinado no pão poilâne, terrine de campanha e prato do dia de bistrô",
               whyRecommended:
-                "Rua de pedestres tradicional a poucos minutos a pé da Torre, longe dos menus turísticos da esplanada.",
+                "Instalado na Rue Cler, rua-mercado de pedestres repleta de queijarias e padarias desde o século XIX, mantendo cozinha francesa honesta frequentada por moradores do 7º arrondissement.",
               closedDay: "Sem dia fixo (algumas lojas fecham às segundas)",
               reservationTip: "Chegue antes das 12h30 para pegar mesa sem espera.",
               verificationStatus: "verified",
@@ -85,9 +86,10 @@ function buildParisScenario(
             {
               name: "Le Relais de l'Entrecôte",
               category: "must_try",
-              specialty: "Entrecôte com molho secreto da casa e batatas fritas finas à vontade",
+              specialty:
+                "Entrecôte fatiado com molho secreto de ervas da casa e batatas fritas finas em duas rodadas",
               whyRecommended:
-                "Clássico parisiense de prato único que mantém padrão impecável há décadas.",
+                "Fórmula criada em 1959 com salada de nozes na entrada e apenas um prato principal, célebre pela agilidade do salão e pela receita guardada a sete chaves do molho.",
               closedDay: "Aberto diariamente",
               reservationTip:
                 "Não aceita reserva; chegue 20 minutos antes da abertura do jantar (18h45).",
@@ -120,9 +122,10 @@ function buildParisScenario(
             {
               name: "Angelina Paris (Rivoli)",
               category: "fine_dining",
-              specialty: "Chocolate quente L'Africain e doce Mont-Blanc",
+              specialty:
+                "Chocolate quente espesso L'Africain acompanhado da sobremesa Mont-Blanc de merengue, chantilly e creme de castanhas",
               whyRecommended:
-                "Salão de chá Belle Époque de 1903 frequentado por Coco Chanel e Marcel Proust.",
+                "Salão de chá Belle Époque inaugurado em 1903 com afrescos originais e espelhos dourados, onde Coco Chanel mantinha mesa fixa para o chá da tarde.",
               closedDay: "Aberto diariamente",
               reservationTip: "Reserve online ou prefira o balcão para viagem em horários de pico.",
               verificationStatus: "verified",
@@ -161,9 +164,10 @@ function buildParisScenario(
             {
               name: "Bouillon Chartier (Grands Boulevards)",
               category: "must_try",
-              specialty: "Confit de canard, escargots e profiteroles em salão Belle Époque",
+              specialty:
+                "Confit de canard crocante, escargots na manteiga de alho e profiteroles com calda quente de chocolate",
               whyRecommended:
-                "Instituição parisiense de 1896 com cozinha francesa clássica a preços honestos.",
+                "Cantina histórica aberta em 1896 com salão Belle Époque tombado, onde os garçons ainda anotam a conta na toalha de papel e servem clássicos franceses a preço acessível.",
               closedDay: "Aberto diariamente",
               reservationTip:
                 "Não aceita reservas; almoce às 11h45 ou jante após 21h para fila curta.",
@@ -196,9 +200,10 @@ function buildParisScenario(
             {
               name: "L'As du Fallafel",
               category: "fast_food",
-              specialty: "Pita de falafel crocante com berinjela assada e molho tahine",
+              specialty:
+                "Pita de falafel crocante com berinjela assada, repolho temperado e molho tahine",
               whyRecommended:
-                "Lanche icônico do bairro Le Marais, rápido, farto e muito abaixo do preço médio da região.",
+                "Referência da culinária judaica na Rue des Rosiers desde 1979, preparando bolinhos de grão-de-bico fritos na hora com tempero marcante e porção generosa.",
               closedDay: "Fecha aos sábados (Shabat)",
               reservationTip: "Fila anda rápido no balcão para viagem; evite sábado.",
               verificationStatus: "verified",
@@ -256,9 +261,10 @@ function buildParisScenario(
             {
               name: "Le Consulat",
               category: "cost_benefit",
-              specialty: "Sopa de cebola gratinada e cozinha de bistrô tradicional",
+              specialty:
+                "Sopa de cebola gratinada com gruyère, boeuf bourguignon e crepe flambado",
               whyRecommended:
-                "Esquina histórica de Montmartre imortalizada por Picasso, Toulouse-Lautrec e Van Gogh.",
+                "Café de esquina do século XIX em Montmartre retratado por Maurice Utrillo e frequentado por Picasso, Van Gogh e Toulouse-Lautrec durante a Belle Époque.",
               closedDay: "Aberto diariamente",
               reservationTip: "Prefira almoço cedo (12h) para mesa interna tranquila.",
               verificationStatus: "verified",
@@ -290,9 +296,10 @@ function buildParisScenario(
             {
               name: "Café de Flore",
               category: "must_try",
-              specialty: "Café crème, omelete clássica e tarte tatin",
+              specialty:
+                "Café crème servido em bule de prata, omelete francesa macia e tarte tatin morna",
               whyRecommended:
-                "Ponto de encontro literário e filosófico de Sartre e Simone de Beauvoir em Saint-Germain.",
+                "Café fundado na década de 1880 com salão Art Déco preservado em Saint-Germain-des-Prés, onde Jean-Paul Sartre e Simone de Beauvoir escreviam e promoviam debates filosóficos.",
               closedDay: "Aberto diariamente",
               reservationTip: "Não exige reserva; vá no fim da tarde para clima mais calmo.",
               verificationStatus: "verified",
@@ -349,9 +356,10 @@ function buildParisScenario(
             {
               name: "Septime",
               category: "fine_dining",
-              specialty: "Menu degustação sazonal contemporâneo com foco vegetal e vinhos naturais",
+              specialty:
+                "Menu degustação sazonal em 5 ou 7 tempos com foco vegetal e peixes da estação, harmonizado com vinhos naturais",
               whyRecommended:
-                "Um dos restaurantes modernos mais disputados de Paris com uma estrela Michelin.",
+                "Comandado pelo chef Bertrand Grébaut no 11º arrondissement, combina uma estrela Michelin, cozinha de produto preciso e salão de madeira rústica sem formalidade excessiva.",
               closedDay: "Fecha aos sábados e domingos",
               reservationTip:
                 "Reservas abrem exatamente 3 semanas antes às 10h (horário de Paris) e esgotam em minutos.",
@@ -453,9 +461,10 @@ function buildLondonScenario(
             {
               name: "The Wolseley",
               category: "fine_dining",
-              specialty: "Afternoon tea clássico, ovos Benedict e schnitzel em salão Art Déco",
+              specialty:
+                "Ovos Benedict no muffin inglês, Wiener schnitzel crocante ou afternoon tea completo com scones e clotted cream",
               whyRecommended:
-                "Grande café europeu icônico em Piccadilly, referência em café da manhã e chá da tarde em Londres.",
+                "Instalado em um antigo showroom de automóveis de 1921 com colunas de mármore e pés-direitos altíssimos em Piccadilly, sendo referência londrina em serviço clássico europeu.",
               closedDay: "Aberto diariamente",
               reservationTip: "Reserve com 1 a 2 semanas de antecedência para fins de semana.",
               verificationStatus: "verified",
@@ -487,9 +496,10 @@ function buildLondonScenario(
             {
               name: "Dishoom Covent Garden",
               category: "must_try",
-              specialty: "Black Daal cozido por 24 horas, bacon naan roll e chai da casa",
+              specialty:
+                "Black Daal cozido por 24 horas, bacon naan roll no café da manhã e chai especiado da casa",
               whyRecommended:
-                "Homenagem aos cafés iranianos de Bombaim e um dos restaurantes mais amados de Londres.",
+                "Recria os tradicionais Irani cafés da Bombaim do século XX com temperos preparados na casa, cozinha aberta e o lendário black daal apurado em fogo lento por um dia inteiro.",
               closedDay: "Aberto diariamente",
               reservationTip:
                 "Aceita reserva no café da manhã e almoço; à noite para menos de 6 pessoas é por ordem de chegada.",
@@ -528,9 +538,10 @@ function buildLondonScenario(
             {
               name: "Borough Market",
               category: "must_try",
-              specialty: "Bancas artesanais de queijos britânicos, risoto de cogumelos e sanduíches frescos",
+              specialty:
+                "Sanduíche de confit de pato da Le Marché du Quartier, queijo Comté curado da Neal's Yard Dairy e risoto de cogumelos frescos",
               whyRecommended:
-                "Mercado gastronômico milenar sob os viadutos ferroviários de Southwark.",
+                "Mercado gastronômico com registros desde o século XII sob arcos ferroviários vitorianos de ferro em Southwark, reunindo pequenos produtores artesanais do Reino Unido.",
               closedDay: "Fecha às segundas-feiras",
               reservationTip: "Vá antes das 12h30 para evitar aglomeração nos corredores.",
               verificationStatus: "verified",
@@ -590,9 +601,10 @@ function buildLondonScenario(
             {
               name: "Flat Iron Soho",
               category: "cost_benefit",
-              specialty: "Steak de corte macio servido com salada da casa e acompanhamentos",
+              specialty:
+                "Flat iron steak grelhado ao ponto com molho béarnaise, espinafre cremoso e sorvete de baunilha de cortesia",
               whyRecommended:
-                "Um dos melhores custos-benefícios de carne em Londres sem abrir mão da qualidade.",
+                "Casa especializada em um único corte bovino selecionado de fazendas britânicas, mantendo preço justo em Soho ao concentrar a cozinha na maturação precisa e na brasa.",
               closedDay: "Aberto diariamente",
               reservationTip: "Reserve online ou entre na fila virtual pelo celular.",
               verificationStatus: "verified",
@@ -625,11 +637,12 @@ function buildLondonScenario(
             {
               name: "Gail's Bakery Hampstead",
               category: "fast_food",
-              specialty: "Pães de fermentação natural, cinnamon buns e café especial",
+              specialty:
+                "Cinnamon bun recém-saído do forno, pão sourdough de fermentação longa e flat white",
               whyRecommended:
-                "Padaria artesanal querida pelos moradores no charmoso centrinho de Hampstead.",
+                "Nascida como padaria de bairro em Hampstead em 2005, assa fornadas contínuas de pães de fermentação natural e folhados crocantes ao longo do dia.",
               closedDay: "Aberto diariamente",
-              reservationTip: "Não precisa reserva; ótimo para café da tarde após o museu.",
+              reservationTip: "Não aceita reserva; balcão ágil para viagem ou mesas no salão interno.",
               verificationStatus: "verified",
               priceRange: "£",
               walkingMinutes: 8,
@@ -750,9 +763,10 @@ function buildUruguayMultiCityScenario(
             {
               name: "Café Brasilero",
               category: "cost_benefit",
-              specialty: "Café uruguaio clássico, medialunas e torta de doce de leite",
+              specialty:
+                "Café Galeano (café, licor de café e creme) com medialunas quentes ou alfajor artesanal de doce de leite",
               whyRecommended:
-                "Café histórico inaugurado em 1877, declarado patrimônio cultural e frequentado por Eduardo Galeano.",
+                "Café mais antigo de Montevidéu em atividade desde 1877, patrimônio cultural da Ciudad Vieja onde Eduardo Galeano escrevia quase todas as manhãs em mesas originais de mármore.",
               closedDay: "Fecha aos domingos",
               reservationTip: "Não exige reserva; vá no meio da manhã.",
               verificationStatus: "verified",
@@ -802,9 +816,10 @@ function buildUruguayMultiCityScenario(
             {
               name: "El Palenque",
               category: "must_try",
-              specialty: "Asado de tira, entrecot na brasa, provoleta e medio y medio",
+              specialty:
+                "Asado de tira na lenha, entrecot, provoleta crocante e taça de medio y medio",
               whyRecommended:
-                "Parrilla mais tradicional do Mercado del Puerto, referência em cortes uruguaios desde 1966.",
+                "Parrilla mais tradicional do Mercado del Puerto desde 1966, célebre pelo balcão voltado direto para a brasa de lenha de espinillo e pela curadoria rigorosa de cortes uruguaios.",
               closedDay: "Aberto diariamente (almoço mais movimentado)",
               reservationTip:
                 "Nos fins de semana de janeiro, chegue até 12h30 ou reserve mesa com antecedência.",
@@ -844,9 +859,10 @@ function buildUruguayMultiCityScenario(
             {
               name: "Bar Arocena / Chivitería Marcos",
               category: "fast_food",
-              specialty: "Chivito al plato ou no pão com filé, queijo e ovo",
+              specialty:
+                "Chivito canadense na chapa (lomo bovino, queijo derretido, presunto, ovo e bacon) com batatas fritas",
               whyRecommended:
-                "Clássico rápido e farto para provar o sanduíche nacional do Uruguai sem gastar muito.",
+                "Casa dedicada ao sanduíche nacional do Uruguai desde a década de 1970, preparando o bife de lomo na hora sobre chapa quente com porções fartas e preço honesto.",
               closedDay: "Aberto diariamente",
               reservationTip: "Sem necessidade de reserva.",
               verificationStatus: "verified",
@@ -878,9 +894,10 @@ function buildUruguayMultiCityScenario(
             {
               name: "La Pulpería",
               category: "must_try",
-              specialty: "Mollejas crocantes, ojo de bife na brasa e panqueca de doce de leite",
+              specialty:
+                "Mollejas crocantes com limão, ojo de bife na brasa e panqueca gratinada de doce de leite",
               whyRecommended:
-                "Parrilla pequena e autêntica em Punta Carretas muito frequentada por montevideanos.",
+                "Parrilla pequena em Punta Carretas com fogo a lenha aparente e clientela fiel de montevideanos, reconhecida pelo ponto preciso das carnes e pelo salão sem ostentação.",
               closedDay: "Fecha às segundas-feiras",
               reservationTip:
                 "Poucas mesas e sem reserva formal para grupos pequenos; chegue às 20h.",
@@ -890,6 +907,22 @@ function buildUruguayMultiCityScenario(
               latitude: -34.91952,
               longitude: -56.16044,
               address: "Lagunillas 448, Punta Carretas, Montevidéu",
+            },
+            {
+              name: "Bar Tabaré",
+              category: "must_try",
+              specialty:
+                "Milanesa de lomo a la napolitana ou pesca del día na grelha, acompanhados de Tannat uruguaio em taça",
+              whyRecommended:
+                "Almacén aberto em 1919 que preservou o balcão de madeira original e virou clássico boêmio de Punta Carretas, com cozinha uruguaia autoral e jardim interno concorrido no jantar.",
+              closedDay: "Fecha aos domingos",
+              reservationTip: "Reservar com 48h de antecedência para o jantar.",
+              verificationStatus: "verified",
+              priceRange: "$$$",
+              walkingMinutes: 9,
+              latitude: -34.92252,
+              longitude: -56.15994,
+              address: "Zorrilla de San Martín 152, Punta Carretas, Montevidéu",
             },
           ],
         },
@@ -920,9 +953,10 @@ function buildUruguayMultiCityScenario(
             {
               name: "Restaurante García (Punta Carretas)",
               category: "fine_dining",
-              specialty: "Baby beef, cordeiro uruguaio e carta premiada de vinhos Tannat",
+              specialty:
+                "Baby beef na parrilla, cordeiro uruguaio assado lentamente e taça de Tannat reserva",
               whyRecommended:
-                "Referência clássica de atendimento impecável e carnes selecionadas em Montevidéu.",
+                "Clássico familiar de Montevidéu com mais de 50 anos de história, reconhecido pela curadoria de carnes de pasto uruguaio, serviço de salão tradicional e adega dedicada a vinícolas locais.",
               closedDay: "Aberto diariamente",
               reservationTip: "Reserve mesa para o jantar com 48h de antecedência em janeiro.",
               verificationStatus: "verified",
@@ -982,9 +1016,10 @@ function buildUruguayMultiCityScenario(
           {
             name: "Lo de Tere",
             category: "must_try" as const,
-            specialty: "Pesca do dia na brasa, cordeiro e sobremesas com ingredientes locais",
+            specialty:
+              "Pesca do dia na brasa, cordeiro da região de Rocha e sobremesa de doce de leite caseiro",
             whyRecommended:
-              "Um dos restaurantes mais tradicionais da Rambla de Punta del Este, com vista para o porto.",
+              "Restaurante familiar tradicional da Rambla de Punta del Este comandado pela família da chef María Elena Marfetán, com cozinha uruguaia sazonal focada em produtores de Maldonado e vista para o porto.",
             closedDay: "Aberto diariamente na temporada de verão (janeiro)",
             reservationTip:
               "Janeiro é altíssima temporada em Punta: reserve com 3 a 5 dias de antecedência.",
@@ -1048,9 +1083,10 @@ function buildUruguayMultiCityScenario(
             {
               name: "El Secreto",
               category: "cost_benefit",
-              specialty: "Milanesas uruguaias, frutos do mar e massas caseiras",
+              specialty:
+                "Milanesa de lomo a la napolitana, lulas grelhadas na chapa e nhoque caseiro",
               whyRecommended:
-                "Boa cozinha local fora dos preços inflacionados da Avenida Gorlero.",
+                "Casa de perfil familiar na península de Punta del Este que prioriza receitas caseiras e peixes frescos do dia, mantendo qualidade constante fora dos menus inflacionados da Avenida Gorlero.",
               closedDay: "Aberto diariamente em janeiro",
               reservationTip: "Reserve para o jantar nos fins de semana de verão.",
               verificationStatus: "verified",
@@ -1125,9 +1161,10 @@ function buildUruguayMultiCityScenario(
             {
               name: "Parador La Huella",
               category: "fine_dining",
-              specialty: "Corvina na parrilla, sushi fresco e vulcão de doce de leite",
+              specialty:
+                "Corvina inteira na parrilla a lenha, sushi de pesca local e vulcão quente de doce de leite",
               whyRecommended:
-                "Eleito repetidamente entre os melhores restaurantes da América Latina, pé na areia em José Ignacio.",
+                "Parador pé na areia aberto em 2001 em José Ignacio e presença constante na lista Latin America's 50 Best, unindo fogo a lenha uruguaio, peixes do dia e ambiente praiano despojado.",
               closedDay: "Aberto diariamente em janeiro",
               reservationTip:
                 "Indispensável reservar com 2 a 4 semanas de antecedência para janeiro.",
@@ -1167,9 +1204,10 @@ function buildUruguayMultiCityScenario(
             {
               name: "Il Baretto",
               category: "cost_benefit",
-              specialty: "Massas artesanais, peixes frescos e sobremesas italianas",
+              specialty:
+                "Tagliatelle artesanal ao ragu, pesca do dia grelhada e tiramisù clássico da casa",
               whyRecommended:
-                "Ambiente acolhedor na península com ótimo atendimento fora do circuito de festas.",
+                "Trattoria comandada pela própria família na Calle 9 da península, conhecida pelas massas feitas à mão diariamente e pelo atendimento atencioso em salão intimista.",
               closedDay: "Aberto diariamente no verão",
               reservationTip: "Reserve para o jantar a partir das 20h30.",
               verificationStatus: "verified",

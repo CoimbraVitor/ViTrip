@@ -225,13 +225,22 @@ export function TripDiningTab({
           </div>
 
           {dining.specialty ? (
-            <p className="text-xs font-semibold text-[var(--vitrip-text)]">
+            <div
+              data-testid={`dining-specialty-${dining.id}`}
+              className="rounded-2xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-3 py-2.5 text-[13px] leading-relaxed text-[var(--vitrip-text)] dark:bg-[var(--vitrip-surface-subtle)]"
+            >
+              <strong className="font-bold text-[var(--vitrip-accent-ink)]">
+                O que pedir:
+              </strong>{" "}
               {dining.specialty}
-            </p>
+            </div>
           ) : null}
 
           {dining.whyRecommended ? (
-            <p className="line-clamp-2 text-xs leading-relaxed text-[var(--vitrip-muted)]">
+            <p
+              data-testid={`dining-why-${dining.id}`}
+              className="text-[13px] leading-relaxed text-[var(--vitrip-muted)]"
+            >
               <strong className="font-bold text-[var(--vitrip-text)]">
                 Por que vale:
               </strong>{" "}
@@ -273,7 +282,7 @@ export function TripDiningTab({
             href={mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="vitrip-press inline-flex min-h-9 items-center gap-1 rounded-full bg-[var(--vitrip-accent)] px-3.5 text-xs font-bold text-white hover:bg-[var(--vitrip-accent-hover)]"
+            className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-full bg-[var(--vitrip-accent)] px-3.5 text-xs font-bold text-white hover:bg-[var(--vitrip-accent-hover)]"
           >
             <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
             Maps
@@ -288,7 +297,7 @@ export function TripDiningTab({
             })}
             target="_blank"
             rel="noopener noreferrer"
-            className="vitrip-press inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-3 text-xs font-bold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
+            className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-3.5 text-xs font-bold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
           >
             <Car className="h-3.5 w-3.5" aria-hidden="true" />
             Uber
@@ -298,7 +307,7 @@ export function TripDiningTab({
             <button
               type="button"
               onClick={() => onOpenDayOnMap(dayNumber)}
-              className="vitrip-press font-mono-spec inline-flex min-h-9 items-center rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:border-[var(--vitrip-accent-ink)]"
+              className="vitrip-press font-mono-spec inline-flex min-h-11 items-center rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3.5 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:border-[var(--vitrip-accent-ink)]"
             >
               Dia {dayNumber}
             </button>

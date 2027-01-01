@@ -191,8 +191,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-1",
               name: "Bifanas do Afonso",
               category: "fast_food",
-              specialty: "Bifana no pão quente em 2 minutos",
-              whyRecommended: "Clássico lisboeta de balcão frequentado por moradores — carne macia no molho de alho e vinho branco.",
+              specialty:
+                "Bifana de porco marinada no alho e vinho branco no papo-seco quente, com mostarda da casa",
+              whyRecommended:
+                "Balcão lisboeta tradicional na Rua da Madalena frequentado por moradores há décadas, onde a carne cozinha lentamente no molho temperado e sai direto da panela para o pão.",
               priceRange: "€",
               walkingMinutes: 6,
               latitude: 38.7128,
@@ -203,8 +205,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-2",
               name: "Taberna da Baixa",
               category: "cost_benefit",
-              specialty: "Bacalhau à Brás e petiscos portugueses",
-              whyRecommended: "Cozinha caseira honesta a duas quadras da praça, sem menus turísticos inflacionados.",
+              specialty:
+                "Bacalhau à Brás cremoso com azeitonas pretas e pataniscas de bacalhau com arroz de feijão",
+              whyRecommended:
+                "Cozinha caseira portuguesa com receitas clássicas preparadas em pequenas fornadas diárias, mantendo preços justos e porções generosas longe das armadilhas turísticas da Baixa.",
               priceRange: "€€",
               walkingMinutes: 5,
               latitude: 38.7102,
@@ -215,8 +219,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-3",
               name: "Martinho da Arcada",
               category: "must_try",
-              specialty: "Restaurante mais antigo de Lisboa (1782), favorito de Fernando Pessoa",
-              whyRecommended: "Mesa histórica de Fernando Pessoa sob as arcadas da praça — excelente bacalhau à lagareiro para Helena.",
+              specialty:
+                "Bacalhau à lagareiro regado em azeite português quente e pudim abade de Priscos",
+              whyRecommended:
+                "Café e restaurante mais antigo de Lisboa em atividade desde 1782 sob as arcadas da Praça do Comércio, preservando a mesa histórica onde Fernando Pessoa escrevia e encontrava amigos.",
               priceRange: "€€€",
               walkingMinutes: 1,
               latitude: 38.7082,
@@ -266,7 +272,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-4",
               name: "Manteigaria Chiado",
               category: "fast_food",
-              specialty: "Pastel de nata saindo quente do forno ao toque do sino",
+              specialty:
+                "Pastel de nata de massa folhada estaladiça com canela acompanhado de bica (espresso)",
+              whyRecommended:
+                "Fábrica envidraçada instalada em uma antiga ourivesaria do Chiado onde se acompanha o preparo manual dos pastéis e o toque do sino anuncia cada fornada quente.",
               priceRange: "€",
               walkingMinutes: 2,
               latitude: 38.7108,
@@ -277,7 +286,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-5",
               name: "A Provinciana",
               category: "cost_benefit",
-              specialty: "Peixe grelhado na brasa e comida caseira portuguesa",
+              specialty:
+                "Sardinhas ou robalo grelhados no carvão com batata cozida e salada de pimentos",
+              whyRecommended:
+                "Tasca familiar escondida na Travessa do Forno com grelha a carvão aparente e clientela fixa de lisboetas, famosa pelo peixe fresco do dia e serviço direto.",
               priceRange: "€€",
               walkingMinutes: 7,
               latitude: 38.7147,
@@ -288,7 +300,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-6",
               name: "Taberna da Rua das Flores",
               category: "must_try",
-              specialty: "Menu diário em lousa com frutos do mar autorais",
+              specialty:
+                "Choco frito crocante, muxama de atum com amêndoas e pratos sazonais escritos na lousa do dia",
+              whyRecommended:
+                "Tasca comandada pelo chef André Magalhães que resgata receitas regionais portuguesas raras com pequenos fornecedores locais e cardápio renovado diariamente.",
               priceRange: "€€€",
               walkingMinutes: 4,
               latitude: 38.7091,
@@ -351,7 +366,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-7",
               name: "Fábrica da Nata (Praça dos Restauradores)",
               category: "fast_food",
-              specialty: "Salgados portugueses e pastel de nata rápido",
+              specialty:
+                "Pastel de nata recém-assado, empada de galinha portuguesa e galão cremoso",
+              whyRecommended:
+                "Confeitaria de salão amplo com vitrais e produção à vista nos Restauradores, mantendo fornadas constantes de massa folhada leve desde o início da manhã.",
               priceRange: "€",
               walkingMinutes: 8,
               latitude: 38.7155,
@@ -362,7 +380,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-8",
               name: "Prado Mercearia",
               category: "cost_benefit",
-              specialty: "Tostas artesanais, queijos e vinhos leves",
+              specialty:
+                "Tosta de pão de fermentação lenta com queijo da Serra da Estrela, conservas artesanais e taça de vinho natural português",
+              whyRecommended:
+                "Mercearia gastronômica irmã do restaurante Prado que garimpa queijos, azeites, pães e vinhos de pequenos produtores independentes de todo Portugal.",
               priceRange: "€€",
               walkingMinutes: 7,
               latitude: 38.7103,
@@ -373,7 +394,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-9",
               name: "Casa do Alentejo / Chapitô à Mesa",
               category: "must_try",
-              specialty: "Cozinha portuguesa contemporânea com vista panorâmica do Tejo",
+              specialty:
+                "Polvo à lagareiro assado no forno, bochechas de porco preto e mousse de chocolate com flor de sal",
+              whyRecommended:
+                "Restaurante instalado dentro da escola de artes circenses Chapitô na encosta do Castelo, com salão envidraçado debruçado sobre o Tejo e receita que ajuda a financiar projetos culturais.",
               priceRange: "€€€",
               walkingMinutes: 5,
               latitude: 38.7125,
@@ -419,7 +443,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-10",
               name: "Casa Piriquita",
               category: "fast_food",
-              specialty: "Travesseiro de Sintra quentinho e queijadas",
+              specialty:
+                "Travesseiro de Sintra folhado com creme de ovos e amêndoa servido morno e queijada tradicional",
+              whyRecommended:
+                "Pastelaria familiar fundada em 1862 no centro histórico de Sintra, criadora da receita original do travesseiro mantida em segredo há cinco gerações.",
               priceRange: "€",
               walkingMinutes: 5,
               latitude: 38.7975,
@@ -430,7 +457,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-11",
               name: "Tascantiga",
               category: "cost_benefit",
-              specialty: "Petiscos portugueses e saladas frescas na vila",
+              specialty:
+                "Prego no bolo do caco com manteiga de alho, tábuas de enchidos serranos e croquetes de alheira",
+              whyRecommended:
+                "Casa de petiscos instalada em um sobrado tradicional de Sintra que reinterpreta tapas portuguesas com ingredientes sazonais em ambiente acolhedor.",
               priceRange: "€€",
               walkingMinutes: 6,
               latitude: 38.7982,
@@ -441,8 +471,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-12",
               name: "Incomum by Luís Santos",
               category: "fine_dining",
-              specialty: "Gastronomia portuguesa autoral ao lado da estação de Sintra",
-              whyRecommended: "Chef premiado com menu degustação refinado de ingredientes portugueses — ótimo para uma noite especial em Sintra.",
+              specialty:
+                "Lombo de bacalhau confitado com purê de grão, arroz de pato crocante e menu degustação sazonal",
+              whyRecommended:
+                "Cozinha autoral comandada pelo chef Luís Santos que une técnica contemporânea e ingredientes portugueses frescos em salão sereno e intimista de Sintra.",
               priceRange: "€€€€",
               walkingMinutes: 3,
               latitude: 38.7991,
@@ -487,7 +519,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-13",
               name: "Pastéis de Belém",
               category: "fast_food",
-              specialty: "Receita original secreta desde 1837 (fila do balcão é super rápida)",
+              specialty:
+                "Pastel de Belém original servido quente com açúcar de confeiteiro e canela",
+              whyRecommended:
+                "Confeitaria histórica aberta em 1837 que produz a receita conventual secreta dos monges dos Jerónimos na Oficina do Segredo, com salões forrados de azulejos azuis.",
               priceRange: "€",
               walkingMinutes: 3,
               latitude: 38.6975,
@@ -498,7 +533,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-14",
               name: "O Prado de Belém",
               category: "cost_benefit",
-              specialty: "Peixe fresco grelhado e arroz de marisco",
+              specialty:
+                "Arroz malandrinho de marisco na panela e robalo fresco grelhado no carvão",
+              whyRecommended:
+                "Restaurante de vizinhança em Belém frequentado por moradores locais, reconhecido pela frescura dos peixes comprados diariamente na lota e pelo tempero português tradicional.",
               priceRange: "€€",
               walkingMinutes: 5,
               latitude: 38.6971,
@@ -509,8 +547,10 @@ export const DEMO_TRIP_BUNDLE: DemoTripBundle = {
               id: "demo-food-15",
               name: "Feitoria / Nunes Real Marisqueira",
               category: "fine_dining",
-              specialty: "Frutos do mar clássicos e alta gastronomia de Lisboa (excelente para Helena)",
-              whyRecommended: "Referência Michelin e marisqueira lendária em Belém — jantar de despedida inesquecível com peixes frescos.",
+              specialty:
+                "Amêijoas à Bulhão Pato, arroz de lavagante e sapateira recheada",
+              whyRecommended:
+                "Marisqueira clássica de Belém em atividade desde 1991 com viveiros próprios de crustáceos e peixes da costa atlântica preparados no ponto exato.",
               priceRange: "€€€€",
               walkingMinutes: 6,
               latitude: 38.6989,

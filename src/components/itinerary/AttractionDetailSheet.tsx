@@ -366,11 +366,11 @@ export function AttractionDetailSheet({
                   Nenhuma opção nesta categoria perto desta parada.
                 </p>
               ) : (
-                <ul className="space-y-2.5">
+                <ul className="space-y-3">
                   {filteredDining.map((food) => (
                     <li
                       key={food.id}
-                      className="rounded-2xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] p-3.5"
+                      className="rounded-2xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] p-3.5 shadow-[var(--vitrip-shadow-card)]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
@@ -388,49 +388,59 @@ export function AttractionDetailSheet({
                         </span>
                       </div>
 
-                      <p className="mt-1.5 text-sm font-bold text-[var(--vitrip-text)]">
+                      <p className="font-display mt-2 text-base font-bold leading-snug text-[var(--vitrip-text)]">
                         {food.name}
                       </p>
+
                       {food.specialty ? (
-                        <p className="text-xs text-[var(--vitrip-muted)]">
+                        <div
+                          data-testid="dining-specialty"
+                          className="mt-2 rounded-2xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-3 py-2.5 text-[13px] leading-relaxed text-[var(--vitrip-text)] dark:bg-[var(--vitrip-surface-subtle)]"
+                        >
+                          <strong className="font-bold text-[var(--vitrip-accent-ink)]">
+                            O que pedir:
+                          </strong>{" "}
                           {food.specialty}
-                        </p>
+                        </div>
                       ) : null}
+
                       {food.whyRecommended ? (
                         <p
                           data-testid="dining-why-recommended"
-                          className="mt-1 text-xs leading-relaxed text-[var(--vitrip-text)]"
+                          className="mt-2 text-[13px] leading-relaxed text-[var(--vitrip-muted)]"
                         >
-                          <strong className="text-[var(--vitrip-accent-ink)]">
+                          <strong className="font-bold text-[var(--vitrip-text)]">
                             Por que vale:
                           </strong>{" "}
                           {food.whyRecommended}
                         </p>
                       ) : null}
+
                       {food.closedDay || food.reservationTip ? (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <div className="mt-2 flex flex-wrap gap-1.5">
                           {food.closedDay ? (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)]">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)]">
                               <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
                               {food.closedDay}
                             </span>
                           ) : null}
                           {food.reservationTip ? (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-secondary)]">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-secondary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-secondary)]">
                               <CalendarCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                               {food.reservationTip}
                             </span>
                           ) : null}
                         </div>
                       ) : null}
+
                       {food.verificationStatus === "unverified_ai" ? (
-                        <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-warning)]">
+                        <p className="mt-2 inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-warning)]">
                           <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>{UNVERIFIED_AI_BADGE_LABEL}</span>
                         </p>
                       ) : null}
 
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--vitrip-divider)] pt-2.5">
                         <a
                           href={buildGoogleMapsUrl({
                             query: food.name,
@@ -441,7 +451,7 @@ export function AttractionDetailSheet({
                           })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="vitrip-press inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3 text-xs font-bold text-[var(--vitrip-accent-ink)]"
+                          className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-full bg-[var(--vitrip-accent)] px-3.5 text-xs font-bold text-white hover:bg-[var(--vitrip-accent-hover)]"
                         >
                           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                           Maps
@@ -454,7 +464,7 @@ export function AttractionDetailSheet({
                           })}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="vitrip-press inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-3 text-xs font-bold text-[var(--vitrip-text)]"
+                          className="vitrip-press inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-3.5 text-xs font-bold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                         >
                           <Car className="h-3.5 w-3.5" aria-hidden="true" />
                           Uber

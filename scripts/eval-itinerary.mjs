@@ -5,6 +5,7 @@ import { sanitizeGeneratedDays } from "../src/domain/itinerary-guardrails";
 import { evaluateNextTripOptionVocation } from "../src/domain/next-trip";
 import { resolveTripTravelersContext } from "../src/domain/trip";
 import { filterAndValidateNextTripOptions } from "../src/application/phase4-use-cases";
+import { validateDiningCurationEntry } from "../src/infrastructure/ai/ai-prompt-helpers";
 import { GeminiAiAdapter } from "../src/infrastructure/ai/gemini-ai-adapter";
 import { MockAiAdapter } from "../src/infrastructure/ai/mock-ai-adapter";
 import { verifyItineraryExistence } from "../src/infrastructure/places/existence-gate";
@@ -188,6 +189,14 @@ async function runItineraryEval(evalCase, aiProvider, isLive) {
       failures.push(
         "Faltam detalhes gastronômicos (prato famoso + dia de fechamento ou aviso de reserva)."
       );
+    }
+  }
+
+  // Issue #26: Anti-cliché dining curation check across every restaurant in Golden Evals
+  for (const dining of diningItems) {
+    const curationIssues = validateDiningCurationEntry(dining);
+    for (const issue of curationIssues) {
+      failures.push(`Curadoria gastronômica reprovada: ${issue}`);
     }
   }
 

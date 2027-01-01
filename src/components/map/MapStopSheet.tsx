@@ -3,14 +3,19 @@
 import {
   AlertTriangle,
   BedDouble,
+  CalendarCheck,
   Car,
+  Clock,
+  Flame,
   Landmark,
   MapPin,
+  Sparkles,
   Utensils,
   X,
 } from "lucide-react";
 import {
   DINING_CATEGORY_LABELS,
+  type DiningCategory,
   type MapHotelPoint,
   type ResolvedRouteOrigin,
 } from "@/domain/itinerary";
@@ -18,10 +23,23 @@ import { formatDistanceKm } from "@/domain/format";
 import { buildGoogleMapsUrl, buildUberUrl } from "@/domain/trip";
 import type { MapAttractionPin, MapDiningPin } from "./TripDayMapClient";
 
+type MapStopDiningPin = MapDiningPin & {
+  whyRecommended?: string;
+  closedDay?: string | null;
+  reservationTip?: string | null;
+};
+
+const DINING_BADGE_CLASS: Record<DiningCategory, string> = {
+  fast_food: "vitrip-badge-economico",
+  cost_benefit: "vitrip-badge-custo",
+  must_try: "vitrip-badge-indispensavel",
+  fine_dining: "vitrip-badge-especial",
+};
+
 interface MapStopSheetProps {
   activeHotel: MapHotelPoint | null;
   activeAttraction: MapAttractionPin | null;
-  activeDining: MapDiningPin | null;
+  activeDining: MapStopDiningPin | null;
   activeDistanceKm: number | null;
   resolvedOrigin: ResolvedRouteOrigin;
   hasSafeHotel: boolean;
@@ -65,7 +83,7 @@ export function MapStopSheet({
   return (
     <div
       data-testid="map-floating-sheet"
-      className="vitrip-glass-strong vitrip-sheet-enter absolute inset-x-3 bottom-3 z-[1100] rounded-2xl border border-[var(--vitrip-border)] p-3.5 shadow-[0_8px_24px_rgba(28,25,23,0.18)] sm:left-3 sm:right-auto sm:w-[360px]"
+      className="vitrip-glass-strong vitrip-sheet-enter absolute inset-x-3 bottom-3 z-[1100] max-h-[75%] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--vitrip-border)] p-3.5 shadow-[0_8px_24px_rgba(28,25,23,0.18)] sm:left-3 sm:right-auto sm:w-[380px]"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -106,24 +124,31 @@ export function MapStopSheet({
             </>
           ) : activeDining ? (
             <>
-              <p className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--vitrip-warning)] tabular-nums">
-                <Utensils className="h-3.5 w-3.5" aria-hidden="true" />
-                {DINING_CATEGORY_LABELS[activeDining.category]}
-                {activeDistanceKm !== null
-                  ? ` · ${formatDistanceKm(activeDistanceKm)}`
-                  : ""}
-              </p>
-              <h3 className="mt-0.5 text-sm font-semibold text-[var(--vitrip-text)]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${DINING_BADGE_CLASS[activeDining.category]}`}
+                >
+                  {activeDining.category === "must_try" ? (
+                    <Flame className="h-3 w-3" aria-hidden="true" />
+                  ) : activeDining.category === "fine_dining" ? (
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <Utensils className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  {DINING_CATEGORY_LABELS[activeDining.category]}
+                </span>
+                {activeDistanceKm !== null ? (
+                  <span className="font-mono-spec text-[11px] font-semibold text-[var(--vitrip-muted)]">
+                    {formatDistanceKm(activeDistanceKm)}
+                  </span>
+                ) : null}
+              </div>
+              <h3 className="font-display mt-1.5 text-base font-bold leading-snug text-[var(--vitrip-text)]">
                 {activeDining.name}
               </h3>
-              <p className="mt-0.5 text-xs text-[var(--vitrip-muted)] tabular-nums">
+              <p className="font-mono-spec mt-0.5 text-xs font-semibold text-[var(--vitrip-muted)] tabular-nums">
                 {activeDining.priceRange} · {activeDining.walkingMinutes} min a pé
               </p>
-              {activeDining.specialty ? (
-                <p className="mt-1 text-xs text-[var(--vitrip-text)]">
-                  {activeDining.specialty}
-                </p>
-              ) : null}
             </>
           ) : null}
         </div>
@@ -132,11 +157,52 @@ export function MapStopSheet({
           type="button"
           onClick={onClose}
           aria-label="Fechar detalhes do pino"
-          className="vitrip-press flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full bg-[var(--vitrip-surface-subtle)] text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
+          className="vitrip-press flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-[var(--vitrip-surface-subtle)] text-[var(--vitrip-muted)] hover:text-[var(--vitrip-text)]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+
+      {activeDining?.specialty ? (
+        <div
+          data-testid="map-dining-specialty"
+          className="mt-2.5 rounded-2xl border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-3 py-2.5 text-[13px] leading-relaxed text-[var(--vitrip-text)] dark:bg-[var(--vitrip-surface-subtle)]"
+        >
+          <strong className="font-bold text-[var(--vitrip-accent-ink)]">
+            O que pedir:
+          </strong>{" "}
+          {activeDining.specialty}
+        </div>
+      ) : null}
+
+      {activeDining?.whyRecommended ? (
+        <p
+          data-testid="map-dining-why"
+          className="mt-2 text-[13px] leading-relaxed text-[var(--vitrip-muted)]"
+        >
+          <strong className="font-bold text-[var(--vitrip-text)]">
+            Por que vale:
+          </strong>{" "}
+          {activeDining.whyRecommended}
+        </p>
+      ) : null}
+
+      {activeDining && (activeDining.closedDay || activeDining.reservationTip) ? (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {activeDining.closedDay ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-muted)]">
+              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {activeDining.closedDay}
+            </span>
+          ) : null}
+          {activeDining.reservationTip ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-secondary-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--vitrip-secondary)]">
+              <CalendarCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {activeDining.reservationTip}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       {activeAttraction?.physicalEffortWarning ? (
         <p className="mt-2 flex items-start gap-1.5 rounded-xl border border-[var(--vitrip-warning-border)] bg-[var(--vitrip-warning-bg)] px-2.5 py-2 text-xs text-[var(--vitrip-text)]">

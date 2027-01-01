@@ -26,6 +26,89 @@ export class AiHttpError extends Error {
   }
 }
 
+export const DINING_RESEARCH_PROMPT_RULE =
+  "RESTAURANTES FAMOSOS E IMPERDÍVEIS POR BAIRRO: nomes reais, prato ou bebida assinatura concreto para pedir (ex.: 'Milanesa de lomo a la napolitana', 'Café Galeano com medialunas quentes'; nunca categorias genéricas como 'comida típica' ou 'cafeteria local'), um fato concreto sobre história, ambiente ou técnica culinária que explique por que vale a visita (nunca frases rasas de proximidade como 'ótima parada logo após...'), dia em que fecha, se exige reserva antecipada e faixa de preço (separe estritamente gastronomia de atrações turísticas).";
+
+export const DINING_CURATION_PROMPT_RULES = [
+  "CURADORIA GASTRONÔMICA CONCRETA (obrigatório em todos os restaurantes de diningOptions):",
+  "- `specialty` (campo 'O que pedir'): informe um prato, bebida ou pedido assinatura REAL e concreto da casa (ex.: 'Milanesa de lomo a la napolitana', 'Café Galeano com medialunas quentes', 'Chivito canadense na chapa'). PROIBIDO escrever categorias genéricas ou rótulos vazios como 'cafeteria uruguaia', 'comida típica', 'restaurante local', 'bistrô tradicional' ou 'cozinha regional'.",
+  "- `whyRecommended` (campo 'Por que vale'): explique com um fato concreto sobre história, ano de fundação, ambiente, tradição, técnica culinária ou diferencial gastronômico real da casa. PROIBIDO usar frases rasas de proximidade ou conveniência como 'ótima parada logo após...', 'ideal para descansar após...', 'fica perto de...', 'a poucos passos de...' ou 'boa opção para comer perto'.",
+  "- Destaque os clássicos imperdíveis com `category='must_try'` (selo Imperdível) e equilibre `fast_food`, `cost_benefit`, `must_try` e `fine_dining`. Preencha `closedDay` (dia em que fecha, ex.: 'Fecha às segundas' ou null) e `reservationTip` (dica prática de reserva ou fila, ou null). Zero emojis em todo o texto.",
+].join("\n");
+
+const GENERIC_SPECIALTY_EXACT_PATTERNS: readonly RegExp[] = [
+  /^(cafeteria|cafe|restaurante|bistro|parrilla|padaria|bar|tasca|lanchonete|confeitaria|cantina)(\s+[a-z-]+){0,3}$/i,
+  /^(comida|cozinha|culinaria|gastronomia)\s+(tipica|local|regional|tradicional|caseira|autoral|contemporanea|portuguesa|francesa|uruguaia|italiana|britanica|espanhola|argentina|brasileira)(\s+[a-z-]+){0,3}$/i,
+  /^(almoco|jantar|lanche|cafe da manha)\s+(tipico|local|tradicional|regional|rapido|simples)(\s+[a-z-]+){0,3}$/i,
+  /^(pratos?|petiscos?|opcoes?)\s+(tipicos?|locais?|regionais?|tradicionais?)(\s+[a-z-]+){0,3}$/i,
+];
+
+const GENERIC_SPECIALTY_LEAD_PATTERNS: readonly RegExp[] = [
+  /^(restaurante|cafeteria|bistro|parrilla|bar)\s+(mais antigo|tradicional|local|tipic[oa]|de bairro|famoso)\b/i,
+  /^(gastronomia|cozinha|culinaria)\s+(portuguesa|local|tipica|regional|autoral)\b/i,
+];
+
+const CLICHE_WHY_PATTERNS: readonly RegExp[] = [
+  /\botima\s+parada\b.*\b(logo\s+apos|depois\s+de|apos)\b/i,
+  /\bboa\s+parada\b.*\b(logo\s+apos|depois\s+de|apos|perto)\b/i,
+  /\bexcelente\s+parada\b.*\b(logo\s+apos|depois\s+de|apos|perto)\b/i,
+  /\bideal\s+para\s+(descansar|parar|recarregar|almocar|jantar|comer)\b.*\b(apos|depois|perto)\b/i,
+  /\bperfeit[oa]\s+para\s+(descansar|recarregar|parar)\b.*\b(apos|depois)\b/i,
+  /\bfica\s+(bem\s+)?pert(o|inho)\s+d[eao]\b/i,
+  /\ba\s+poucos\s+(passos|metros|minutos)\s+(a\s+pe\s+)?d[eao]\b/i,
+  /\b(boa|otima|excelente)\s+opcao\s+(para\s+(comer|almocar|jantar)\s+)?perto\b/i,
+  /\blogo\s+apos\s+(a\s+visita|o\s+passeio|visitar|sair|explorar)\b/i,
+  /\bconveniente\s+para\s+(almocar|jantar|comer|descansar)\b/i,
+];
+
+function foldForValidation(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ");
+}
+
+export function validateDiningCurationEntry(entry: {
+  name: string;
+  specialty?: string | null;
+  whyRecommended?: string | null;
+}): string[] {
+  const issues: string[] = [];
+  const label = entry.name?.trim() || "Restaurante sem nome";
+  const specialtyRaw = (entry.specialty ?? "").trim();
+  const specialty = foldForValidation(specialtyRaw);
+
+  if (specialty.length < 6) {
+    issues.push(
+      `[${label}] 'specialty' (O que pedir) está vazio ou curto demais.`
+    );
+  } else if (
+    GENERIC_SPECIALTY_EXACT_PATTERNS.some((re) => re.test(specialty)) ||
+    GENERIC_SPECIALTY_LEAD_PATTERNS.some((re) => re.test(specialty))
+  ) {
+    issues.push(
+      `[${label}] 'specialty' (O que pedir) é genérico em vez de prato/pedido assinatura concreto: "${specialtyRaw}".`
+    );
+  }
+
+  const whyRaw = (entry.whyRecommended ?? "").trim();
+  const why = foldForValidation(whyRaw);
+
+  if (why.length < 20) {
+    issues.push(
+      `[${label}] 'whyRecommended' (Por que vale) está vazio ou curto demais.`
+    );
+  } else if (CLICHE_WHY_PATTERNS.some((re) => re.test(why))) {
+    issues.push(
+      `[${label}] 'whyRecommended' (Por que vale) contém clichê raso de proximidade/conveniência: "${whyRaw}".`
+    );
+  }
+
+  return issues;
+}
+
 export function extractJsonObject(raw: string | undefined): unknown {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) {
@@ -240,7 +323,8 @@ export function buildGenerateItineraryPrompt(
     "Execute mentalmente as 3 ETAPAS antes de responder:",
     "ETAPA 1 (ESQUELETO MACRO): agrupe bairros próximos por dia sem zigue-zague, respeite rigorosamente os dias de TROCA DE CIDADE (tripLegs) e os DIAS DA SEMANA reais (nunca agende museus ou parrillas que fecham na segunda em uma segunda-feira!), aloque os CLÁSSICOS OBRIGATÓRIOS e os GARIMPOS por interesse.",
     "ETAPA 2 (DETALHAMENTO POR DIA): gere 4 a 5 atrações REAIS por dia inteiro (3 em dias de chegada/troca), com descrição prática (2 a 4 frases com tempo médio), melhor horário, curiosidade verdadeira, transporte a partir da parada anterior e coordenadas reais em terra firme. Nunca coloque hotel, rodoviária ou aeroporto como atração.",
-    "ETAPA 3 (CURADORIA DEDICADA DE RESTAURANTES): inclua 3 a 5 restaurantes REAIS e bem avaliados por dia em diningOptions, destacando os clássicos como category='must_try' (selo Imperdível) e equilibrando fast_food, cost_benefit, must_try e fine_dining. Informe specialty (prato famoso), whyRecommended (por que vale), closedDay (dia em que fecha, ex.: 'Fecha às segundas' ou null) e reservationTip (aviso de reserva antecipada ou null). Zero emojis em todo o texto.",
+    "ETAPA 3 (CURADORIA DEDICADA DE RESTAURANTES): inclua 3 a 5 restaurantes REAIS e bem avaliados por dia em diningOptions.",
+    DINING_CURATION_PROMPT_RULES,
     "",
     "Retorne APENAS um objeto JSON válido com este formato exato:",
     "{",
