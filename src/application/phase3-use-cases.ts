@@ -20,6 +20,7 @@ import {
   type TripEditorialSummary,
 } from "@/domain/ai";
 import { classifyAiError } from "@/domain/ai-errors";
+import { resolveDayCityMap, type DayCityMap } from "@/domain/existence-gate";
 import type {
   ItineraryDay,
   ItineraryRepository,
@@ -330,6 +331,7 @@ export async function generateAndPersistItinerary(
         interestPlaces: InterestPlaceRef[];
         wikivoyageSeeExcerpt: string | null;
         wikivoyageEatExcerpt: string | null;
+        dayCityByDayNumber: DayCityMap;
       }
     ) => Promise<GeneratedItineraryDayDraft[]>;
     enrichPhotos?: (
@@ -594,6 +596,32 @@ export async function generateAndPersistItinerary(
   });
 
   // Layer 3 · Existence Gate (anti-hallucination post-check against geocoder + classics + guides)
+  const dayCityByDayNumber = resolveDayCityMap({
+    days: sanitizedDays,
+    startDate: params.input.startDate,
+    destination: params.input.destination,
+    country: params.input.country,
+    tripLegs: params.input.tripLegs ?? null,
+    selectedHotels:
+      params.input.selectedHotels && params.input.selectedHotels.length > 0
+        ? params.input.selectedHotels
+        : params.input.selectedHotel
+          ? [
+              {
+                name: params.input.selectedHotel.name,
+                address: params.input.selectedHotel.address,
+                latitude: params.input.selectedHotel.latitude,
+                longitude: params.input.selectedHotel.longitude,
+              },
+            ]
+          : null,
+    daySchedules,
+    knownCities: [
+      ...classics.map((c) => c.city).filter((c): c is string => Boolean(c)),
+      ...interestPlaces.map((p) => p.city).filter((c): c is string => Boolean(c)),
+    ],
+  });
+
   const verifiedDays = deps.verifyExistence
     ? await deps.verifyExistence(sanitizedDays, {
         destination: params.input.destination,
@@ -602,6 +630,7 @@ export async function generateAndPersistItinerary(
         interestPlaces,
         wikivoyageSeeExcerpt,
         wikivoyageEatExcerpt,
+        dayCityByDayNumber,
       })
     : sanitizedDays;
 

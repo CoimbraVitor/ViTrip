@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { generateItineraryRequestSchema } from "@/application/phase3-schemas";
 import { generateAndPersistItinerary } from "@/application/phase3-use-cases";
 import { classifyAiError } from "@/domain/ai-errors";
+import { resolveDayCityMap } from "@/domain/existence-gate";
 import {
   getSelectedHotel,
   getSelectedHotels,
@@ -149,6 +150,18 @@ export async function POST(
                 isMock: aiProvider.isMock,
               }),
             verifyExistence: async (days, meta) => {
+              const resolvedFromTrip = resolveDayCityMap({
+                days,
+                startDate: trip.startDate,
+                destination: meta.destination,
+                country: meta.country,
+                tripLegs: trip.tripLegs ?? null,
+                hotelOptions: trip.hotelOptions,
+              });
+              const dayCityByDayNumber = {
+                ...resolvedFromTrip,
+                ...meta.dayCityByDayNumber,
+              };
               const gated = await verifyItineraryExistence(days, {
                 destination: meta.destination,
                 country: meta.country,
@@ -156,6 +169,7 @@ export async function POST(
                 interestPlaces: meta.interestPlaces,
                 wikivoyageSeeExcerpt: meta.wikivoyageSeeExcerpt,
                 wikivoyageEatExcerpt: meta.wikivoyageEatExcerpt,
+                dayCityByDayNumber,
                 isMock: aiProvider.isMock,
               });
               return gated.days;
