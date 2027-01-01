@@ -5,11 +5,13 @@ import {
   extractCitiesFromTrip,
   formatVisitedDatePt,
   getContinentForCountryCode,
+  groupPassportEntriesByCountry,
   iso2ToIsoNumeric,
   isoNumericToIso2,
   isTripVisited,
   normalizeCity,
   resolveCountryFromNameOrCode,
+  type PassportEntry,
   type TripForPassport,
   type VisitedPlace,
 } from "./passport";
@@ -230,5 +232,81 @@ describe("passport domain", () => {
     assert.equal(formatVisitedDatePt(5, 2026), "Mai 2026");
     assert.equal(formatVisitedDatePt(null, 2024), "2024");
     assert.equal(formatVisitedDatePt(null, null), "");
+  });
+
+  it("groups passport entries by country ordered by most recent visit and cities by recency", () => {
+    const entries: PassportEntry[] = [
+      {
+        key: "PT:porto",
+        countryCode: "PT",
+        countryName: "Portugal",
+        city: "Porto",
+        visitedMonth: 3,
+        visitedYear: 2024,
+        tripId: null,
+        visitedPlaceId: "vp-pt-1",
+      },
+      {
+        key: "GB:edimburgo",
+        countryCode: "GB",
+        countryName: "Reino Unido",
+        city: "Edimburgo",
+        visitedMonth: 5,
+        visitedYear: 2026,
+        tripId: null,
+        visitedPlaceId: "vp-gb-2",
+      },
+      {
+        key: "IT:roma",
+        countryCode: "IT",
+        countryName: "Itália",
+        city: "Roma",
+        visitedMonth: null,
+        visitedYear: null,
+        tripId: null,
+        visitedPlaceId: "vp-it-1",
+      },
+      {
+        key: "PT:lisboa",
+        countryCode: "PT",
+        countryName: "Portugal",
+        city: "Lisboa",
+        visitedMonth: 10,
+        visitedYear: 2025,
+        tripId: "trip-pt",
+        visitedPlaceId: null,
+      },
+      {
+        key: "GB:londres",
+        countryCode: "GB",
+        countryName: "Reino Unido",
+        city: "Londres",
+        visitedMonth: 5,
+        visitedYear: 2026,
+        tripId: null,
+        visitedPlaceId: "vp-gb-1",
+      },
+    ];
+
+    const groups = groupPassportEntriesByCountry(entries);
+
+    assert.equal(groups.length, 3);
+    assert.equal(groups[0].countryCode, "GB");
+    assert.equal(groups[0].countryName, "Reino Unido");
+    assert.deepEqual(groups[0].cities, ["Edimburgo", "Londres"]);
+    assert.equal(groups[0].latestVisitedYear, 2026);
+    assert.equal(groups[0].latestVisitedMonth, 5);
+    assert.equal(groups[0].latestDateLabel, "Mai 2026");
+
+    assert.equal(groups[1].countryCode, "PT");
+    assert.deepEqual(groups[1].cities, ["Lisboa", "Porto"]);
+    assert.equal(groups[1].latestDateLabel, "Out 2025");
+
+    assert.equal(groups[2].countryCode, "IT");
+    assert.deepEqual(groups[2].cities, ["Roma"]);
+    assert.equal(groups[2].latestVisitedYear, null);
+    assert.equal(groups[2].latestDateLabel, "");
+
+    assert.deepEqual(groupPassportEntriesByCountry([]), []);
   });
 });

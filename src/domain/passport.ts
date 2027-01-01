@@ -37,9 +37,24 @@ export interface CreateVisitedPlaceInput {
   tripId?: string | null;
 }
 
+export interface UpdateVisitedPlaceInput {
+  city: string;
+  visitedMonth: number | null;
+  visitedYear: number | null;
+}
+
 export interface PassportRepository {
   listByUser(userId: string): Promise<VisitedPlace[]>;
   create(userId: string, input: CreateVisitedPlaceInput): Promise<VisitedPlace>;
+  createMany(
+    userId: string,
+    inputs: CreateVisitedPlaceInput[]
+  ): Promise<VisitedPlace[]>;
+  update(
+    userId: string,
+    placeId: string,
+    input: UpdateVisitedPlaceInput
+  ): Promise<VisitedPlace>;
   remove(userId: string, placeId: string): Promise<void>;
 }
 
@@ -63,6 +78,16 @@ export interface PassportEntry {
   visitedYear: number | null;
   tripId: string | null;
   visitedPlaceId: string | null;
+}
+
+export interface PassportCountryGroup {
+  countryCode: string;
+  countryName: string;
+  entries: PassportEntry[];
+  cities: string[];
+  latestVisitedYear: number | null;
+  latestVisitedMonth: number | null;
+  latestDateLabel: string;
 }
 
 export interface PassportLatestTrip {
@@ -902,4 +927,66 @@ export function buildPassportSummary(
     },
     latestTrip,
   };
+}
+
+/**
+ * Groups Passport entries by ISO-2 country code, ordered by the most recently
+ * visited country first (and cities within each country by recency descending).
+ */
+export function groupPassportEntriesByCountry(
+  entries: PassportEntry[]
+): PassportCountryGroup[] {
+  const byCountry = new Map<
+    string,
+    { countryCode: string; countryName: string; entries: PassportEntry[] }
+  >();
+
+  for (const entry of entries) {
+    const code = entry.countryCode.trim().toUpperCase();
+    if (!code) continue;
+
+    const existing = byCountry.get(code);
+    if (existing) {
+      existing.entries.push(entry);
+    } else {
+      byCountry.set(code, {
+        countryCode: code,
+        countryName: entry.countryName,
+        entries: [entry],
+      });
+    }
+  }
+
+  const groups: PassportCountryGroup[] = [];
+  for (const group of byCountry.values()) {
+    const sortedEntries = [...group.entries].sort(compareRecencyDesc);
+    const top = sortedEntries[0];
+    const latestVisitedYear = top?.visitedYear ?? null;
+    const latestVisitedMonth = top?.visitedMonth ?? null;
+
+    groups.push({
+      countryCode: group.countryCode,
+      countryName: group.countryName,
+      entries: sortedEntries,
+      cities: sortedEntries.map((item) => item.city),
+      latestVisitedYear,
+      latestVisitedMonth,
+      latestDateLabel: formatVisitedDatePt(
+        latestVisitedMonth,
+        latestVisitedYear
+      ),
+    });
+  }
+
+  return groups.sort((a, b) => {
+    const yearA = a.latestVisitedYear ?? -1;
+    const yearB = b.latestVisitedYear ?? -1;
+    if (yearA !== yearB) return yearB - yearA;
+
+    const monthA = a.latestVisitedMonth ?? -1;
+    const monthB = b.latestVisitedMonth ?? -1;
+    if (monthA !== monthB) return monthB - monthA;
+
+    return a.countryName.localeCompare(b.countryName, "pt-BR");
+  });
 }
