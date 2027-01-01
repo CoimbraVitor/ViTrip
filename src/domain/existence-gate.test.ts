@@ -4,10 +4,14 @@ import {
   applyExistenceGateToDays,
   buildGateItemKey,
   evaluatePlaceExistence,
+  isCoordinateWithinDayRadius,
   placesMatchByName,
+  resolveDayCityMap,
+  splitConcatenatedDestinations,
   type KnownPlaceReference,
 } from "./existence-gate";
 import type { GeneratedItineraryDayDraft } from "./ai";
+import type { HotelOption, TripLeg } from "./trip";
 
 const PARIS_ANCHORS = [{ city: "Paris", latitude: 48.8566, longitude: 2.3522 }];
 
@@ -213,4 +217,199 @@ test("applyExistenceGateToDays substitutes rejected attraction with unused class
   // Replaced "Atração Fictícia" with unused classic "Museu do Louvre"
   assert.equal(out.days[0].attractions[1].name, "Museu do Louvre");
   assert.equal(out.days[0].attractions[1].verificationStatus, "verified");
+});
+
+test("isCoordinateWithinDayRadius validates 25 km radius around the day city anchor", () => {
+  const mvdAnchor = { lat: -34.9011, lng: -56.1645 };
+  // Bar Tabaré in Punta Carretas, Montevidéu (~2 km from anchor)
+  assert.equal(
+    isCoordinateWithinDayRadius(-34.918, -56.159, mvdAnchor.lat, mvdAnchor.lng),
+    true
+  );
+  // Punta del Este coordinates (~111 km from Montevidéu)
+  assert.equal(
+    isCoordinateWithinDayRadius(-34.96, -54.95, mvdAnchor.lat, mvdAnchor.lng),
+    false
+  );
+  // Invalid / missing coordinates
+  assert.equal(
+    isCoordinateWithinDayRadius(0, 0, mvdAnchor.lat, mvdAnchor.lng),
+    false
+  );
+  assert.equal(
+    isCoordinateWithinDayRadius(null, -56.159, mvdAnchor.lat, mvdAnchor.lng),
+    false
+  );
+});
+
+test("resolveDayCityMap resolves individual city per day from tripLegs, hotel, or title and never returns concatenated destination", () => {
+  assert.deepEqual(
+    splitConcatenatedDestinations("Montevidéu e Punta del Este", "Uruguai"),
+    ["Montevidéu", "Punta del Este"]
+  );
+
+  const tripLegs: TripLeg[] = [
+    {
+      city: "Montevidéu",
+      country: "Uruguai",
+      startDate: "2027-01-15",
+      endDate: "2027-01-18",
+      latitude: -34.9011,
+      longitude: -56.1645,
+    },
+    {
+      city: "Punta del Este",
+      country: "Uruguai",
+      startDate: "2027-01-18",
+      endDate: "2027-01-22",
+      latitude: -34.9667,
+      longitude: -54.95,
+    },
+  ];
+
+  const byLegs = resolveDayCityMap({
+    days: [
+      { dayNumber: 1, date: "2027-01-15", title: "Dia 1 · Chegada e Ciudad Vieja" },
+      { dayNumber: 5, date: "2027-01-19", title: "Dia 5 · Península e La Mano" },
+    ],
+    startDate: "2027-01-15",
+    destination: "Montevidéu e Punta del Este",
+    country: "Uruguai",
+    tripLegs,
+  });
+
+  assert.equal(byLegs[1].city, "Montevidéu");
+  assert.equal(byLegs[1].country, "Uruguai");
+  assert.equal(byLegs[1].latitude, -34.9011);
+  assert.equal(byLegs[1].longitude, -56.1645);
+  assert.equal(byLegs[5].city, "Punta del Este");
+  assert.equal(byLegs[5].latitude, -34.9667);
+  assert.equal(byLegs[5].longitude, -54.95);
+
+  // Fallback via selected hotels (getSelectedHotelForDay) when tripLegs is empty
+  const hotelOptions: HotelOption[] = [
+    {
+      id: "h-mvd",
+      tripId: "t1",
+      optionLabel: "A",
+      hotelName: "Smart Hotel Montevideo",
+      city: "Montevidéu",
+      address: "Andes 1240, Montevidéu",
+      latitude: -34.9056,
+      longitude: -56.1972,
+      checkIn: "2027-01-15",
+      checkOut: "2027-01-18",
+      priceTotal: 1200,
+      currency: "BRL",
+      mealPlan: "Café da manhã",
+      notes: "",
+      isSelected: true,
+    },
+    {
+      id: "h-pde",
+      tripId: "t1",
+      optionLabel: "B",
+      hotelName: "Enjoy Punta del Este",
+      city: "Punta del Este",
+      address: "Rambla Claudio Williman, Punta del Este",
+      latitude: -34.9532,
+      longitude: -54.9412,
+      checkIn: "2027-01-18",
+      checkOut: "2027-01-22",
+      priceTotal: 2500,
+      currency: "BRL",
+      mealPlan: "Café da manhã",
+      notes: "",
+      isSelected: true,
+    },
+  ];
+
+  const byHotels = resolveDayCityMap({
+    days: [
+      { dayNumber: 1, date: "2027-01-15", title: "Centro histórico" },
+      { dayNumber: 5, date: "2027-01-19", title: "Praias e porto" },
+    ],
+    startDate: "2027-01-15",
+    destination: "Montevidéu e Punta del Este",
+    country: "Uruguai",
+    hotelOptions,
+  });
+
+  assert.equal(byHotels[1].city, "Montevidéu");
+  assert.equal(byHotels[1].latitude, -34.9056);
+  assert.equal(byHotels[5].city, "Punta del Este");
+  assert.equal(byHotels[5].latitude, -34.9532);
+
+  // Fallback via day titles when neither tripLegs nor hotels exist
+  const byTitle = resolveDayCityMap({
+    days: [
+      { dayNumber: 1, title: "Chegada em Montevidéu e Rambla" },
+      { dayNumber: 5, title: "Punta del Este: Casapueblo e Península" },
+    ],
+    destination: "Montevidéu e Punta del Este",
+    country: "Uruguai",
+  });
+
+  assert.equal(byTitle[1].city, "Montevidéu");
+  assert.equal(byTitle[5].city, "Punta del Este");
+  assert.notEqual(byTitle[1].city, "Montevidéu e Punta del Este");
+  assert.notEqual(byTitle[5].city, "Montevidéu e Punta del Este");
+});
+
+test("evaluatePlaceExistence enforces 25 km day-city radius and overwrites wrong cross-city coordinates", () => {
+  const mvdAnchor = [{ city: "Montevidéu", latitude: -34.9011, longitude: -56.1645 }];
+
+  // Bar Tabaré on Day 1 (Montevidéu) coming from AI with Punta del Este coords, confirmed by Photon in Montevidéu
+  const fixedBarTabare = evaluatePlaceExistence({
+    name: "Bar Tabaré",
+    kind: "dining",
+    latitude: -34.96,
+    longitude: -54.95,
+    knownPlaces: [],
+    geocoderQueried: true,
+    geocoderHits: [
+      {
+        name: "Bar Tabaré",
+        latitude: -34.918,
+        longitude: -56.159,
+        city: "Montevideo",
+        country: "Uruguay",
+      },
+    ],
+    cityAnchors: mvdAnchor,
+    dayCity: "Montevidéu",
+  });
+  assert.equal(fixedBarTabare.action, "keep_verified");
+  assert.equal(fixedBarTabare.status, "verified");
+  assert.equal(fixedBarTabare.matchedBy, "geocoder");
+  assert.deepEqual(fixedBarTabare.refinedCoords, {
+    latitude: -34.918,
+    longitude: -56.159,
+  });
+
+  // Restaurant on Day 1 (Montevidéu) with Punta del Este coords when geocoder only finds nothing (or out-of-radius hit)
+  const unverifiedCrossCity = evaluatePlaceExistence({
+    name: "Parador Costeiro Distante",
+    kind: "dining",
+    latitude: -34.96,
+    longitude: -54.95,
+    knownPlaces: [],
+    geocoderQueried: true,
+    geocoderHits: [
+      {
+        name: "Parador Costeiro Distante",
+        latitude: -34.961,
+        longitude: -54.949,
+        city: "Punta del Este",
+      },
+    ],
+    cityAnchors: mvdAnchor,
+    dayCity: "Montevidéu",
+  });
+  assert.equal(unverifiedCrossCity.action, "mark_unverified");
+  assert.equal(unverifiedCrossCity.status, "unverified_ai");
+  assert.equal(
+    isCoordinateWithinDayRadius(-34.96, -54.95, -34.9011, -56.1645),
+    false
+  );
 });

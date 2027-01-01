@@ -6,12 +6,20 @@ import type {
 import {
   applyExistenceGateToDays,
   buildGateItemKey,
+  cityNamesMatch,
+  DEFAULT_DAY_CITY_RADIUS_KM,
   evaluatePlaceExistence,
+  normalizePlaceKey,
+  resolveDayCityMap,
+  splitConcatenatedDestinations,
   type CityAnchorPoint,
+  type DayCityInfo,
+  type DayCityMap,
   type ExistenceDecision,
   type GeocoderPlaceHit,
   type KnownPlaceReference,
 } from "@/domain/existence-gate";
+import type { HotelOption, TripLeg } from "@/domain/trip";
 
 const USER_AGENT = "ViTrip/1.0 (https://github.com/vitrip; existence-gate)";
 const GEOCODE_TIMEOUT_MS = 2500;
@@ -28,6 +36,21 @@ interface PhotonFeature {
   };
 }
 
+function isValidCoordPair(
+  lat: number | null | undefined,
+  lng: number | null | undefined
+): lat is number {
+  return (
+    typeof lat === "number" &&
+    typeof lng === "number" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
+}
+
 async function queryPhotonPlace(params: {
   query: string;
   biasLat?: number;
@@ -41,12 +64,7 @@ async function queryPhotonPlace(params: {
     url.searchParams.set("q", params.query);
     url.searchParams.set("limit", "4");
     url.searchParams.set("lang", "default");
-    if (
-      typeof params.biasLat === "number" &&
-      typeof params.biasLng === "number" &&
-      Number.isFinite(params.biasLat) &&
-      Number.isFinite(params.biasLng)
-    ) {
+    if (isValidCoordPair(params.biasLat, params.biasLng)) {
       url.searchParams.set("lat", String(params.biasLat));
       url.searchParams.set("lon", String(params.biasLng));
     }
@@ -65,7 +83,7 @@ async function queryPhotonPlace(params: {
       const name = f.properties?.name?.trim();
       if (!name || !Array.isArray(coords) || coords.length < 2) continue;
       const [lng, lat] = coords;
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (!isValidCoordPair(lat, lng)) continue;
       hits.push({
         name,
         latitude: lat,
@@ -85,46 +103,69 @@ async function queryPhotonPlace(params: {
   }
 }
 
-function deriveCityAnchors(params: {
-  destination: string;
-  classics: readonly ClassicLandmarkRef[];
-  interestPlaces: readonly InterestPlaceRef[];
-  explicitAnchors?: readonly CityAnchorPoint[];
-}): CityAnchorPoint[] {
-  const anchors: CityAnchorPoint[] = [...(params.explicitAnchors ?? [])];
-  const seenCities = new Set(anchors.map((a) => a.city.toLowerCase()));
-
-  for (const item of [...params.classics, ...params.interestPlaces]) {
-    if (
-      typeof item.latitude !== "number" ||
-      typeof item.longitude !== "number" ||
-      !Number.isFinite(item.latitude) ||
-      !Number.isFinite(item.longitude)
-    ) {
-      continue;
+function findMatchingAnchorFromList(
+  dayCity: string,
+  anchors: readonly CityAnchorPoint[],
+  allowSingleFallback: boolean
+): CityAnchorPoint | null {
+  for (const anchor of anchors) {
+    if (!isValidCoordPair(anchor.latitude, anchor.longitude)) continue;
+    if (cityNamesMatch(anchor.city, dayCity)) {
+      return anchor;
     }
-    const cityLabel = (item.city || params.destination).trim();
-    const key = cityLabel.toLowerCase();
-    if (seenCities.has(key)) continue;
-    seenCities.add(key);
-    anchors.push({
-      city: cityLabel,
-      latitude: item.latitude,
-      longitude: item.longitude,
-    });
   }
+  if (
+    allowSingleFallback &&
+    anchors.length === 1 &&
+    isValidCoordPair(anchors[0].latitude, anchors[0].longitude)
+  ) {
+    return anchors[0];
+  }
+  return null;
+}
 
-  return anchors;
+function deriveAnchorFromKnownPlacesForCity(
+  dayCity: string,
+  knownPlaces: readonly KnownPlaceReference[],
+  isSingleCityTrip: boolean
+): CityAnchorPoint | null {
+  const matching = knownPlaces.filter((item) => {
+    if (!isValidCoordPair(item.latitude, item.longitude)) return false;
+    if (item.city?.trim()) {
+      return cityNamesMatch(item.city, dayCity);
+    }
+    return isSingleCityTrip;
+  });
+
+  if (matching.length === 0) return null;
+
+  const avgLat =
+    matching.reduce((sum, item) => sum + (item.latitude as number), 0) /
+    matching.length;
+  const avgLng =
+    matching.reduce((sum, item) => sum + (item.longitude as number), 0) /
+    matching.length;
+
+  return {
+    city: dayCity,
+    latitude: Number(avgLat.toFixed(5)),
+    longitude: Number(avgLng.toFixed(5)),
+  };
 }
 
 export interface VerifyExistenceOptions {
   destination: string;
   country?: string;
+  startDate?: string;
+  tripLegs?: readonly TripLeg[] | null;
+  hotelOptions?: readonly HotelOption[] | null;
+  dayCityByDayNumber?: DayCityMap;
   classics?: readonly ClassicLandmarkRef[];
   interestPlaces?: readonly InterestPlaceRef[];
   wikivoyageSeeExcerpt?: string | null;
   wikivoyageEatExcerpt?: string | null;
   cityAnchors?: readonly CityAnchorPoint[];
+  maxRadiusKm?: number;
   isMock?: boolean;
   fetchImpl?: typeof fetch;
 }
@@ -139,9 +180,10 @@ export interface VerifyExistenceResult {
 /**
  * Layer 3 · Existence Gate (Porteiro de Existência):
  * Validates every generated attraction and restaurant against Wikidata classics,
- * interest places, Wikivoyage guides, and Photon/OSM geocoder within city radius.
- * Rejects/substitutes clear fabrications and transparently marks unconfirmed items
- * as `unverified_ai` ("Sugestão da IA · conferir no Maps").
+ * interest places, Wikivoyage guides, and Photon/OSM geocoder strictly within
+ * each day's resolved city radius (<= 25 km).
+ * Overwrites wrong coordinates when real coords are confirmed in the day's city,
+ * and marks out-of-radius unconfirmed items as `unverified_ai`.
  */
 export async function verifyItineraryExistence(
   days: GeneratedItineraryDayDraft[],
@@ -150,6 +192,7 @@ export async function verifyItineraryExistence(
   const classics = options.classics ?? [];
   const interestPlaces = options.interestPlaces ?? [];
   const fetchImpl = options.fetchImpl ?? fetch;
+  const maxRadiusKm = options.maxRadiusKm ?? DEFAULT_DAY_CITY_RADIUS_KM;
 
   const knownPlaces: KnownPlaceReference[] = [
     ...classics.map((c) => ({
@@ -175,25 +218,133 @@ export async function verifyItineraryExistence(
     })),
   ];
 
-  const cityAnchors = deriveCityAnchors({
+  // Resolve each day's specific city (never using a concatenated multi-city destination string)
+  const fallbackDayCityMap = resolveDayCityMap({
+    days,
+    startDate: options.startDate,
     destination: options.destination,
-    classics,
-    interestPlaces,
-    explicitAnchors: options.cityAnchors,
+    country: options.country,
+    tripLegs: options.tripLegs ?? null,
+    hotelOptions: options.hotelOptions ?? null,
+    knownCities: knownPlaces
+      .map((p) => p.city)
+      .filter((c): c is string => Boolean(c && c.trim())),
   });
 
-  // If no anchors were derived yet in live mode, geocode the primary destination once
-  if (cityAnchors.length === 0 && !options.isMock) {
-    const destQuery = [options.destination, options.country]
+  const resolvedDayCityMap: DayCityMap = {};
+  for (const day of days) {
+    const explicit = options.dayCityByDayNumber?.[day.dayNumber];
+    const fallback = fallbackDayCityMap[day.dayNumber];
+    const rawCity = explicit?.city?.trim() || fallback?.city?.trim() || "";
+    const splitCity = splitConcatenatedDestinations(
+      rawCity,
+      explicit?.country || fallback?.country || options.country
+    );
+    const cleanCity = splitCity[0] || rawCity || options.destination.trim();
+    const country =
+      explicit?.country?.trim() ||
+      fallback?.country?.trim() ||
+      options.country?.trim() ||
+      undefined;
+
+    const latitude = isValidCoordPair(explicit?.latitude, explicit?.longitude)
+      ? explicit!.latitude!
+      : isValidCoordPair(fallback?.latitude, fallback?.longitude)
+        ? fallback!.latitude!
+        : null;
+    const longitude = isValidCoordPair(explicit?.latitude, explicit?.longitude)
+      ? explicit!.longitude!
+      : isValidCoordPair(fallback?.latitude, fallback?.longitude)
+        ? fallback!.longitude!
+        : null;
+
+    resolvedDayCityMap[day.dayNumber] = {
+      city: cleanCity,
+      country,
+      latitude,
+      longitude,
+    };
+  }
+
+  const distinctCityCount = new Set(
+    Object.values(resolvedDayCityMap)
+      .map((info) => normalizePlaceKey(info.city))
       .filter(Boolean)
-      .join(", ");
-    const hits = await queryPhotonPlace({ query: destQuery, fetchImpl });
-    if (hits[0]) {
-      cityAnchors.push({
-        city: options.destination,
-        latitude: hits[0].latitude,
-        longitude: hits[0].longitude,
-      });
+  ).size;
+  const isSingleCityTrip = distinctCityCount <= 1;
+
+  // Resolve one strict anchor per day's city (cached by city key, never mixing cities)
+  const cityAnchorCache = new Map<string, CityAnchorPoint | null>();
+  const dayAnchorByDayNumber = new Map<number, CityAnchorPoint | null>();
+
+  const resolveAnchorForDayInfo = async (
+    dayInfo: DayCityInfo
+  ): Promise<CityAnchorPoint | null> => {
+    if (isValidCoordPair(dayInfo.latitude, dayInfo.longitude)) {
+      return {
+        city: dayInfo.city,
+        latitude: dayInfo.latitude,
+        longitude: dayInfo.longitude as number,
+      };
+    }
+
+    const cacheKey = normalizePlaceKey(dayInfo.city);
+    if (cacheKey && cityAnchorCache.has(cacheKey)) {
+      return cityAnchorCache.get(cacheKey) ?? null;
+    }
+
+    const fromExplicit = findMatchingAnchorFromList(
+      dayInfo.city,
+      options.cityAnchors ?? [],
+      isSingleCityTrip
+    );
+    if (fromExplicit) {
+      if (cacheKey) cityAnchorCache.set(cacheKey, fromExplicit);
+      return fromExplicit;
+    }
+
+    const fromKnown = deriveAnchorFromKnownPlacesForCity(
+      dayInfo.city,
+      knownPlaces,
+      isSingleCityTrip
+    );
+    if (fromKnown) {
+      if (cacheKey) cityAnchorCache.set(cacheKey, fromKnown);
+      return fromKnown;
+    }
+
+    if (!options.isMock && dayInfo.city.trim()) {
+      const cityQuery = [dayInfo.city, dayInfo.country || options.country]
+        .map((s) => (s ?? "").trim())
+        .filter(Boolean)
+        .join(", ");
+      const hits = await queryPhotonPlace({ query: cityQuery, fetchImpl });
+      const firstHit = hits[0];
+      const geocodedAnchor = firstHit
+        ? {
+            city: dayInfo.city,
+            latitude: firstHit.latitude,
+            longitude: firstHit.longitude,
+          }
+        : null;
+      if (cacheKey) cityAnchorCache.set(cacheKey, geocodedAnchor);
+      return geocodedAnchor;
+    }
+
+    if (cacheKey) cityAnchorCache.set(cacheKey, null);
+    return null;
+  };
+
+  for (const day of days) {
+    const info = resolvedDayCityMap[day.dayNumber];
+    const anchor = info ? await resolveAnchorForDayInfo(info) : null;
+    dayAnchorByDayNumber.set(day.dayNumber, anchor);
+    if (info && anchor && !isValidCoordPair(info.latitude, info.longitude)) {
+      resolvedDayCityMap[day.dayNumber] = {
+        ...info,
+        latitude: anchor.latitude,
+        longitude: anchor.longitude,
+      };
     }
   }
 
@@ -213,11 +364,23 @@ export async function verifyItineraryExistence(
     name: string;
     latitude: number;
     longitude: number;
+    dayCity: string;
+    dayCountry: string;
+    dayAnchor: CityAnchorPoint | null;
   }
 
   const pendingTasks: PendingGeocodeTask[] = [];
 
   for (const day of days) {
+    const dayInfo = resolvedDayCityMap[day.dayNumber] ?? {
+      city: options.destination,
+      country: options.country,
+    };
+    const dayAnchor = dayAnchorByDayNumber.get(day.dayNumber) ?? null;
+    const dayAnchors: CityAnchorPoint[] = dayAnchor ? [dayAnchor] : [];
+    const dayCity = dayInfo.city;
+    const dayCountry = dayInfo.country || options.country || "";
+
     day.attractions.forEach((attr, aIdx) => {
       const aKey = buildGateItemKey(day.dayNumber, attr.name, aIdx);
       const initial = evaluatePlaceExistence({
@@ -227,7 +390,9 @@ export async function verifyItineraryExistence(
         longitude: attr.longitude,
         knownPlaces,
         wikivoyageText: combinedGuideText,
-        cityAnchors,
+        cityAnchors: dayAnchors,
+        dayCity,
+        maxRadiusKm,
       });
 
       if (
@@ -258,6 +423,9 @@ export async function verifyItineraryExistence(
           name: attr.name,
           latitude: attr.latitude,
           longitude: attr.longitude,
+          dayCity,
+          dayCountry,
+          dayAnchor,
         });
       }
 
@@ -270,7 +438,9 @@ export async function verifyItineraryExistence(
           longitude: food.longitude,
           knownPlaces,
           wikivoyageText: options.wikivoyageEatExcerpt || combinedGuideText,
-          cityAnchors,
+          cityAnchors: dayAnchors,
+          dayCity,
+          maxRadiusKm,
         });
 
         if (
@@ -299,26 +469,29 @@ export async function verifyItineraryExistence(
             name: food.name,
             latitude: food.latitude,
             longitude: food.longitude,
+            dayCity,
+            dayCountry,
+            dayAnchor,
           });
         }
       });
     });
   }
 
-  // Run Photon verification with capped concurrency for unconfirmed live items
-  const destSuffix = [options.destination, options.country]
-    .filter(Boolean)
-    .join(", ");
-
+  // Run Photon verification strictly scoped to each day's city & anchor coordinates
   for (let i = 0; i < pendingTasks.length; i += MAX_CONCURRENCY) {
     const batch = pendingTasks.slice(i, i + MAX_CONCURRENCY);
     await Promise.all(
       batch.map(async (task) => {
-        const query = destSuffix ? `${task.name}, ${destSuffix}` : task.name;
+        const daySuffix = [task.dayCity, task.dayCountry]
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .join(", ");
+        const query = daySuffix ? `${task.name}, ${daySuffix}` : task.name;
         const hits = await queryPhotonPlace({
           query,
-          biasLat: task.latitude,
-          biasLng: task.longitude,
+          biasLat: task.dayAnchor?.latitude ?? task.latitude,
+          biasLng: task.dayAnchor?.longitude ?? task.longitude,
           fetchImpl,
         });
         const finalDec = evaluatePlaceExistence({
@@ -327,10 +500,15 @@ export async function verifyItineraryExistence(
           latitude: task.latitude,
           longitude: task.longitude,
           knownPlaces,
-          wikivoyageText: combinedGuideText,
+          wikivoyageText:
+            task.kind === "dining"
+              ? options.wikivoyageEatExcerpt || combinedGuideText
+              : combinedGuideText,
           geocoderHits: hits,
           geocoderQueried: true,
-          cityAnchors,
+          cityAnchors: task.dayAnchor ? [task.dayAnchor] : [],
+          dayCity: task.dayCity,
+          maxRadiusKm,
         });
         if (task.kind === "attraction") {
           attractionDecisions.set(task.key, finalDec);
@@ -344,6 +522,7 @@ export async function verifyItineraryExistence(
   return applyExistenceGateToDays(
     days,
     { attractions: attractionDecisions, dining: diningDecisions },
-    knownPlaces
+    knownPlaces,
+    resolvedDayCityMap
   );
 }
