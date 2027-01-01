@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { sanitizePdfDownloadFilename } from "@/domain/pdf-validation";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
+import {
+  buildPdfDownloadHeaders,
+  resolveDownloadDisposition,
+} from "./headers";
 
 const downloadParamsSchema = z.object({
   id: z.string().uuid(),
@@ -21,7 +24,7 @@ function isMissingTableOrColumnError(error: {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string; docId: string }> }
 ) {
   try {
@@ -109,18 +112,16 @@ export async function GET(
       );
     }
 
-    const safeFileName = sanitizePdfDownloadFilename(String(doc.file_name));
+    const disposition = resolveDownloadDisposition(request.url);
     const arrayBuffer = await fileBlob.arrayBuffer();
 
     return new NextResponse(arrayBuffer, {
       status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${safeFileName}"`,
-        "Content-Length": String(arrayBuffer.byteLength),
-        "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, no-store",
-      },
+      headers: buildPdfDownloadHeaders({
+        fileName: String(doc.file_name),
+        byteLength: arrayBuffer.byteLength,
+        disposition,
+      }),
     });
   } catch {
     return NextResponse.json(
