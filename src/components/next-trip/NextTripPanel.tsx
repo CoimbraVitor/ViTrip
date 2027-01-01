@@ -4,9 +4,13 @@ import { useRef, useState } from "react";
 import {
   AlertTriangle,
   ChevronDown,
+  Heart,
   History,
+  Home,
   Loader2,
   Sparkles,
+  User,
+  Users,
 } from "lucide-react";
 import {
   BUDGET_LABELS,
@@ -16,6 +20,12 @@ import {
   type NextTripSuggestionRecord,
 } from "@/domain/next-trip";
 import { MOBILITY_LABELS, type MobilityLevel } from "@/domain/traveler";
+import {
+  TRIP_COMPANIONS_LABELS,
+  TRIP_INTEREST_PRESETS,
+  type TripCompanions,
+  type TripProfile,
+} from "@/domain/trip";
 import {
   AiErrorCallout,
   type UiAiError,
@@ -34,6 +44,18 @@ const SEASON_QUICK_CHIPS = [
   "Baixa temporada",
 ] as const;
 
+const QUICK_COMPANIONS: ReadonlyArray<{
+  value: TripCompanions;
+  label: string;
+  defaultSize: number;
+  Icon: typeof User;
+}> = [
+  { value: "solo", label: "Sozinho", defaultSize: 1, Icon: User },
+  { value: "couple", label: "Casal", defaultSize: 2, Icon: Heart },
+  { value: "family", label: "Família", defaultSize: 3, Icon: Home },
+  { value: "friends", label: "Amigos", defaultSize: 4, Icon: Users },
+];
+
 export interface NextTripTravelerOption {
   id: string;
   name: string;
@@ -45,6 +67,7 @@ interface NextTripPanelProps {
   mode: "auth" | "demo";
   travelers: NextTripTravelerOption[];
   initialRecords: NextTripSuggestionRecord[];
+  initialProfile?: TripProfile | null;
   embedded?: boolean;
 }
 
@@ -58,12 +81,19 @@ export function NextTripPanel({
   mode,
   travelers,
   initialRecords,
+  initialProfile = null,
   embedded = false,
 }: NextTripPanelProps) {
   const { recordAiOutcome } = useAiStatus();
   const genLockRef = useRef(false);
   const [selectedIds, setSelectedIds] = useState<string[]>(
     travelers.map((t) => t.id)
+  );
+  const [companions, setCompanions] = useState<TripCompanions>(
+    initialProfile?.companions ?? "couple"
+  );
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(
+    initialProfile?.interests ? [...initialProfile.interests] : []
   );
   const [budget, setBudget] = useState<BudgetLevel>("moderate");
   const [noCar, setNoCar] = useState(true);
@@ -76,29 +106,25 @@ export function NextTripPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<UiAiError | null>(null);
   const [degradedReason, setDegradedReason] = useState<string | null>(null);
-  const [travelerError, setTravelerError] = useState<string | null>(null);
 
   function toggleTraveler(id: string) {
-    setSelectedIds((prev) => {
-      const next = prev.includes(id)
-        ? prev.filter((item) => item !== id)
-        : [...prev, id];
-      if (next.length > 0) setTravelerError(null);
-      return next;
-    });
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  function toggleInterest(label: string) {
+    setSelectedInterests((prev) =>
+      prev.includes(label)
+        ? prev.filter((item) => item !== label)
+        : [...prev, label].slice(0, 12)
+    );
   }
 
   async function runGenerate() {
     if (genLockRef.current) return;
-    if (travelers.length > 0 && selectedIds.length === 0) {
-      setTravelerError(
-        "Selecione pelo menos um viajante para personalizar as sugestões."
-      );
-      return;
-    }
     const normalizedDuration = clampDurationDays(durationInput);
     setDurationInput(String(normalizedDuration));
-    setTravelerError(null);
     genLockRef.current = true;
     setLoading(true);
     setError(null);
@@ -107,13 +133,42 @@ export function NextTripPanel({
     try {
       const endpoint =
         mode === "demo" ? "/api/demo/next-trip" : "/api/next-trip";
+      const companionMeta = QUICK_COMPANIONS.find(
+        (item) => item.value === companions
+      );
+      const quickProfile: TripProfile = {
+        companions,
+        groupSize:
+          initialProfile && initialProfile.companions === companions
+            ? initialProfile.groupSize
+            : (companionMeta?.defaultSize ?? 2),
+        ageRange: initialProfile?.ageRange ?? "",
+        interests: selectedInterests,
+        pace: initialProfile?.pace ?? "balanced",
+        mobility: initialProfile?.mobility ?? "moderate",
+        dietary: initialProfile?.dietary ?? "",
+        notes: initialProfile?.notes ?? "",
+      };
+
+      const profileHintParts = [
+        TRIP_COMPANIONS_LABELS[companions],
+        selectedInterests.length > 0 ? selectedInterests.join(", ") : "",
+      ].filter(Boolean);
+      const demoNotes =
+        mode === "demo"
+          ? [extraNotes.trim(), profileHintParts.join(" · ")]
+              .filter(Boolean)
+              .join(". ")
+              .slice(0, 400)
+          : extraNotes;
+
       const constraints = {
         budget,
         noCar,
         durationDays: normalizedDuration,
         originCity,
         preferredSeason,
-        extraNotes,
+        extraNotes: demoNotes,
       };
       const payload =
         mode === "demo"
@@ -129,6 +184,7 @@ export function NextTripPanel({
             }
           : {
               travelerIds: selectedIds,
+              tripProfile: quickProfile,
               constraints,
             };
 
@@ -238,10 +294,67 @@ export function NextTripPanel({
         </div>
 
         <form onSubmit={handleGenerate} className="mt-5 space-y-4">
+          {/* Quick companion chips (zero dependency on legacy traveler_profiles) */}
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-bold text-[var(--vitrip-text)]">
+              Com quem você pretende ir?
+            </legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {QUICK_COMPANIONS.map(({ value, label, Icon }) => {
+                const active = companions === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`next-trip-companion-${value}`}
+                    onClick={() => setCompanions(value)}
+                    className={`vitrip-press flex min-h-11 items-center justify-center gap-2 rounded-2xl border px-3 text-xs font-bold transition-colors ${
+                      active
+                        ? "border-[var(--vitrip-accent)] bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)] ring-1 ring-inset ring-[var(--vitrip-accent)]/30"
+                        : "border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {/* Quick interest chips */}
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-bold text-[var(--vitrip-text)]">
+              Interesses (opcional)
+            </legend>
+            <div className="flex flex-wrap gap-1.5">
+              {TRIP_INTEREST_PRESETS.map((interest) => {
+                const active = selectedInterests.includes(interest);
+                return (
+                  <button
+                    key={interest}
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`next-trip-interest-${interest.toLowerCase().replace(/\s+/g, "-")}`}
+                    onClick={() => toggleInterest(interest)}
+                    className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? "bg-[var(--vitrip-accent)] text-white shadow-sm"
+                        : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+                    }`}
+                  >
+                    {interest}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
           {travelers.length > 0 ? (
             <fieldset>
-              <legend className="text-xs font-bold text-[var(--vitrip-text)] tabular-nums">
-                Viajantes ({selectedIds.length}/{travelers.length})
+              <legend className="text-xs font-bold text-[var(--vitrip-muted)] tabular-nums">
+                Perfis anteriores (opcional · {selectedIds.length}/{travelers.length})
               </legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {travelers.map((t) => {
@@ -252,7 +365,7 @@ export function NextTripPanel({
                       type="button"
                       onClick={() => toggleTraveler(t.id)}
                       aria-pressed={checked}
-                      className={`vitrip-press min-h-10 rounded-full px-3.5 text-xs font-bold tabular-nums ${
+                      className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-bold tabular-nums ${
                         checked
                           ? "bg-[var(--vitrip-text)] text-[var(--vitrip-surface)] shadow-sm"
                           : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
@@ -263,14 +376,6 @@ export function NextTripPanel({
                   );
                 })}
               </div>
-              {travelerError ? (
-                <p
-                  role="alert"
-                  className="mt-2 text-xs font-semibold text-[var(--vitrip-danger)]"
-                >
-                  {travelerError}
-                </p>
-              ) : null}
             </fieldset>
           ) : null}
 

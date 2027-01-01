@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { nextTripRequestSchema } from "@/application/phase4-schemas";
 import { generateAndPersistNextTrip } from "@/application/phase4-use-cases";
+import { tripProfileSchema } from "@/application/trip-schemas";
+import type { AiProviderPort } from "@/domain/ai";
 import { classifyAiError } from "@/domain/ai-errors";
+import { resolveTripTravelersContext } from "@/domain/trip";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
 import { fetchVerifiedPlacePhoto } from "@/infrastructure/places/wikimedia-photo-client";
 import {
@@ -29,6 +32,13 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const parsed = nextTripRequestSchema.parse(body);
+    const rawQuickProfile =
+      body && typeof body === "object" && "tripProfile" in body
+        ? (body as Record<string, unknown>).tripProfile
+        : null;
+    const parsedQuickProfile = rawQuickProfile
+      ? tripProfileSchema.parse(rawQuickProfile)
+      : null;
 
     const clientKey = request.headers.get("x-idempotency-key");
     const idempotencyKey = buildIdempotencyKey({
@@ -49,17 +59,50 @@ export async function POST(request: Request) {
         );
 
         const travelerRepo = new SupabaseTravelerRepository(supabase);
-        const allTravelers = await travelerRepo.listByUser(user.id);
+        const allTravelers = await travelerRepo
+          .listByUser(user.id)
+          .catch(() => []);
         const selectedSet = new Set(parsed.travelerIds);
         const selectedTravelers =
           selectedSet.size > 0
             ? allTravelers.filter((t) => selectedSet.has(t.id))
-            : allTravelers;
+            : parsedQuickProfile
+              ? []
+              : allTravelers;
+
+        const resolvedTravelerContext = resolveTripTravelersContext(
+          parsedQuickProfile,
+          selectedTravelers
+        );
+
+        const effectiveAiProvider: AiProviderPort = parsedQuickProfile
+          ? {
+              isMock: aiProvider.isMock,
+              providerId: aiProvider.providerId,
+              model: aiProvider.model,
+              getLastExecutionMeta: () =>
+                aiProvider.getLastExecutionMeta?.() ?? null,
+              extractTextViaOcrFallback: (buf, name) =>
+                aiProvider.extractTextViaOcrFallback(buf, name),
+              extractTripDetailsFromPdfText: (text, name) =>
+                aiProvider.extractTripDetailsFromPdfText(text, name),
+              embedText: (text) => aiProvider.embedText(text),
+              auditItinerary: (ctx) => aiProvider.auditItinerary(ctx),
+              answerRagQuestion: (q, chunks) =>
+                aiProvider.answerRagQuestion(q, chunks),
+              generateItinerary: (inp) => aiProvider.generateItinerary(inp),
+              suggestNextTrips: (promptInput) =>
+                aiProvider.suggestNextTrips({
+                  ...promptInput,
+                  travelers: resolvedTravelerContext,
+                }),
+            }
+          : aiProvider;
 
         const nextTripRepo = new SupabaseNextTripRepository(supabase);
         return generateAndPersistNextTrip(
           {
-            aiProvider,
+            aiProvider: effectiveAiProvider,
             nextTripRepo,
             enrichDestinationPhoto: ({ destination }) =>
               fetchVerifiedPlacePhoto({

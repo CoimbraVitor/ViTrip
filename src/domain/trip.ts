@@ -1,5 +1,63 @@
 export type TripStatus = "planning" | "confirmed" | "completed";
 export type FlightDirection = "outbound" | "return" | "connection";
+export type TripCompanions = "solo" | "couple" | "family" | "friends" | "group";
+export type TripPace = "light" | "balanced" | "intense";
+export type TripMobility = "low_effort" | "moderate" | "high";
+
+export interface TripProfile {
+  companions: TripCompanions;
+  groupSize: number;
+  ageRange?: string;
+  interests: string[];
+  pace: TripPace;
+  mobility?: TripMobility;
+  dietary?: string;
+  notes?: string;
+}
+
+export const TRIP_COMPANIONS_LABELS: Record<TripCompanions, string> = {
+  solo: "Sozinho",
+  couple: "Casal",
+  family: "Família",
+  friends: "Amigos",
+  group: "Grupo",
+};
+
+export const TRIP_PACE_LABELS: Record<TripPace, string> = {
+  light: "Leve",
+  balanced: "Equilibrado",
+  intense: "Intenso",
+};
+
+export const TRIP_MOBILITY_LABELS: Record<TripMobility, string> = {
+  low_effort: "Baixo esforço",
+  moderate: "Moderada",
+  high: "Alta mobilidade",
+};
+
+export const TRIP_INTEREST_PRESETS = [
+  "Gastronomia",
+  "História",
+  "Arte e Museus",
+  "Natureza",
+  "Compras",
+  "Vida noturna",
+  "Arquitetura",
+  "Psicologia",
+  "Cafés",
+  "Praias",
+] as const;
+
+export const DEFAULT_TRIP_PROFILE: TripProfile = {
+  companions: "couple",
+  groupSize: 2,
+  ageRange: "",
+  interests: [],
+  pace: "balanced",
+  mobility: "moderate",
+  dietary: "",
+  notes: "",
+};
 
 export interface HotelOption {
   id: string;
@@ -67,6 +125,7 @@ export interface Trip {
   startDate: string;
   endDate: string;
   tripLegs?: TripLeg[] | null;
+  tripProfile?: TripProfile | null;
   status: TripStatus;
   insuranceProvider: string;
   insurancePolicyNumber: string;
@@ -90,6 +149,7 @@ export interface CreateTripInput {
   startDate: string;
   endDate: string;
   tripLegs?: TripLeg[] | null;
+  tripProfile?: TripProfile | null;
   status: TripStatus;
   insuranceProvider: string;
   insurancePolicyNumber: string;
@@ -107,6 +167,7 @@ export interface UpdateTripWalletInput {
   startDate: string;
   endDate: string;
   tripLegs?: TripLeg[] | null;
+  tripProfile?: TripProfile | null;
   status: TripStatus;
   insuranceProvider: string;
   insurancePolicyNumber: string;
@@ -949,4 +1010,151 @@ export function buildInitialTripLegsFromTrip(
       manualStartDate: false,
     },
   ];
+}
+
+export interface AiTravelerContextItem {
+  name: string;
+  age: number;
+  professionInterests: string;
+  mobilityLevel: string;
+  mobilityNotes: string;
+  dietaryPreferences: string;
+}
+
+export interface LegacyTravelerLike {
+  name: string;
+  age: number;
+  professionInterests: string;
+  mobilityLevel: string;
+  mobilityNotes: string;
+  dietaryPreferences: string;
+}
+
+function parseRepresentativeAge(ageRange?: string): number {
+  const raw = (ageRange ?? "").trim();
+  if (!raw) return 35;
+  const matches = raw.match(/\d{1,3}/g);
+  if (!matches || matches.length === 0) return 35;
+  const validNums = matches
+    .map((m) => Number.parseInt(m, 10))
+    .filter((n) => Number.isFinite(n) && n >= 1 && n <= 110);
+  if (validNums.length === 0) return 35;
+  if (validNums.length === 1) return validNums[0];
+  return Math.round((validNums[0] + validNums[1]) / 2);
+}
+
+/**
+ * Converts a per-trip TripProfile into structured traveler context for AI prompts
+ * (itinerary, dining, audit, next-trip), automatically falling back to legacy
+ * trip_travelers when a trip has no TripProfile yet.
+ */
+export function resolveTripTravelersContext(
+  tripProfile: TripProfile | null | undefined,
+  legacyTravelers?: readonly LegacyTravelerLike[] | null
+): AiTravelerContextItem[] {
+  if (tripProfile) {
+    const groupSize = Math.max(
+      1,
+      Math.min(30, Math.round(Number(tripProfile.groupSize) || 1))
+    );
+    const companionsLabel =
+      TRIP_COMPANIONS_LABELS[tripProfile.companions] ?? "Grupo";
+    const sizeLabel = groupSize === 1 ? "1 pessoa" : `${groupSize} pessoas`;
+    const ageRange = (tripProfile.ageRange ?? "").trim();
+    const name = ageRange
+      ? `${companionsLabel} (${sizeLabel}, ${ageRange})`
+      : `${companionsLabel} (${sizeLabel})`;
+
+    const seenInterests = new Set<string>();
+    const cleanInterests: string[] = [];
+    for (const raw of tripProfile.interests ?? []) {
+      const clean = raw.trim();
+      if (!clean) continue;
+      const key = foldForMatch(clean);
+      if (seenInterests.has(key)) continue;
+      seenInterests.add(key);
+      cleanInterests.push(clean);
+    }
+
+    const paceLabel = TRIP_PACE_LABELS[tripProfile.pace] ?? "Equilibrado";
+    const mobility: TripMobility = tripProfile.mobility ?? "moderate";
+    const notes = (tripProfile.notes ?? "").trim();
+    const dietary = (tripProfile.dietary ?? "").trim();
+
+    const interestParts = [
+      cleanInterests.length > 0 ? cleanInterests.join(", ") : "",
+      `Ritmo ${paceLabel.toLowerCase()}`,
+      notes,
+    ].filter(Boolean);
+
+    const mobilityParts = [`Ritmo ${paceLabel.toLowerCase()}.`];
+    if (mobility === "low_effort") {
+      mobilityParts.push(
+        "Preferir trechos planos e evitar escadarias longas ou ladeiras íngremes."
+      );
+    } else if (mobility === "high") {
+      mobilityParts.push("Boa disposição para caminhadas longas.");
+    }
+    if (ageRange) {
+      mobilityParts.push(`Faixa etária: ${ageRange}.`);
+    }
+
+    return [
+      {
+        name,
+        age: parseRepresentativeAge(ageRange),
+        professionInterests: interestParts.join(". "),
+        mobilityLevel: mobility,
+        mobilityNotes: mobilityParts.join(" "),
+        dietaryPreferences: dietary,
+      },
+    ];
+  }
+
+  if (!legacyTravelers || legacyTravelers.length === 0) {
+    return [];
+  }
+
+  return legacyTravelers.map((t) => ({
+    name: t.name,
+    age: t.age,
+    professionInterests: t.professionInterests,
+    mobilityLevel: t.mobilityLevel,
+    mobilityNotes: t.mobilityNotes,
+    dietaryPreferences: t.dietaryPreferences,
+  }));
+}
+
+/**
+ * Formats a concise human-readable summary of a TripProfile in pt-BR (zero emojis).
+ */
+export function formatTripProfileSummary(profile: TripProfile): string {
+  const companions = TRIP_COMPANIONS_LABELS[profile.companions] ?? "Grupo";
+  const size = Math.max(1, Math.round(profile.groupSize || 1));
+  const sizeLabel = size === 1 ? "1 pessoa" : `${size} pessoas`;
+  const pace = `Ritmo ${(TRIP_PACE_LABELS[profile.pace] ?? "Equilibrado").toLowerCase()}`;
+  const interests = (profile.interests ?? [])
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+
+  const parts = [companions, sizeLabel, pace];
+  if (interests.length > 0) {
+    parts.push(interests.join(", "));
+  }
+  return parts.join(" · ");
+}
+
+/**
+ * Returns the most recent trip's TripProfile from an ordered trip list (newest first).
+ */
+export function findLastTripProfile(
+  trips: readonly Pick<Trip, "tripProfile">[]
+): TripProfile | null {
+  for (const trip of trips) {
+    if (trip.tripProfile) {
+      return trip.tripProfile;
+    }
+  }
+  return null;
 }

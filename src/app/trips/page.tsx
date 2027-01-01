@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { listUserTrips } from "@/application/trip-use-cases";
-import { formatTripDateRange } from "@/domain/trip";
+import { findLastTripProfile, formatTripDateRange } from "@/domain/trip";
 import { pluralize } from "@/domain/format";
 import {
   FEATURED_WORLD_CITIES,
@@ -148,6 +148,8 @@ function computeTripBadge(
   };
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function TripsPage({
   searchParams,
 }: {
@@ -259,6 +261,8 @@ export default async function TripsPage({
         : "Não foi possível carregar suas viagens.";
   }
 
+  const lastTripProfile = findLastTripProfile(trips);
+
   return (
     <div className="min-h-screen overflow-x-clip bg-[var(--vitrip-bg)]">
       <AppHeader
@@ -273,7 +277,11 @@ export default async function TripsPage({
       >
         {/* Airbnb-style Floating Search / Action Pill */}
         <section aria-label="Criar ou importar viagem">
-          <NewTripForm initialDraft={initialDraft} variant="pill" />
+          <NewTripForm
+            initialDraft={initialDraft}
+            lastTripProfile={lastTripProfile}
+            variant="pill"
+          />
         </section>
 
         {/* Compact Live Travel Pulse (Exchange + Collapsible Weather) */}
@@ -337,11 +345,11 @@ export default async function TripsPage({
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
-                  href="/travelers"
+                  href="/next-trip"
                   prefetch={true}
                   className="vitrip-press inline-flex min-h-11 items-center rounded-full border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] px-5 text-sm font-semibold text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
                 >
-                  Cadastrar viajantes
+                  Descobrir destinos
                 </Link>
               </div>
             </div>

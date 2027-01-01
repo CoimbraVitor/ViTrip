@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Luggage, SlidersHorizontal, Users } from "lucide-react";
+import { Compass, Luggage, SlidersHorizontal, Stamp } from "lucide-react";
 
 const AUTH_NAV_ITEMS = [
   { href: "/trips", label: "Viagens", Icon: Luggage, match: "/trips" },
+  { href: "/passport", label: "Passaporte", Icon: Stamp, match: "/passport" },
   { href: "/next-trip", label: "Próxima", Icon: Compass, match: "/next-trip" },
-  { href: "/travelers", label: "Viajantes", Icon: Users, match: "/travelers" },
   { href: "/settings", label: "Ajustes", Icon: SlidersHorizontal, match: "/settings" },
 ] as const;
 
@@ -28,7 +28,7 @@ export function MobileBottomNav() {
         {activeIndex >= 0 ? (
           <span
             aria-hidden="true"
-            className="vitrip-tab-slide pointer-events-none absolute top-1.5 bottom-1.5 left-2 w-[calc((100%-16px)/4)] rounded-[12px] bg-[var(--vitrip-accent-soft)]"
+            className="vitrip-tab-slide pointer-events-none absolute top-1.5 bottom-1.5 left-2 w-[calc((100%-16px)/4)] rounded-[12px] bg-[var(--vitrip-accent-soft)] ring-1 ring-inset ring-[var(--vitrip-accent-ink)]/25"
             style={{ transform: `translateX(${activeIndex * 100}%)` }}
           />
         ) : null}

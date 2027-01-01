@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { runItineraryAuditAndPersist } from "@/application/phase3-use-cases";
 import { classifyAiError } from "@/domain/ai-errors";
-import { getSelectedHotel } from "@/domain/trip";
+import {
+  getSelectedHotel,
+  resolveTripTravelersContext,
+} from "@/domain/trip";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
 import {
   buildIdempotencyKey,
@@ -64,10 +67,14 @@ export async function POST(
         const aiRepo = new SupabaseAiRepository(supabase);
 
         const [travelers, days, agencyExcerpt] = await Promise.all([
-          travelerRepo.listByTrip(user.id, tripId),
+          travelerRepo.listByTrip(user.id, tripId).catch(() => []),
           itineraryRepo.listDaysByTrip(user.id, tripId),
           aiRepo.getAgencyItineraryExcerpts(user.id, tripId),
         ]);
+        const resolvedTravelers = resolveTripTravelersContext(
+          trip.tripProfile,
+          travelers
+        );
 
         const selectedHotel = getSelectedHotel(trip.hotelOptions);
         const firstAttr = days.flatMap((d) => d.attractions)[0] ?? null;
@@ -95,20 +102,14 @@ export async function POST(
           {
             userId: user.id,
             tripId,
+            tripProfile: trip.tripProfile ?? null,
             context: {
               tripTitle: trip.title,
               destination: trip.destination,
               country: trip.country,
               startDate: trip.startDate,
               endDate: trip.endDate,
-              travelers: travelers.map((t) => ({
-                name: t.name,
-                age: t.age,
-                professionInterests: t.professionInterests,
-                mobilityLevel: t.mobilityLevel,
-                mobilityNotes: t.mobilityNotes,
-                dietaryPreferences: t.dietaryPreferences,
-              })),
+              travelers: resolvedTravelers,
               itinerarySummary,
               agencyItineraryExcerpt: agencyExcerpt,
               weatherForecast,

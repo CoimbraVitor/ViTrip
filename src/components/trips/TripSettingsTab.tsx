@@ -3,7 +3,10 @@
 import { useActionState, useState } from "react";
 import {
   buildInitialTripLegsFromTrip,
+  DEFAULT_TRIP_PROFILE,
+  formatTripProfileSummary,
   type TripLegDraft,
+  type TripProfile,
   type TripWithDetails,
 } from "@/domain/trip";
 import {
@@ -15,6 +18,7 @@ import {
   hasInvalidTripLegs,
   TripLegsEditor,
 } from "@/components/trips/TripLegsEditor";
+import { TripProfileEditor } from "@/components/trips/TripProfileEditor";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 
 const initialResult: ActionResult = { ok: false, error: null };
@@ -22,6 +26,20 @@ const initialResult: ActionResult = { ok: false, error: null };
 export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
   const [legs, setLegs] = useState<TripLegDraft[]>(() =>
     buildInitialTripLegsFromTrip(trip)
+  );
+  const [hasProfile, setHasProfile] = useState<boolean>(
+    Boolean(trip.tripProfile)
+  );
+  const [tripProfile, setTripProfile] = useState<TripProfile>(() =>
+    trip.tripProfile
+      ? {
+          ...trip.tripProfile,
+          interests: [...(trip.tripProfile.interests ?? [])],
+        }
+      : {
+          ...DEFAULT_TRIP_PROFILE,
+          interests: [...DEFAULT_TRIP_PROFILE.interests],
+        }
   );
   const [walletFormState, walletFormAction, walletFormPending] = useActionState(
     updateTripWalletAction.bind(null, trip.id),
@@ -78,6 +96,61 @@ export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
           idPrefix="edit-trip"
           disabled={walletFormPending}
         />
+
+        {/* Per-trip profile editor */}
+        <div
+          className="space-y-4 border-t border-[var(--vitrip-divider)] pt-4"
+          data-testid="trip-settings-profile-section"
+        >
+          <input
+            type="hidden"
+            name="tripProfile"
+            value={hasProfile ? JSON.stringify(tripProfile) : ""}
+          />
+
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[var(--vitrip-text)]">
+                Perfil desta viagem
+              </h3>
+              <p className="mt-0.5 text-xs text-[var(--vitrip-muted)]">
+                {hasProfile
+                  ? formatTripProfileSummary(tripProfile)
+                  : "Defina companhia, ritmo e interesses para guiar o roteiro e as sugestões de restaurantes."}
+              </p>
+            </div>
+
+            {hasProfile ? (
+              <button
+                type="button"
+                disabled={walletFormPending}
+                onClick={() => setHasProfile(false)}
+                className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border)] px-3 text-xs font-semibold text-[var(--vitrip-muted)] hover:bg-[var(--vitrip-surface-low)] hover:text-[var(--vitrip-text)]"
+              >
+                Limpar perfil
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={walletFormPending}
+                onClick={() => setHasProfile(true)}
+                data-testid="enable-trip-profile-btn"
+                className="vitrip-press min-h-11 rounded-xl border border-[var(--vitrip-border-strong)] bg-[var(--vitrip-surface-low)] px-3.5 text-xs font-bold text-[var(--vitrip-accent-ink)] hover:bg-[var(--vitrip-accent-soft)]"
+              >
+                Definir estilo desta viagem
+              </button>
+            )}
+          </div>
+
+          {hasProfile ? (
+            <TripProfileEditor
+              value={tripProfile}
+              onChange={setTripProfile}
+              disabled={walletFormPending}
+              idPrefix="edit-trip-profile"
+            />
+          ) : null}
+        </div>
 
         <div className="grid grid-cols-1 gap-3 border-t border-[var(--vitrip-divider)] pt-4 sm:grid-cols-3">
           <div>

@@ -7,6 +7,7 @@ import {
   getSelectedHotel,
   getSelectedHotels,
   inferHotelCity,
+  resolveTripTravelersContext,
 } from "@/domain/trip";
 import { resolveAiProviderForUser } from "@/infrastructure/ai/resolve-ai-config";
 import { fetchOsmDiningDirectory } from "@/infrastructure/places/osm-dining-client";
@@ -92,9 +93,13 @@ export async function POST(
         const aiRepo = new SupabaseAiRepository(supabase);
 
         const [travelers, agencyExcerpt] = await Promise.all([
-          travelerRepo.listByTrip(user.id, tripId),
+          travelerRepo.listByTrip(user.id, tripId).catch(() => []),
           aiRepo.getAgencyItineraryExcerpts(user.id, tripId),
         ]);
+        const resolvedTravelers = resolveTripTravelersContext(
+          trip.tripProfile,
+          travelers
+        );
 
         const hotel = getSelectedHotel(trip.hotelOptions);
         const selectedHotels = getSelectedHotels(trip.hotelOptions).map((h) => {
@@ -149,6 +154,7 @@ export async function POST(
           {
             userId: user.id,
             tripId,
+            tripProfile: trip.tripProfile ?? null,
             mode: parsedReq.mode,
             targetDayNumber: parsedReq.targetDayNumber,
             targetDayNumbers: parsedReq.targetDayNumbers,
@@ -181,14 +187,7 @@ export async function POST(
                   }
                 : null,
               selectedHotels,
-              travelers: travelers.map((t) => ({
-                name: t.name,
-                age: t.age,
-                professionInterests: t.professionInterests,
-                mobilityLevel: t.mobilityLevel,
-                mobilityNotes: t.mobilityNotes,
-                dietaryPreferences: t.dietaryPreferences,
-              })),
+              travelers: resolvedTravelers,
               agencyItineraryExcerpt: agencyExcerpt,
             },
           }

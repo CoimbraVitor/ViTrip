@@ -5,14 +5,14 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Compass,
   LogIn,
   LogOut,
   Luggage,
   Map,
   Menu,
-  Route,
   SlidersHorizontal,
-  Users,
+  Stamp,
   X,
 } from "lucide-react";
 import { ViTripWordmark } from "@/components/brand/ViTripLogo";
@@ -27,10 +27,9 @@ interface MobileNavDrawerProps {
 
 const AUTH_LINKS = [
   { href: "/trips", label: "Viagens", Icon: Luggage },
-  { href: "/next-trip", label: "Próxima Viagem", Icon: Route },
-  { href: "/travelers", label: "Viajantes", Icon: Users },
+  { href: "/passport", label: "Passaporte", Icon: Stamp },
+  { href: "/next-trip", label: "Próxima", Icon: Compass },
   { href: "/settings", label: "Ajustes", Icon: SlidersHorizontal },
-  { href: "/demo", label: "Demonstração", Icon: Map },
 ] as const;
 
 export function MobileNavDrawer({
