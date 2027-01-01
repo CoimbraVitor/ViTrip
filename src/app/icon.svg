@@ -1,6 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="18" fill="#B12400"/>
-  <path d="M13 17L27.6 49.4C29.2 53 34.8 53 36.4 49.4L51 17" stroke="#FFFFFF" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M23 17L32 36.8L41 17" stroke="#FFB4A3" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="49.5" cy="17" r="4.8" fill="#FFDAD2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="vitripSun" cx="28%" cy="22%" r="86%">
+      <stop offset="0%" stop-color="#FF7852"/>
+      <stop offset="46%" stop-color="#FD5832"/>
+      <stop offset="100%" stop-color="#B12400"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="124" fill="url(#vitripSun)"/>
+  <circle cx="436" cy="76" r="120" fill="#FFF2E8" fill-opacity="0.12"/>
+  <g transform="translate(48, 52) scale(4.1)">
+    <ellipse cx="48" cy="87" rx="20" ry="4.2" fill="#5A0E00" fill-opacity="0.22"/>
+    <path d="M56 14C73 14 84 26 83 43C82 59 69 72 52 80C45 83.3 39 81 35 76C23 65 17 53 19 38C21 22 36 14 56 14Z" fill="#FFFFFF"/>
+    <circle cx="84" cy="18" r="5.2" fill="#FFDAD2"/>
+    <ellipse cx="38.5" cy="49.5" rx="3.9" ry="2.3" fill="#FFD1C4"/>
+    <ellipse cx="70.5" cy="47.5" rx="3.9" ry="2.3" fill="#FFD1C4"/>
+    <ellipse cx="46" cy="43" rx="3.3" ry="4.5" fill="#271814"/>
+    <ellipse cx="64" cy="41" rx="3.3" ry="4.5" fill="#271814"/>
+    <circle cx="47.1" cy="41.4" r="1.15" fill="#FFFFFF"/>
+    <circle cx="65.1" cy="39.4" r="1.15" fill="#FFFFFF"/>
+    <path d="M49.5 49.2C52.5 54.2 58.6 53.7 60.8 48.2" stroke="#271814" stroke-width="3.2" stroke-linecap="round"/>
+  </g>
 </svg>

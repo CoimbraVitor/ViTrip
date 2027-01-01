@@ -21,7 +21,11 @@ export function AppHeader({ mode, userEmail, signOutAction }: AppHeaderProps) {
           href={homeHref}
           prefetch={true}
           data-testid="header-logo-link"
-          aria-label="ViTrip — voltar para a página inicial"
+          aria-label={
+            mode === "auth"
+              ? "ViTrip, voltar para minhas viagens"
+              : "ViTrip, voltar para a página inicial"
+          }
           className="vitrip-press flex min-h-11 items-center rounded-xl pr-2"
         >
           <ViTripWordmark

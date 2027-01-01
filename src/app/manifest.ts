@@ -5,24 +5,36 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "ViTrip · Gestão de Viagens",
     short_name: "ViTrip",
     description:
-      "Carteira de viagem offline, cotações A/B/C, mapas interativos, personas e IA auditora.",
+      "Companheiro de viagem mobile-first com mapa interativo, guia gastronômico, passaporte e carteira offline.",
     start_url: "/",
     display: "standalone",
-    background_color: "#FAF7F2",
-    theme_color: "#B84A27",
+    background_color: "#FFF8F6",
+    theme_color: "#B12400",
     lang: "pt-BR",
     icons: [
+      {
+        src: "/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icon-512-maskable.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
       {
         src: "/icon.svg",
         sizes: "any",
         type: "image/svg+xml",
         purpose: "any",
-      },
-      {
-        src: "/icon.svg",
-        sizes: "512x512",
-        type: "image/svg+xml",
-        purpose: "maskable",
       },
     ],
   };
