@@ -142,8 +142,8 @@
     background-color: var(--vitrip-bg);
     color: var(--vitrip-text);
     overflow-x: clip;
-    scroll-padding-top: 76px;
-    scroll-padding-bottom: 84px;
+    scroll-padding-top: calc(76px + env(safe-area-inset-top));
+    scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom));
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -156,6 +156,9 @@
       "Segoe UI", Roboto, sans-serif;
     line-height: 1.5;
     overflow-x: clip;
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
     caret-color: var(--vitrip-accent-ink);
   }
 
@@ -266,6 +269,15 @@
     background-color: var(--vitrip-glass-strong);
     backdrop-filter: blur(22px) saturate(165%);
     -webkit-backdrop-filter: blur(22px) saturate(165%);
+  }
+
+  /* iOS viewport-fit=cover safe-area utilities */
+  .vitrip-safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .vitrip-safe-pb-4 {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 
   /* 4-Tier Dining Badges */

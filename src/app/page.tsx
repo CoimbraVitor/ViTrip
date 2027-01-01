@@ -7,9 +7,31 @@ import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "ViTrip · Monte seu roteiro com a sua IA",
+  title: {
+    absolute: "ViTrip · Seu assistente editorial de viagem",
+  },
   description:
-    "Planejador de viagens open-source com mapa interativo, guia de restaurantes, passaporte e carteira offline usando sua própria chave de IA.",
+    "Planejador de viagens open-source com mapa interativo, guia gastronômico, passaporte e carteira offline usando sua própria chave de IA.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: "/",
+    siteName: "ViTrip",
+    title: "ViTrip · Seu assistente editorial de viagem",
+    description:
+      "Planejador de viagens open-source com mapa interativo, guia gastronômico, passaporte e carteira offline usando sua própria chave de IA.",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "ViTrip · Seu assistente editorial de viagem",
+      },
+    ],
+  },
 };
 
 export default async function HomePage() {

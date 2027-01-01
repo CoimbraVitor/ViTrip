@@ -3,7 +3,12 @@ import localFont from "next/font/local";
 import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 import { AiStatusProvider } from "@/components/ai/AiStatusProvider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { getSiteUrlObject } from "./site-url";
 import "./globals.css";
+
+const SITE_TITLE = "ViTrip · Seu assistente editorial de viagem";
+const SITE_DESCRIPTION =
+  "Planejador de viagens open-source com mapa interativo, guia gastronômico, passaporte e carteira offline usando sua própria chave de IA.";
 
 const rubik = localFont({
   src: "./fonts/rubik-latin.woff2",
@@ -32,12 +37,41 @@ const splineSansMono = localFont({
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('vitrip:theme');var d=t==='dark'||((!t||t==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
 export const metadata: Metadata = {
-  title: "ViTrip · Gestão de Viagens",
-  description:
-    "Companheiro de viagem mobile-first com carteira offline, mapa interativo, guia gastronômico e roteiros sob medida.",
+  metadataBase: getSiteUrlObject(),
+  title: {
+    default: SITE_TITLE,
+    template: "%s · ViTrip",
+  },
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: "/",
+    siteName: "ViTrip",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      {
+        url: "/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
   },
   appleWebApp: {
     capable: true,
@@ -49,6 +83,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#FFF8F6" },
     { media: "(prefers-color-scheme: dark)", color: "#1E100C" },

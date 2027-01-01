@@ -197,6 +197,24 @@ export function LoginForm() {
                 ? "Entrar"
                 : "Criar conta"}
           </button>
+
+          <p className="pt-1 text-center text-xs leading-relaxed text-[var(--vitrip-muted)]">
+            Ao continuar, você concorda com os{" "}
+            <Link
+              href="/termos"
+              className="font-semibold text-[var(--vitrip-text)] underline decoration-[var(--vitrip-border-strong)] underline-offset-2 hover:text-[var(--vitrip-accent-ink)]"
+            >
+              Termos de Uso
+            </Link>{" "}
+            e a{" "}
+            <Link
+              href="/privacidade"
+              className="font-semibold text-[var(--vitrip-text)] underline decoration-[var(--vitrip-border-strong)] underline-offset-2 hover:text-[var(--vitrip-accent-ink)]"
+            >
+              Política de Privacidade
+            </Link>
+            .
+          </p>
         </form>
       </div>
 

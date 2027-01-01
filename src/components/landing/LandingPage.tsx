@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { ArrowRight, Check, ExternalLink, ShieldCheck } from "lucide-react";
+import { getSiteUrl } from "@/app/site-url";
 import { PinoMascot, ViTripWordmark } from "@/components/brand/ViTripLogo";
 import { ThemeHeaderButton } from "@/components/theme/ThemeToggle";
 import { AI_PROVIDERS, ProviderVectorLogo } from "./ProviderLogos";
@@ -15,8 +16,40 @@ const INCLUDED_ITEMS = [
 ] as const;
 
 export function LandingPage() {
+  const siteUrl = getSiteUrl();
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "ViTrip",
+    url: siteUrl,
+    inLanguage: "pt-BR",
+    applicationCategory: "TravelApplication",
+    operatingSystem: "Web, iOS, Android",
+    isAccessibleForFree: true,
+    description:
+      "Planejador de viagens open-source com mapa interativo, guia gastronômico, passaporte e carteira offline usando sua própria chave de IA.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "BRL",
+    },
+    author: {
+      "@type": "Person",
+      name: "Vitor Coimbra",
+      url: "https://github.com/CoimbraVitor",
+    },
+  };
+  const serializedStructuredData = JSON.stringify(structuredData).replace(
+    /</g,
+    "\\u003c"
+  );
+
   return (
     <div className="min-h-screen bg-[var(--vitrip-bg)] text-[var(--vitrip-text)]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializedStructuredData }}
+      />
       {/* Header Público */}
       <header className="vitrip-glass sticky top-0 z-30 border-b border-[var(--vitrip-border)]">
         <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
@@ -423,6 +456,18 @@ export function LandingPage() {
               className="inline-flex min-h-11 items-center hover:text-[var(--vitrip-text)]"
             >
               Ver demonstração
+            </Link>
+            <Link
+              href="/privacidade"
+              className="inline-flex min-h-11 items-center hover:text-[var(--vitrip-text)]"
+            >
+              Privacidade
+            </Link>
+            <Link
+              href="/termos"
+              className="inline-flex min-h-11 items-center hover:text-[var(--vitrip-text)]"
+            >
+              Termos
             </Link>
             <a
               href="https://github.com/CoimbraVitor"
