@@ -6,11 +6,18 @@ import {
 } from "@/application/phase2-use-cases";
 import { getUserTripDetails } from "@/application/trip-use-cases";
 import type { TripAlert, TripDocument, TripEditorialSummary } from "@/domain/ai";
+import {
+  buildTripRouteSegments,
+  type LoadedTripEssentials,
+  type TripRouteSegment,
+} from "@/domain/essentials";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { ExchangeRate, TripWeatherSnapshot } from "@/domain/travel-pulse";
 import type { TravelerProfile } from "@/domain/traveler";
+import { enrichRouteSegmentsWithOsrm } from "@/infrastructure/places/osrm-client";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { SupabaseAiRepository } from "@/infrastructure/supabase/ai-repository";
+import { SupabaseEssentialsRepository } from "@/infrastructure/supabase/essentials-repository";
 import { SupabaseItineraryRepository } from "@/infrastructure/supabase/itinerary-repository";
 import { SupabaseTravelPulseReader } from "@/infrastructure/supabase/travel-pulse-repository";
 import { SupabaseTravelerRepository } from "@/infrastructure/supabase/traveler-repository";
@@ -46,6 +53,15 @@ export default async function TripDetailPage({
   const travelerRepo = new SupabaseTravelerRepository(supabase);
   const aiRepo = new SupabaseAiRepository(supabase);
   const pulseReader = new SupabaseTravelPulseReader(supabase);
+  const essentialsRepo = new SupabaseEssentialsRepository(supabase);
+
+  const rawRouteSegments = buildTripRouteSegments({
+    tripLegs: trip.tripLegs,
+    hotelOptions: trip.hotelOptions,
+    flights: trip.flights,
+    country: trip.country,
+    destination: trip.destination,
+  });
 
   const [
     daysRes,
@@ -56,6 +72,8 @@ export default async function TripDetailPage({
     summaryRes,
     ratesRes,
     weatherRes,
+    essentialsRes,
+    routesRes,
   ] = await Promise.allSettled([
     listTripItinerary(itineraryRepo, user.id, id),
     listTripTravelers(travelerRepo, user.id, id),
@@ -65,6 +83,10 @@ export default async function TripDetailPage({
     aiRepo.getEditorialSummary(user.id, id),
     pulseReader.listExchangeRates(),
     pulseReader.getTripWeather(user.id, id),
+    essentialsRepo.loadTripEssentials(user.id, id),
+    enrichRouteSegmentsWithOsrm(rawRouteSegments, {
+      skipNetwork: process.env.MOCK_AI === "true",
+    }),
   ]);
 
   const itineraryDays: ItineraryDay[] =
@@ -83,6 +105,17 @@ export default async function TripDetailPage({
     ratesRes.status === "fulfilled" ? ratesRes.value : [];
   const tripWeather: TripWeatherSnapshot | null =
     weatherRes.status === "fulfilled" ? weatherRes.value : null;
+  const initialEssentials: LoadedTripEssentials =
+    essentialsRes.status === "fulfilled"
+      ? essentialsRes.value
+      : {
+          packingItems: [],
+          reservations: [],
+          noticesReadAt: null,
+          persistenceAvailable: false,
+        };
+  const routeSegments: TripRouteSegment[] =
+    routesRes.status === "fulfilled" ? routesRes.value : rawRouteSegments;
 
   const phase2Warning =
     daysRes.status === "rejected" ||
@@ -109,6 +142,8 @@ export default async function TripDetailPage({
         initialSummary={editorialSummary}
         exchangeRates={exchangeRates}
         tripWeather={tripWeather}
+        initialEssentials={initialEssentials}
+        routeSegments={routeSegments}
         phase2Warning={phase2Warning}
       />
       <MobileBottomNav />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Compass,
   FileText,
@@ -15,6 +15,11 @@ import {
 } from "lucide-react";
 import type { DemoTripBundle } from "@/domain/demo";
 import {
+  buildTripRouteSegments,
+  type TripRouteSegment,
+} from "@/domain/essentials";
+import { haversineDistanceKm } from "@/domain/itinerary";
+import {
   computeHotelStayGroup,
   getSelectedHotelMapPointForDay,
   nextHotelOptionLabel,
@@ -28,7 +33,7 @@ import type {
 } from "@/domain/ai";
 import { TravelWalletSection } from "@/components/wallet/TravelWalletSection";
 import type { WalletHotelFormValues } from "@/components/wallet/WalletHotelForm";
-import { TripSummaryTab } from "@/components/trips/TripSummaryTab";
+import { TripEssentialsTab } from "@/components/trips/TripEssentialsTab";
 import {
   TripHeroBanner,
   computeTripDurationDays,
@@ -90,7 +95,7 @@ interface DemoAlertItem {
 export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   const { recordAiOutcome } = useAiStatus();
   const [activeTab, setActiveTabState] = useState<DemoTab>("itinerary");
-  const [essentialsSeen, setEssentialsSeen] = useState(false);
+  const [essentialsNoticesRead, setEssentialsNoticesRead] = useState(false);
   const [demoSummary, setDemoSummary] = useState<TripEditorialSummary>(
     bundle.summary
   );
@@ -102,7 +107,6 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
         new URLSearchParams(window.location.search).get("tab")
       );
       setActiveTabState(nextTab);
-      if (nextTab === "essentials") setEssentialsSeen(true);
     }
     syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
@@ -111,7 +115,6 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
 
   function setActiveTab(next: DemoTab) {
     setActiveTabState(next);
-    if (next === "essentials") setEssentialsSeen(true);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       if (url.searchParams.get("tab") !== next) {
@@ -164,6 +167,32 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
   };
 
   useOfflineWalletSync(liveTrip);
+
+  const demoRouteSegments = useMemo<TripRouteSegment[]>(() => {
+    const raw = buildTripRouteSegments({
+      tripLegs: bundle.trip.tripLegs,
+      hotelOptions,
+      flights: bundle.trip.flights,
+      country: bundle.trip.country,
+      destination: bundle.trip.destination,
+    });
+    return raw.map((seg) => {
+      if (!seg.fromCoords || !seg.toCoords) return seg;
+      const km = haversineDistanceKm(
+        seg.fromCoords.latitude,
+        seg.fromCoords.longitude,
+        seg.toCoords.latitude,
+        seg.toCoords.longitude
+      );
+      if (!Number.isFinite(km) || km < 0.2) return seg;
+      return {
+        ...seg,
+        distanceKm: Number(km.toFixed(1)),
+        durationMinutes: null,
+        distanceSource: "geodesic",
+      };
+    });
+  }, [bundle.trip.tripLegs, bundle.trip.flights, bundle.trip.country, bundle.trip.destination, hotelOptions]);
 
   const currentDemoDay =
     demoDays.find((d) => d.dayNumber === selectedDay) ?? demoDays[0] ?? null;
@@ -536,7 +565,7 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
             id: "essentials",
             label: "Essenciais",
             icon: Compass,
-            hasNotification: demoAlerts.length > 0 && !essentialsSeen,
+            hasNotification: !essentialsNoticesRead,
           },
           { id: "wallet", label: "Carteira", icon: Wallet },
           { id: "documents", label: "Docs", icon: FileText },
@@ -570,7 +599,31 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
           className="mt-6"
         >
           {activeTab === "essentials" ? (
-            <div className="space-y-4">
+            <div className="space-y-5">
+              <TripEssentialsTab
+                mode="demo"
+                tripId={liveTrip.id}
+                destination={liveTrip.destination}
+                country={liveTrip.country}
+                startDate={liveTrip.startDate}
+                endDate={liveTrip.endDate}
+                tripLegs={liveTrip.tripLegs}
+                hasHotel={hotelOptions.length > 0}
+                hasInsurance={Boolean(liveTrip.insuranceProvider)}
+                days={demoDays}
+                summary={demoSummary}
+                weather={DEMO_TRIP_WEATHER}
+                routeSegments={demoRouteSegments}
+                noticesRead={essentialsNoticesRead}
+                onNoticesReadChange={setEssentialsNoticesRead}
+                generating={generatingDay}
+                onGenerate={handleDemoGenerateDay}
+                onOpenMapDay={(dayNum) => {
+                  setSelectedDay(dayNum);
+                  setActiveTab("itinerary");
+                }}
+                onAddHotel={openDemoAddHotel}
+              />
               <div className="space-y-3">
                 <ExchangeRatesStrip
                   rates={DEMO_EXCHANGE_RATES}
@@ -583,23 +636,6 @@ export function DemoTripExplorer({ bundle }: { bundle: DemoTripBundle }) {
                   title="Clima no destino (demo)"
                 />
               </div>
-              <TripSummaryTab
-                destination={liveTrip.destination}
-                country={liveTrip.country}
-                startDate={liveTrip.startDate}
-                endDate={liveTrip.endDate}
-                hasHotel={hotelOptions.length > 0}
-                days={demoDays}
-                summary={demoSummary}
-                weather={DEMO_TRIP_WEATHER}
-                generating={generatingDay}
-                onGenerate={handleDemoGenerateDay}
-                onOpenMapDay={(dayNum) => {
-                  setSelectedDay(dayNum);
-                  setActiveTab("itinerary");
-                }}
-                onAddHotel={openDemoAddHotel}
-              />
             </div>
           ) : null}
 
