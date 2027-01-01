@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -38,6 +38,11 @@ import {
   createHotelIcon,
   createUserLocationIcon,
 } from "./map-pins";
+import {
+  computeDaySpatialAnchor,
+  isDiningPinWithinDayRadius,
+  isValidMapCoord,
+} from "./dining-spatial-guard";
 import { MapStopSheet } from "./MapStopSheet";
 
 export interface MapAttractionPin {
@@ -69,21 +74,12 @@ export interface TripDayMapProps {
   diningPins: MapDiningPin[];
   selectedAttractionId: string | null;
   diningFilterActive?: boolean;
+  showDining?: boolean;
+  onToggleShowDining?: (next: boolean) => void;
+  diningFilterBar?: ReactNode;
   destinationContext?: { city?: string; country?: string };
   onSelectAttraction?: (attractionId: string | null) => void;
   onAddHotelClick?: () => void;
-}
-
-function isValidCoord(lat: number, lng: number): boolean {
-  return (
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= -90 &&
-    lat <= 90 &&
-    lng >= -180 &&
-    lng <= 180 &&
-    !(lat === 0 && lng === 0)
-  );
 }
 
 type InspectedTarget =
@@ -112,25 +108,33 @@ export default function TripDayMapClient({
   diningPins,
   selectedAttractionId,
   diningFilterActive = false,
+  showDining: showDiningProp,
+  onToggleShowDining,
+  diningFilterBar,
   destinationContext,
   onSelectAttraction,
   onAddHotelClick,
 }: TripDayMapProps) {
   const safeHotel = useMemo(
     () =>
-      hotel && isValidCoord(hotel.latitude, hotel.longitude) ? hotel : null,
+      hotel && isValidMapCoord(hotel.latitude, hotel.longitude) ? hotel : null,
     [hotel]
   );
   const safeAttractions = useMemo(
     () =>
       attractions
-        .filter((a) => isValidCoord(a.latitude, a.longitude))
+        .filter((a) => isValidMapCoord(a.latitude, a.longitude))
         .sort((a, b) => a.orderIndex - b.orderIndex),
     [attractions]
   );
+  const dayAnchor = useMemo(
+    () => computeDaySpatialAnchor(safeAttractions, safeHotel),
+    [safeAttractions, safeHotel]
+  );
   const safeDiningPins = useMemo(
-    () => diningPins.filter((d) => isValidCoord(d.latitude, d.longitude)),
-    [diningPins]
+    () =>
+      diningPins.filter((d) => isDiningPinWithinDayRadius(d, dayAnchor)),
+    [diningPins, dayAnchor]
   );
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
@@ -144,7 +148,7 @@ export default function TripDayMapClient({
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const boundsRef = useRef<L.LatLngBounds | null>(null);
 
-  const [interactive, setInteractive] = useState(false);
+  const [interactive, setInteractive] = useState(true);
   const [tilesLoading, setTilesLoading] = useState(true);
   const [darkFilterFallback, setDarkFilterFallback] = useState(false);
   const [tileProvider, setTileProvider] = useState<TileProviderId>(
@@ -156,7 +160,10 @@ export default function TripDayMapClient({
   const [showRoute, setShowRoute] = useState(true);
   const [showDiningManual, setShowDiningManual] = useState(false);
   const [showHotel, setShowHotel] = useState(true);
-  const showDining = showDiningManual || diningFilterActive;
+  const isDiningControlled = typeof showDiningProp === "boolean";
+  const showDining = isDiningControlled
+    ? showDiningProp
+    : showDiningManual || diningFilterActive;
 
   // Dynamic route origin: live GPS only (hotel is strictly a map landmark, never part of the route)
   const [gpsStatus, setGpsStatus] = useState<
@@ -358,8 +365,8 @@ export default function TripDayMapClient({
       zoom: 14,
       zoomControl: false,
       scrollWheelZoom: false,
-      dragging: false,
-      touchZoom: false,
+      dragging: true,
+      touchZoom: true,
       doubleClickZoom: true,
       zoomAnimation: false,
     });
@@ -535,18 +542,17 @@ export default function TripDayMapClient({
     };
   }, [isDark]);
 
-  // Toggle mobile scroll safety vs map pan/zoom
+  // Toggle free map pan/zoom vs locked page scroll (wheel zoom always off so page scroll stays smooth on desktop)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    map.scrollWheelZoom.disable();
     if (interactive) {
       map.dragging.enable();
       map.touchZoom.enable();
-      map.scrollWheelZoom.enable();
     } else {
       map.dragging.disable();
       map.touchZoom.disable();
-      map.scrollWheelZoom.disable();
     }
   }, [interactive]);
 
@@ -800,8 +806,8 @@ export default function TripDayMapClient({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {fullDayMapsUrl ? (
+          {fullDayMapsUrl ? (
+            <div className="flex flex-wrap items-center gap-2">
               <a
                 href={fullDayMapsUrl}
                 target="_blank"
@@ -813,34 +819,8 @@ export default function TripDayMapClient({
                 Rota no Maps
                 <ExternalLink className="h-3 w-3 opacity-85" aria-hidden="true" />
               </a>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={() => setInteractive((v) => !v)}
-              aria-pressed={interactive}
-              className={`vitrip-press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold ${
-                interactive
-                  ? "bg-[var(--vitrip-secondary)] text-white"
-                  : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface-low)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
-              }`}
-            >
-              {interactive ? (
-                <>
-                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                  Travar mapa
-                </>
-              ) : (
-                <>
-                  <Hand
-                    className="h-3.5 w-3.5 text-[var(--vitrip-accent-ink)]"
-                    aria-hidden="true"
-                  />
-                  Mover mapa
-                </>
-              )}
-            </button>
-          </div>
+            </div>
+          ) : null}
         </div>
 
         {/* Compact Map Layer Toggles (shared cleanly across mobile and desktop) */}
@@ -868,7 +848,13 @@ export default function TripDayMapClient({
             type="button"
             data-testid="map-layer-dining"
             aria-pressed={showDining}
-            onClick={() => setShowDiningManual((v) => !v)}
+            onClick={() => {
+              const next = !showDining;
+              onToggleShowDining?.(next);
+              if (!isDiningControlled) {
+                setShowDiningManual(next);
+              }
+            }}
             className={`vitrip-press inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold tabular-nums ${
               showDining
                 ? "border-[var(--vitrip-warning)] bg-[var(--vitrip-warning-bg)] text-[var(--vitrip-warning)]"
@@ -908,6 +894,16 @@ export default function TripDayMapClient({
         </div>
       </div>
 
+      {/* Row 2: Conditional Dining Category Filter Bar (shown only when Restaurantes layer is active) */}
+      {showDining && diningFilterBar ? (
+        <div
+          data-testid="map-dining-filter-bar"
+          className="border-b border-[var(--vitrip-divider)] bg-[var(--vitrip-surface-low)] px-4 py-2.5 sm:px-5"
+        >
+          {diningFilterBar}
+        </div>
+      ) : null}
+
       {/* Main Editorial Split: Map Canvas + Desktop Interactive Day Stop Sequence Rail */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(270px,0.85fr)]">
         {/* Left: Clean Cartographic Canvas */}
@@ -927,12 +923,52 @@ export default function TripDayMapClient({
           {tilesLoading ? (
             <div
               data-testid="map-tiles-loading"
-              className="vitrip-glass pointer-events-none absolute bottom-5 left-3 z-[950] inline-flex items-center gap-1.5 rounded-full border border-[var(--vitrip-border)] px-3 py-1.5 text-xs font-semibold text-[var(--vitrip-text)] lg:bottom-3"
+              className="vitrip-glass pointer-events-none absolute top-3 left-3 z-[950] inline-flex items-center gap-1.5 rounded-full border border-[var(--vitrip-border)] px-3 py-1.5 text-xs font-semibold text-[var(--vitrip-text)]"
             >
               <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--vitrip-accent-ink)]" />
               Carregando mapa…
             </div>
           ) : null}
+
+          {/* Floating Lock/Unlock Map Pill directly over canvas bottom-left */}
+          <button
+            type="button"
+            data-testid="map-lock-toggle"
+            aria-pressed={!interactive}
+            aria-label={
+              interactive
+                ? "Travar mapa para rolar a página"
+                : "Destravar mapa para arrastar"
+            }
+            onClick={() => setInteractive((v) => !v)}
+            className={`vitrip-press absolute bottom-7 left-3 z-[1000] inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] px-3.5 text-xs font-bold shadow-[0_4px_14px_rgba(39,24,20,0.18)] lg:bottom-3 ${
+              interactive
+                ? "vitrip-glass-strong border-[var(--vitrip-border-strong)] text-[var(--vitrip-text)] hover:border-[var(--vitrip-accent-ink)]"
+                : "border-[var(--vitrip-text)] bg-[var(--vitrip-text)] text-[var(--vitrip-surface)]"
+            }`}
+          >
+            {interactive ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full bg-[var(--vitrip-success)]"
+                />
+                <Lock
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--vitrip-muted)]"
+                  aria-hidden="true"
+                />
+                <span className="hidden sm:inline">
+                  Mapa livre · Travar mapa
+                </span>
+                <span className="sm:hidden">Mapa livre · Travar</span>
+              </>
+            ) : (
+              <>
+                <Hand className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Mapa travado · Destravar</span>
+              </>
+            )}
+          </button>
 
           {/* Minimal floating zoom & recenter stack */}
           <div
