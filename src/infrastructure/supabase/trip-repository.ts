@@ -8,6 +8,7 @@ import {
   type FlightSegment,
   type HotelOption,
   type Trip,
+  type TripLeg,
   type TripRepository,
   type TripStatus,
   type TripWithDetails,
@@ -30,6 +31,7 @@ interface TripRow {
   country: string;
   start_date: string;
   end_date: string;
+  trip_legs?: unknown;
   status: string;
   insurance_provider: string;
   insurance_policy_number: string;
@@ -74,6 +76,39 @@ interface FlightRow {
   booking_reference: string;
 }
 
+function parseTripLegs(raw: unknown): TripLeg[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const parsed: TripLeg[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const city = typeof obj.city === "string" ? obj.city.trim() : "";
+    const startDate =
+      typeof obj.startDate === "string" ? obj.startDate.trim() : "";
+    const endDate = typeof obj.endDate === "string" ? obj.endDate.trim() : "";
+    if (!city || !startDate || !endDate) continue;
+    parsed.push({
+      city,
+      country: typeof obj.country === "string" ? obj.country.trim() : "",
+      countryCode:
+        typeof obj.countryCode === "string"
+          ? obj.countryCode.trim().toUpperCase()
+          : "",
+      startDate,
+      endDate,
+      latitude:
+        typeof obj.latitude === "number" && Number.isFinite(obj.latitude)
+          ? obj.latitude
+          : null,
+      longitude:
+        typeof obj.longitude === "number" && Number.isFinite(obj.longitude)
+          ? obj.longitude
+          : null,
+    });
+  }
+  return parsed.length > 0 ? parsed : null;
+}
+
 function mapTrip(row: TripRow): Trip {
   return {
     id: row.id,
@@ -83,6 +118,7 @@ function mapTrip(row: TripRow): Trip {
     country: row.country,
     startDate: row.start_date,
     endDate: row.end_date,
+    tripLegs: parseTripLegs(row.trip_legs),
     status: row.status as TripStatus,
     insuranceProvider: row.insurance_provider,
     insurancePolicyNumber: row.insurance_policy_number,
@@ -185,26 +221,46 @@ export class SupabaseTripRepository implements TripRepository {
   }
 
   async create(userId: string, input: CreateTripInput): Promise<Trip> {
+    const basePayload = {
+      user_id: userId,
+      title: input.title,
+      destination: input.destination,
+      country: input.country,
+      start_date: input.startDate,
+      end_date: input.endDate,
+      status: input.status,
+      insurance_provider: input.insuranceProvider,
+      insurance_policy_number: input.insurancePolicyNumber,
+      insurance_phone: input.insurancePhone,
+      agency_name: input.agencyName,
+      agency_contact: input.agencyContact,
+      agency_phone: input.agencyPhone,
+      notes: input.notes,
+    };
+
+    const tripLegsValue =
+      input.tripLegs && input.tripLegs.length > 0 ? input.tripLegs : null;
+
     const { data, error } = await this.supabase
       .from("trips")
       .insert({
-        user_id: userId,
-        title: input.title,
-        destination: input.destination,
-        country: input.country,
-        start_date: input.startDate,
-        end_date: input.endDate,
-        status: input.status,
-        insurance_provider: input.insuranceProvider,
-        insurance_policy_number: input.insurancePolicyNumber,
-        insurance_phone: input.insurancePhone,
-        agency_name: input.agencyName,
-        agency_contact: input.agencyContact,
-        agency_phone: input.agencyPhone,
-        notes: input.notes,
+        ...basePayload,
+        trip_legs: tripLegsValue,
       })
       .select("*")
       .single();
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("trips")
+        .insert(basePayload)
+        .select("*")
+        .single();
+      if (retry.error) {
+        throw new Error(`Erro ao criar viagem: ${retry.error.message}`);
+      }
+      return mapTrip(retry.data as TripRow);
+    }
 
     if (error) throw new Error(`Erro ao criar viagem: ${error.message}`);
     return mapTrip(data as TripRow);
@@ -215,27 +271,54 @@ export class SupabaseTripRepository implements TripRepository {
     tripId: string,
     input: UpdateTripWalletInput
   ): Promise<Trip> {
+    const basePayload = {
+      title: input.title,
+      destination: input.destination,
+      country: input.country,
+      start_date: input.startDate,
+      end_date: input.endDate,
+      status: input.status,
+      insurance_provider: input.insuranceProvider,
+      insurance_policy_number: input.insurancePolicyNumber,
+      insurance_phone: input.insurancePhone,
+      agency_name: input.agencyName,
+      agency_contact: input.agencyContact,
+      agency_phone: input.agencyPhone,
+      notes: input.notes,
+    };
+
+    const payloadWithLegs =
+      input.tripLegs !== undefined
+        ? {
+            ...basePayload,
+            trip_legs:
+              input.tripLegs && input.tripLegs.length > 0
+                ? input.tripLegs
+                : null,
+          }
+        : basePayload;
+
     const { data, error } = await this.supabase
       .from("trips")
-      .update({
-        title: input.title,
-        destination: input.destination,
-        country: input.country,
-        start_date: input.startDate,
-        end_date: input.endDate,
-        status: input.status,
-        insurance_provider: input.insuranceProvider,
-        insurance_policy_number: input.insurancePolicyNumber,
-        insurance_phone: input.insurancePhone,
-        agency_name: input.agencyName,
-        agency_contact: input.agencyContact,
-        agency_phone: input.agencyPhone,
-        notes: input.notes,
-      })
+      .update(payloadWithLegs)
       .eq("id", tripId)
       .eq("user_id", userId)
       .select("*")
       .single();
+
+    if (error && isMissingColumnError(error)) {
+      const retry = await this.supabase
+        .from("trips")
+        .update(basePayload)
+        .eq("id", tripId)
+        .eq("user_id", userId)
+        .select("*")
+        .single();
+      if (retry.error) {
+        throw new Error(`Erro ao atualizar viagem: ${retry.error.message}`);
+      }
+      return mapTrip(retry.data as TripRow);
+    }
 
     if (error) throw new Error(`Erro ao atualizar viagem: ${error.message}`);
     return mapTrip(data as TripRow);

@@ -3,6 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, X } from "lucide-react";
 import { searchCountries } from "@/domain/countries";
+import { resolveCountryFromNameOrCode } from "@/domain/passport";
+import { CountryFlag } from "@/components/ui/CountryFlag";
 
 interface CountryComboboxProps {
   id: string;
@@ -39,6 +41,11 @@ export function CountryCombobox({
 
   const matches = useMemo(
     () => searchCountries(currentValue, 12),
+    [currentValue]
+  );
+
+  const selectedCountry = useMemo(
+    () => resolveCountryFromNameOrCode(currentValue),
     [currentValue]
   );
 
@@ -102,6 +109,16 @@ export function CountryCombobox({
   return (
     <div ref={containerRef} className="relative">
       <div className="relative">
+        {selectedCountry ? (
+          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
+            <CountryFlag
+              code={selectedCountry.code}
+              name={selectedCountry.name}
+              className="h-4 w-6 rounded-[4px]"
+            />
+          </span>
+        ) : null}
+
         <input
           ref={inputRef}
           id={id}
@@ -132,7 +149,9 @@ export function CountryCombobox({
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          className="vitrip-input min-h-11 w-full rounded-xl py-2 pr-16 pl-3.5 text-sm"
+          className={`vitrip-input min-h-11 w-full rounded-xl py-2 pr-16 text-sm ${
+            selectedCountry ? "pl-11" : "pl-3.5"
+          }`}
         />
 
         <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
@@ -179,7 +198,7 @@ export function CountryCombobox({
         >
           {matches.length === 0 ? (
             <li className="px-3 py-2.5 text-xs text-[var(--vitrip-muted)]">
-              Nenhum país encontrado na lista — você pode manter o texto digitado.
+              Nenhum país encontrado na lista. Você pode manter o texto digitado.
             </li>
           ) : (
             matches.map((country, idx) => {
@@ -197,23 +216,26 @@ export function CountryCombobox({
                     selectOption(country.name);
                   }}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
                     isHighlighted
                       ? "bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)]"
                       : "text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                   }`}
                 >
-                  <span className="truncate font-medium">{country.name}</span>
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <CountryFlag
+                      code={country.code}
+                      name={country.name}
+                      className="h-4 w-6 rounded-[4px]"
+                    />
+                    <span className="truncate font-medium">{country.name}</span>
+                  </span>
                   {isSelected ? (
                     <Check
                       className="h-4 w-4 shrink-0 text-[var(--vitrip-accent-ink)]"
                       aria-hidden="true"
                     />
-                  ) : (
-                    <span className="text-[11px] font-medium text-[var(--vitrip-muted)]">
-                      {country.code}
-                    </span>
-                  )}
+                  ) : null}
                 </li>
               );
             })

@@ -44,6 +44,7 @@ import {
   computeTripDurationDays,
 } from "@/components/trips/TripHeroBanner";
 import { TripTabs } from "@/components/ui/TripTabs";
+import { AirportCombobox } from "@/components/ui/AirportCombobox";
 import { TripAiRagTab } from "@/components/trips/TripAiRagTab";
 import { TripSettingsTab } from "@/components/trips/TripSettingsTab";
 import { type UiAiError } from "@/components/ai/AiErrorCallout";
@@ -71,6 +72,23 @@ function resolveDetailView(value: string | null): DetailView {
 }
 
 const initialResult: ActionResult = { ok: false, error: null };
+
+const AIRLINE_SUGGESTIONS = [
+  "LATAM",
+  "GOL",
+  "Azul",
+  "TAP",
+  "Air France",
+  "Iberia",
+  "British Airways",
+  "ITA Airways",
+] as const;
+
+const BAGGAGE_SUGGESTIONS = [
+  "Mala de mão 10 kg",
+  "1 despachada 23 kg + mão 10 kg",
+  "2 despachadas 23 kg + mão 10 kg",
+] as const;
 
 interface TripDetailClientProps {
   trip: TripWithDetails;
@@ -171,6 +189,12 @@ export function TripDetailClient({
     }
   }
   const [showAddFlight, setShowAddFlight] = useState(false);
+  const [flightAirline, setFlightAirline] = useState("");
+  const [flightDepAirport, setFlightDepAirport] = useState("");
+  const [flightArrAirport, setFlightArrAirport] = useState("");
+  const [flightDepAt, setFlightDepAt] = useState("");
+  const [flightArrAt, setFlightArrAt] = useState("");
+  const [flightBaggage, setFlightBaggage] = useState("");
   const [showPdfPrefill, setShowPdfPrefill] = useState(false);
   const [prefillNotice, setPrefillNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -182,6 +206,18 @@ export function TripDetailClient({
     addFlightAction.bind(null, trip.id),
     initialResult
   );
+
+  useEffect(() => {
+    if (flightFormState.ok) {
+      setFlightAirline("");
+      setFlightDepAirport("");
+      setFlightArrAirport("");
+      setFlightDepAt("");
+      setFlightArrAt("");
+      setFlightBaggage("");
+      setShowAddFlight(false);
+    }
+  }, [flightFormState]);
 
   function openWalletAddHotel() {
     setTab("wallet");
@@ -610,7 +646,9 @@ export function TripDetailClient({
                         name="airline"
                         required
                         autoComplete="off"
-                        placeholder="Ex.: TAP…"
+                        value={flightAirline}
+                        onChange={(e) => setFlightAirline(e.target.value)}
+                        placeholder="Ex.: TAP, LATAM, Air France"
                         className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
                       />
                     </div>
@@ -624,42 +662,65 @@ export function TripDetailClient({
                         required
                         autoComplete="off"
                         spellCheck={false}
-                        placeholder="Ex.: TP 082…"
+                        placeholder="Ex.: TP 082"
                         className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
                       />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <div
+                        className="flex flex-wrap gap-1.5"
+                        aria-label="Companhias aéreas frequentes"
+                      >
+                        {AIRLINE_SUGGESTIONS.map((airline) => {
+                          const active =
+                            flightAirline.trim().toLowerCase() ===
+                            airline.toLowerCase();
+                          return (
+                            <button
+                              key={airline}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() =>
+                                setFlightAirline(active ? "" : airline)
+                              }
+                              className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                                active
+                                  ? "bg-[var(--vitrip-accent)] text-white"
+                                  : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+                              }`}
+                            >
+                              {airline}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                     <div>
                       <label htmlFor="flight-dep-airport" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
                         Aeroporto origem *
                       </label>
-                      <input
+                      <AirportCombobox
                         id="flight-dep-airport"
                         name="departureAirport"
                         required
-                        maxLength={3}
-                        pattern="[A-Za-z]{3}"
-                        title="Código IATA de 3 letras (ex.: GRU)"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder="Ex.: GRU"
-                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
+                        value={flightDepAirport}
+                        onChange={setFlightDepAirport}
+                        placeholder="Cidade ou IATA (ex.: GRU)"
+                        testId="flight-dep-airport-input"
                       />
                     </div>
                     <div>
                       <label htmlFor="flight-arr-airport" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
                         Aeroporto destino *
                       </label>
-                      <input
+                      <AirportCombobox
                         id="flight-arr-airport"
                         name="arrivalAirport"
                         required
-                        maxLength={3}
-                        pattern="[A-Za-z]{3}"
-                        title="Código IATA de 3 letras (ex.: LIS)"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder="Ex.: LIS"
-                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
+                        value={flightArrAirport}
+                        onChange={setFlightArrAirport}
+                        placeholder="Cidade ou IATA (ex.: LIS)"
+                        testId="flight-arr-airport-input"
                       />
                     </div>
                     <div>
@@ -671,32 +732,41 @@ export function TripDetailClient({
                         name="bookingReference"
                         autoComplete="off"
                         spellCheck={false}
-                        placeholder="Ex.: ABC123…"
+                        placeholder="Ex.: ABC123"
                         className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm uppercase"
                       />
                     </div>
                     <div>
                       <label htmlFor="flight-dep-at" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                        Horário de saída
+                        Data e horário de saída
                       </label>
                       <input
                         id="flight-dep-at"
                         name="departureAt"
-                        autoComplete="off"
-                        placeholder="Ex.: 11/09 16:40…"
-                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                        type="datetime-local"
+                        value={flightDepAt}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setFlightDepAt(next);
+                          if (flightArrAt && next && flightArrAt < next) {
+                            setFlightArrAt(next);
+                          }
+                        }}
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
                       />
                     </div>
                     <div>
                       <label htmlFor="flight-arr-at" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-                        Horário de chegada
+                        Data e horário de chegada
                       </label>
                       <input
                         id="flight-arr-at"
                         name="arrivalAt"
-                        autoComplete="off"
-                        placeholder="Ex.: 12/09 06:25…"
-                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
+                        type="datetime-local"
+                        min={flightDepAt || undefined}
+                        value={flightArrAt}
+                        onChange={(e) => setFlightArrAt(e.target.value)}
+                        className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
                       />
                     </div>
                     <div>
@@ -707,9 +777,40 @@ export function TripDetailClient({
                         id="flight-baggage"
                         name="baggageAllowance"
                         autoComplete="off"
-                        placeholder="Ex.: 23kg + 10kg…"
+                        value={flightBaggage}
+                        onChange={(e) => setFlightBaggage(e.target.value)}
+                        placeholder="Ex.: 1 despachada 23 kg + mão 10 kg"
                         className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
                       />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <div
+                        className="flex flex-wrap gap-1.5"
+                        aria-label="Sugestões rápidas de bagagem"
+                      >
+                        {BAGGAGE_SUGGESTIONS.map((baggage) => {
+                          const active =
+                            flightBaggage.trim().toLowerCase() ===
+                            baggage.toLowerCase();
+                          return (
+                            <button
+                              key={baggage}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() =>
+                                setFlightBaggage(active ? "" : baggage)
+                              }
+                              className={`vitrip-press min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                                active
+                                  ? "bg-[var(--vitrip-accent)] text-white"
+                                  : "border border-[var(--vitrip-border)] bg-[var(--vitrip-surface)] text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-low)]"
+                              }`}
+                            >
+                              {baggage}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                   {flightFormState.error ? (

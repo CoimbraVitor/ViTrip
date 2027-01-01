@@ -1,45 +1,49 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { resolvePortugueseCountryName } from "@/domain/countries";
-import type { TripWithDetails } from "@/domain/trip";
+import {
+  buildInitialTripLegsFromTrip,
+  type TripLegDraft,
+  type TripWithDetails,
+} from "@/domain/trip";
 import {
   deleteTripAction,
   updateTripWalletAction,
   type ActionResult,
 } from "@/app/trips/actions";
+import {
+  hasInvalidTripLegs,
+  TripLegsEditor,
+} from "@/components/trips/TripLegsEditor";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
-import { CountryCombobox } from "@/components/ui/CountryCombobox";
-import { PlaceAutocomplete } from "@/components/ui/PlaceAutocomplete";
 
 const initialResult: ActionResult = { ok: false, error: null };
 
 export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
-  const [destination, setDestination] = useState(trip.destination);
-  const [country, setCountry] = useState(trip.country);
-  const [startDate, setStartDate] = useState(trip.startDate);
-  const [endDate, setEndDate] = useState(trip.endDate);
+  const [legs, setLegs] = useState<TripLegDraft[]>(() =>
+    buildInitialTripLegsFromTrip(trip)
+  );
   const [walletFormState, walletFormAction, walletFormPending] = useActionState(
     updateTripWalletAction.bind(null, trip.id),
     initialResult
   );
 
-  const dateInvalid = Boolean(startDate && endDate && endDate < startDate);
+  const dateInvalid = hasInvalidTripLegs(legs);
 
   return (
     <div className="space-y-6">
       <form
         action={walletFormAction}
-        className="vitrip-card space-y-4 rounded-2xl p-5 sm:p-6"
+        className="vitrip-card space-y-5 rounded-2xl p-5 sm:p-6"
       >
         <h2 className="text-base font-semibold tracking-tight text-[var(--vitrip-text)]">
           Dados da viagem, Seguro e Agência
         </h2>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-2">
             <label htmlFor="edit-title" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-              Título da viagem *
+              Nome da viagem *
             </label>
             <input
               id="edit-title"
@@ -47,40 +51,8 @@ export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
               required
               autoComplete="off"
               defaultValue={trip.title}
-              placeholder="Ex.: Férias Europa 2026…"
+              placeholder="Ex.: Eurotrip 2027, Férias em Lisboa"
               className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="edit-dest" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-              Cidade / Destino *
-            </label>
-            <PlaceAutocomplete
-              id="edit-dest"
-              name="destination"
-              mode="city"
-              required
-              value={destination}
-              countryHint={country}
-              onChange={setDestination}
-              onSelect={(place) => {
-                if (place.country && !country.trim()) {
-                  setCountry(resolvePortugueseCountryName(place.country));
-                }
-              }}
-              placeholder="Ex.: Lisboa & Sintra…"
-            />
-          </div>
-          <div>
-            <label htmlFor="edit-country" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-              País
-            </label>
-            <CountryCombobox
-              id="edit-country"
-              name="country"
-              value={country}
-              onChange={setCountry}
-              placeholder="Ex.: Portugal…"
             />
           </div>
           <div>
@@ -98,48 +70,14 @@ export function TripSettingsTab({ trip }: { trip: TripWithDetails }) {
               <option value="completed">Concluída</option>
             </select>
           </div>
-          <div>
-            <label htmlFor="edit-start" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-              Data de início *
-            </label>
-            <input
-              id="edit-start"
-              name="startDate"
-              type="date"
-              required
-              value={startDate}
-              onChange={(e) => {
-                const nextStart = e.target.value;
-                setStartDate(nextStart);
-                if (endDate && nextStart && endDate < nextStart) {
-                  setEndDate(nextStart);
-                }
-              }}
-              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
-            />
-          </div>
-          <div>
-            <label htmlFor="edit-end" className="mb-1 block text-xs font-semibold text-[var(--vitrip-text)]">
-              Data de término *
-            </label>
-            <input
-              id="edit-end"
-              name="endDate"
-              type="date"
-              required
-              min={startDate || undefined}
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              aria-invalid={dateInvalid}
-              className="vitrip-input min-h-11 w-full rounded-xl px-3 text-sm tabular-nums"
-            />
-            {dateInvalid ? (
-              <p role="alert" className="mt-1 text-xs font-medium text-[var(--vitrip-danger)]">
-                A data de término deve ser igual ou posterior à data de início.
-              </p>
-            ) : null}
-          </div>
         </div>
+
+        <TripLegsEditor
+          legs={legs}
+          onChange={setLegs}
+          idPrefix="edit-trip"
+          disabled={walletFormPending}
+        />
 
         <div className="grid grid-cols-1 gap-3 border-t border-[var(--vitrip-divider)] pt-4 sm:grid-cols-3">
           <div>

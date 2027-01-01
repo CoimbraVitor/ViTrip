@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Loader2, MapPin, X } from "lucide-react";
+import { resolveCountryFromNameOrCode } from "@/domain/passport";
+import { CountryFlag } from "@/components/ui/CountryFlag";
 
 export interface PlacePick {
   id: string;
@@ -10,6 +12,7 @@ export interface PlacePick {
   secondaryText: string;
   city: string;
   country: string;
+  countryCode?: string;
   address: string;
   latitude: number;
   longitude: number;
@@ -22,6 +25,8 @@ interface PlaceAutocompleteProps {
   value?: string;
   defaultValue?: string;
   countryHint?: string;
+  selectedCountryCode?: string;
+  selectedCountryName?: string;
   onChange?: (value: string) => void;
   onSelect?: (place: PlacePick) => void;
   placeholder?: string;
@@ -38,6 +43,8 @@ export function PlaceAutocomplete({
   value,
   defaultValue = "",
   countryHint = "",
+  selectedCountryCode,
+  selectedCountryName,
   onChange,
   onSelect,
   placeholder,
@@ -60,6 +67,20 @@ export function PlaceAutocomplete({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const skipNextFetchRef = useRef(false);
   const listboxId = useId();
+  const [pickedCountry, setPickedCountry] = useState<{
+    code: string;
+    name: string;
+  } | null>(null);
+
+  const resolvedSelectedCountry = useMemo(() => {
+    const fromProps = resolveCountryFromNameOrCode(
+      selectedCountryName,
+      selectedCountryCode
+    );
+    if (fromProps) return fromProps;
+    if (pickedCountry) return pickedCountry;
+    return null;
+  }, [selectedCountryName, selectedCountryCode, pickedCountry]);
 
   function updateValue(next: string) {
     if (!isControlled) setInternalValue(next);
@@ -142,8 +163,17 @@ export function PlaceAutocomplete({
       mode === "city"
         ? place.city || place.primaryText
         : place.address || place.label;
+    const resolved = resolveCountryFromNameOrCode(
+      place.country,
+      place.countryCode
+    );
+    setPickedCountry(resolved);
     updateValue(chosenText);
-    onSelect?.(place);
+    onSelect?.({
+      ...place,
+      country: resolved?.name ?? place.country,
+      countryCode: resolved?.code ?? place.countryCode,
+    });
     setOpen(false);
     setResults([]);
     setActiveIndex(-1);
@@ -187,9 +217,23 @@ export function PlaceAutocomplete({
     currentValue.trim().length >= 2 &&
     (loading || results.length > 0 || unavailable);
 
+  const showPrefixFlag = Boolean(
+    mode === "city" && currentValue.trim() && resolvedSelectedCountry
+  );
+
   return (
     <div ref={containerRef} className="relative">
       <div className="relative">
+        {showPrefixFlag && resolvedSelectedCountry ? (
+          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
+            <CountryFlag
+              code={resolvedSelectedCountry.code}
+              name={resolvedSelectedCountry.name}
+              className="h-4 w-6 rounded-[4px]"
+            />
+          </span>
+        ) : null}
+
         <input
           ref={inputRef}
           id={id}
@@ -217,11 +261,16 @@ export function PlaceAutocomplete({
           }
           onFocus={() => setOpen(true)}
           onChange={(e) => {
+            if (!e.target.value.trim()) {
+              setPickedCountry(null);
+            }
             updateValue(e.target.value);
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          className="vitrip-input min-h-11 w-full rounded-xl py-2 pr-14 pl-3.5 text-sm"
+          className={`vitrip-input min-h-11 w-full rounded-xl py-2 pr-14 text-sm ${
+            showPrefixFlag ? "pl-11" : "pl-3.5"
+          }`}
         />
 
         <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
@@ -245,6 +294,7 @@ export function PlaceAutocomplete({
               tabIndex={-1}
               aria-label="Limpar campo"
               onClick={() => {
+                setPickedCountry(null);
                 updateValue("");
                 setResults([]);
                 setOpen(false);
@@ -273,6 +323,10 @@ export function PlaceAutocomplete({
           ) : results.length > 0 ? (
             results.map((place, idx) => {
               const isHighlighted = idx === activeIndex;
+              const placeCountry = resolveCountryFromNameOrCode(
+                place.country,
+                place.countryCode
+              );
               return (
                 <li
                   key={place.id}
@@ -284,16 +338,24 @@ export function PlaceAutocomplete({
                     handleSelect(place);
                   }}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  className={`flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 text-left transition-colors ${
+                  className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors ${
                     isHighlighted
                       ? "bg-[var(--vitrip-accent-soft)] text-[var(--vitrip-accent-ink)]"
                       : "text-[var(--vitrip-text)] hover:bg-[var(--vitrip-surface-subtle)]"
                   }`}
                 >
-                  <MapPin
-                    className="mt-0.5 h-4 w-4 shrink-0 opacity-75"
-                    aria-hidden="true"
-                  />
+                  {placeCountry ? (
+                    <CountryFlag
+                      code={placeCountry.code}
+                      name={placeCountry.name}
+                      className="h-4 w-6 rounded-[4px]"
+                    />
+                  ) : (
+                    <MapPin
+                      className="h-4 w-4 shrink-0 opacity-75"
+                      aria-hidden="true"
+                    />
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
                       {place.primaryText}
@@ -309,7 +371,7 @@ export function PlaceAutocomplete({
             })
           ) : unavailable ? (
             <li className="px-3 py-2.5 text-xs text-[var(--vitrip-muted)]">
-              Busca automática indisponível agora — continue digitando normalmente.
+              Busca automática indisponível agora. Continue digitando normalmente.
             </li>
           ) : null}
         </ul>

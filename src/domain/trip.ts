@@ -44,6 +44,20 @@ export interface FlightSegment {
   bookingReference: string;
 }
 
+export interface TripLeg {
+  city: string;
+  country: string;
+  countryCode?: string;
+  startDate: string;
+  endDate: string;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface TripLegDraft extends TripLeg {
+  manualStartDate?: boolean;
+}
+
 export interface Trip {
   id: string;
   userId: string;
@@ -52,6 +66,7 @@ export interface Trip {
   country: string;
   startDate: string;
   endDate: string;
+  tripLegs?: TripLeg[] | null;
   status: TripStatus;
   insuranceProvider: string;
   insurancePolicyNumber: string;
@@ -74,6 +89,7 @@ export interface CreateTripInput {
   country: string;
   startDate: string;
   endDate: string;
+  tripLegs?: TripLeg[] | null;
   status: TripStatus;
   insuranceProvider: string;
   insurancePolicyNumber: string;
@@ -90,6 +106,7 @@ export interface UpdateTripWalletInput {
   country: string;
   startDate: string;
   endDate: string;
+  tripLegs?: TripLeg[] | null;
   status: TripStatus;
   insuranceProvider: string;
   insurancePolicyNumber: string;
@@ -623,4 +640,313 @@ export function buildUberUrl(params: {
     "dropoff[nickname]": params.nickname,
   });
   return `https://m.uber.com/ul/?${qs.toString()}`;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseIsoUtcMs(iso: string): number | null {
+  if (!ISO_DATE_RE.test(iso)) return null;
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const ms = Date.UTC(y, m - 1, d);
+  const check = new Date(ms);
+  if (
+    check.getUTCFullYear() !== y ||
+    check.getUTCMonth() + 1 !== m ||
+    check.getUTCDate() !== d
+  ) {
+    return null;
+  }
+  return ms;
+}
+
+function formatDayMonth(iso: string): string {
+  if (!ISO_DATE_RE.test(iso)) return iso;
+  const [, m, d] = iso.split("-");
+  return `${d}/${m}`;
+}
+
+function joinUniqueLimited(
+  items: readonly string[],
+  separator: string,
+  maxLength: number
+): string {
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const raw of items) {
+    const clean = raw.trim();
+    if (!clean) continue;
+    const key = foldForMatch(clean);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(clean);
+  }
+  const joined = unique.join(separator);
+  if (joined.length <= maxLength) return joined;
+  return `${joined.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
+}
+
+/**
+ * Computes integer nights between two ISO dates (YYYY-MM-DD) in UTC.
+ * Returns null when either date is incomplete/invalid or endDate < startDate.
+ */
+export function computeLegNights(
+  startDate: string,
+  endDate: string
+): number | null {
+  const startMs = parseIsoUtcMs(startDate);
+  const endMs = parseIsoUtcMs(endDate);
+  if (startMs === null || endMs === null || endMs < startMs) return null;
+  return Math.round((endMs - startMs) / 86_400_000);
+}
+
+export interface DerivedTripSummary {
+  destination: string;
+  country: string;
+  startDate: string;
+  endDate: string;
+  totalNights: number;
+  totalDays: number;
+}
+
+/**
+ * Derives backwards-compatible summary fields (destination, country, startDate, endDate)
+ * from an ordered list of multi-city trip legs.
+ */
+export function deriveTripSummaryFromLegs(
+  legs: readonly TripLeg[]
+): DerivedTripSummary {
+  const destination = joinUniqueLimited(
+    legs.map((leg) => leg.city),
+    " · ",
+    120
+  );
+  const country = joinUniqueLimited(
+    legs.map((leg) => leg.country),
+    " · ",
+    80
+  );
+
+  const validStarts = legs
+    .map((l) => l.startDate.trim())
+    .filter((d) => parseIsoUtcMs(d) !== null)
+    .sort();
+  const validEnds = legs
+    .map((l) => l.endDate.trim())
+    .filter((d) => parseIsoUtcMs(d) !== null)
+    .sort();
+
+  const startDate = validStarts[0] ?? "";
+  const rawEndDate = validEnds[validEnds.length - 1] ?? startDate;
+  const endDate =
+    startDate && rawEndDate && rawEndDate < startDate ? startDate : rawEndDate;
+
+  const nights = computeLegNights(startDate, endDate);
+  const totalNights = nights ?? 0;
+  const totalDays = nights !== null ? nights + 1 : 0;
+
+  return {
+    destination,
+    country,
+    startDate,
+    endDate,
+    totalNights,
+    totalDays,
+  };
+}
+
+/**
+ * Creates a new blank leg whose arrival date chains automatically from the previous leg's departure.
+ */
+export function createNextTripLeg(
+  previousLeg?: TripLegDraft | null
+): TripLegDraft {
+  return {
+    city: "",
+    country: "",
+    countryCode: "",
+    startDate: previousLeg?.endDate ?? "",
+    endDate: "",
+    latitude: null,
+    longitude: null,
+    manualStartDate: false,
+  };
+}
+
+/**
+ * Updates a leg's arrival or departure date applying the smart chaining rule:
+ * - Changing leg N's departure auto-updates leg N+1's arrival if the user has not manually edited it.
+ * - Leg N+1's arrival can never be earlier than leg N's departure (min = previous exit),
+ *   while remaining freely editable to a later date for overnight/red-eye travel.
+ */
+export function updateTripLegDates(
+  legs: readonly TripLegDraft[],
+  index: number,
+  field: "startDate" | "endDate",
+  value: string
+): TripLegDraft[] {
+  if (index < 0 || index >= legs.length) {
+    return legs.map((leg) => ({ ...leg }));
+  }
+
+  const next = legs.map((leg) => ({ ...leg }));
+  const target = next[index];
+
+  if (field === "startDate") {
+    const prevEnd = index > 0 ? next[index - 1].endDate : "";
+    const effectiveStart =
+      prevEnd && value && value < prevEnd ? prevEnd : value;
+    target.startDate = effectiveStart;
+    if (index > 0) {
+      target.manualStartDate = true;
+    }
+    if (target.endDate && effectiveStart && target.endDate < effectiveStart) {
+      target.endDate = effectiveStart;
+    } else {
+      return next;
+    }
+  } else {
+    const effectiveEnd =
+      target.startDate && value && value < target.startDate
+        ? target.startDate
+        : value;
+    target.endDate = effectiveEnd;
+  }
+
+  // Cascade forward when a departure date changed or was clamped
+  for (let i = index; i < next.length - 1; i += 1) {
+    const prevEnd = next[i].endDate;
+    const follower = next[i + 1];
+
+    if (!follower.manualStartDate) {
+      follower.startDate = prevEnd;
+    } else if (follower.startDate && prevEnd && follower.startDate < prevEnd) {
+      follower.startDate = prevEnd;
+    }
+
+    if (
+      follower.endDate &&
+      follower.startDate &&
+      follower.endDate < follower.startDate
+    ) {
+      follower.endDate = follower.startDate;
+    } else {
+      break;
+    }
+  }
+
+  return next;
+}
+
+/**
+ * Removes a stop (always keeping at least 1 leg) and re-chains the following stop if auto-chained.
+ */
+export function removeTripLeg(
+  legs: readonly TripLegDraft[],
+  index: number
+): TripLegDraft[] {
+  if (legs.length <= 1 || index < 0 || index >= legs.length) {
+    return legs.map((leg) => ({ ...leg }));
+  }
+
+  const next = legs
+    .filter((_, idx) => idx !== index)
+    .map((leg) => ({ ...leg }));
+
+  if (index === 0 && next.length > 0) {
+    next[0].manualStartDate = false;
+  }
+
+  if (index > 0 && index < next.length) {
+    const prevEnd = next[index - 1].endDate;
+    const follower = next[index];
+    if (!follower.manualStartDate) {
+      follower.startDate = prevEnd;
+    } else if (follower.startDate && prevEnd && follower.startDate < prevEnd) {
+      follower.startDate = prevEnd;
+    }
+    if (
+      follower.endDate &&
+      follower.startDate &&
+      follower.endDate < follower.startDate
+    ) {
+      follower.endDate = follower.startDate;
+    }
+  }
+
+  return next;
+}
+
+export interface LegTransferConnector {
+  kind: "same_day" | "overnight" | "invalid";
+  label: string;
+}
+
+/**
+ * Builds the human-readable connector label between two consecutive trip legs.
+ */
+export function formatLegTransferLabel(
+  fromLeg: Pick<TripLeg, "city" | "endDate">,
+  toLeg: Pick<TripLeg, "city" | "startDate">
+): LegTransferConnector | null {
+  const fromEnd = fromLeg.endDate.trim();
+  const toStart = toLeg.startDate.trim();
+  if (!parseIsoUtcMs(fromEnd) || !parseIsoUtcMs(toStart)) {
+    return null;
+  }
+
+  const fromCity = fromLeg.city.trim() || "Cidade anterior";
+  const toCity = toLeg.city.trim() || "Próxima cidade";
+
+  if (toStart === fromEnd) {
+    return {
+      kind: "same_day",
+      label: `Deslocamento em ${formatDayMonth(fromEnd)}: ${fromCity} -> ${toCity} (mesmo dia)`,
+    };
+  }
+
+  if (toStart > fromEnd) {
+    return {
+      kind: "overnight",
+      label: `Viagem noturna: sai ${formatDayMonth(fromEnd)} de ${fromCity}, chega ${formatDayMonth(toStart)} em ${toCity}`,
+    };
+  }
+
+  return {
+    kind: "invalid",
+    label: `Chegada em ${toCity} (${formatDayMonth(toStart)}) antes da saída de ${fromCity} (${formatDayMonth(fromEnd)})`,
+  };
+}
+
+/**
+ * Initializes editable leg drafts from an existing Trip (100% backwards-compatible with legacy single-city trips).
+ */
+export function buildInitialTripLegsFromTrip(
+  trip: Pick<Trip, "destination" | "country" | "startDate" | "endDate" | "tripLegs">
+): TripLegDraft[] {
+  if (trip.tripLegs && trip.tripLegs.length > 0) {
+    return trip.tripLegs.map((leg, idx, arr) => ({
+      city: leg.city,
+      country: leg.country,
+      countryCode: leg.countryCode ?? "",
+      startDate: leg.startDate,
+      endDate: leg.endDate,
+      latitude: leg.latitude ?? null,
+      longitude: leg.longitude ?? null,
+      manualStartDate: idx > 0 && leg.startDate !== arr[idx - 1].endDate,
+    }));
+  }
+
+  return [
+    {
+      city: trip.destination,
+      country: trip.country,
+      countryCode: "",
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      latitude: null,
+      longitude: null,
+      manualStartDate: false,
+    },
+  ];
 }
