@@ -21,6 +21,7 @@ import { filterSourcesForContext } from "@/domain/itinerary-guardrails";
 import type { NextTripOption, NextTripPromptInput } from "@/domain/next-trip";
 import {
   AiHttpError,
+  DINING_RESEARCH_PROMPT_RULE,
   buildAuditItineraryPrompt,
   buildExtractTripPdfPrompt,
   buildGenerateItineraryPrompt,
@@ -400,7 +401,7 @@ export class OpenAiCompatibleAiAdapter implements AiProviderPort {
     let researchNotes = "";
     if (this.providerId === "openai") {
       researchNotes = await this.runOpenAiWebSearch(
-        `Pesquise restaurantes icônicos (com prato famoso, dia em que fecha e necessidade de reserva) e lugares ligados aos interesses do grupo em ${input.destination} (${input.country}). Liste apenas locais reais e existentes.`
+        `Pesquise em ${input.destination} (${input.country}) lugares reais ligados aos interesses do grupo e siga esta regra para gastronomia: ${DINING_RESEARCH_PROMPT_RULE} Liste apenas locais reais e existentes.`
       );
     }
 
