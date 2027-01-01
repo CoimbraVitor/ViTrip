@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,6 +15,12 @@ import {
   Wallet,
 } from "lucide-react";
 import type { TripAlert, TripDocument, TripEditorialSummary } from "@/domain/ai";
+import { extractTripCountries } from "@/domain/country-essentials";
+import {
+  buildWeatherNoticeSummary,
+  type LoadedTripEssentials,
+  type TripRouteSegment,
+} from "@/domain/essentials";
 import { pluralize } from "@/domain/format";
 import type { ItineraryDay } from "@/domain/itinerary";
 import type { ExchangeRate, TripWeatherSnapshot } from "@/domain/travel-pulse";
@@ -38,7 +44,7 @@ import { TripDiningTab } from "@/components/itinerary/TripDiningTab";
 import { TripItineraryTab } from "@/components/trips/TripItineraryTab";
 import { runChunkedItineraryGeneration } from "@/components/trips/run-chunked-itinerary-generation";
 import { TripPdfPrefillPanel } from "@/components/trips/TripPdfPrefillPanel";
-import { TripSummaryTab } from "@/components/trips/TripSummaryTab";
+import { TripEssentialsTab } from "@/components/trips/TripEssentialsTab";
 import {
   TripHeroBanner,
   computeTripDurationDays,
@@ -100,6 +106,8 @@ interface TripDetailClientProps {
   initialSummary?: TripEditorialSummary | null;
   exchangeRates?: ExchangeRate[];
   tripWeather?: TripWeatherSnapshot | null;
+  initialEssentials?: LoadedTripEssentials;
+  routeSegments?: TripRouteSegment[];
   phase2Warning?: string | null;
 }
 
@@ -111,13 +119,27 @@ export function TripDetailClient({
   documents,
   initialSummary = null,
   tripWeather = null,
+  initialEssentials,
+  routeSegments = [],
   phase2Warning,
 }: TripDetailClientProps) {
   const router = useRouter();
   const { recordAiOutcome } = useAiStatus();
   useOfflineWalletSync(trip);
   const [tab, setTabState] = useState<DetailView>("itinerary");
-  const [essentialsSeen, setEssentialsSeen] = useState(false);
+  const [essentialsNoticesRead, setEssentialsNoticesRead] = useState<boolean>(
+    Boolean(initialEssentials?.noticesReadAt)
+  );
+  const hasEssentialsNotices = useMemo(() => {
+    const matchedCountries = extractTripCountries({
+      country: trip.country,
+      tripLegs: trip.tripLegs,
+    });
+    return (
+      matchedCountries.length > 0 ||
+      Boolean(buildWeatherNoticeSummary(tripWeather))
+    );
+  }, [trip.country, trip.tripLegs, tripWeather]);
   const [liveDays, setLiveDays] = useState<ItineraryDay[]>(itineraryDays);
   useEffect(() => {
     setLiveDays(itineraryDays);
@@ -161,9 +183,19 @@ export function TripDetailClient({
       const params = new URLSearchParams(window.location.search);
       const nextView = resolveDetailView(params.get("tab"));
       setTabState(nextView);
-      if (nextView === "essentials") setEssentialsSeen(true);
     }
     syncFromUrl();
+    try {
+      const raw = window.localStorage.getItem(`vitrip:essentials:v1:${trip.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { noticesReadAt?: string | null };
+        if (parsed?.noticesReadAt) {
+          setEssentialsNoticesRead(true);
+        }
+      }
+    } catch {
+      // Ignore storage access issues
+    }
     const params = new URLSearchParams(window.location.search);
     const failedCount = Number(params.get("uploadWarning") ?? "0");
     if (Number.isFinite(failedCount) && failedCount > 0) {
@@ -173,11 +205,10 @@ export function TripDetailClient({
     }
     window.addEventListener("popstate", syncFromUrl);
     return () => window.removeEventListener("popstate", syncFromUrl);
-  }, []);
+  }, [trip.id]);
 
   function setTab(next: DetailView) {
     setTabState(next);
-    if (next === "essentials") setEssentialsSeen(true);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       const hadUploadWarning = url.searchParams.has("uploadWarning");
@@ -526,7 +557,7 @@ export function TripDetailClient({
             id: "essentials",
             label: "Essenciais",
             icon: Compass,
-            hasNotification: alerts.length > 0 && !essentialsSeen,
+            hasNotification: hasEssentialsNotices && !essentialsNoticesRead,
           },
           { id: "wallet", label: "Carteira", icon: Wallet },
           { id: "documents", label: "Docs", icon: FileText },
@@ -570,15 +601,23 @@ export function TripDetailClient({
         className="mt-6"
       >
         {tab === "essentials" ? (
-          <TripSummaryTab
+          <TripEssentialsTab
+            mode="auth"
+            tripId={trip.id}
             destination={trip.destination}
             country={trip.country}
             startDate={trip.startDate}
             endDate={trip.endDate}
+            tripLegs={trip.tripLegs}
             hasHotel={trip.hotelOptions.length > 0}
+            hasInsurance={Boolean(trip.insuranceProvider)}
             days={effectiveDays}
             summary={summary}
             weather={tripWeather}
+            routeSegments={routeSegments}
+            initialEssentials={initialEssentials}
+            noticesRead={essentialsNoticesRead}
+            onNoticesReadChange={setEssentialsNoticesRead}
             generating={generatingFromSummary}
             generateError={summaryGenerateError}
             generateNote={summaryGenerateNote}
