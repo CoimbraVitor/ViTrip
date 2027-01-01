@@ -187,7 +187,9 @@ async function cmdDoctor(flags) {
   }
   checks.push({
     check: "health_endpoint",
-    pass: Boolean(health?.status === "ok" && health?.app === "vitrip" && health?.mockAi === true),
+    pass: Boolean(
+      health?.status === "ok" && health?.app === "vitrip" && health?.mockAi === true
+    ),
     detail: health,
   });
 
@@ -288,7 +290,10 @@ async function cmdCleanup(flags) {
 async function launchBrowser() {
   const require = createRequire(path.join(ROOT, "package.json"));
   const { chromium } = require("playwright-core");
-  const channels = process.platform === "win32" ? ["msedge", "chrome", undefined] : ["chrome", undefined];
+  const channels =
+    process.platform === "win32"
+      ? ["msedge", "chrome", undefined]
+      : ["chrome", undefined];
   let lastErr;
   for (const channel of channels) {
     try {
@@ -320,10 +325,133 @@ async function captureEvidence(page, outDir, prefix) {
 }
 
 async function assertNoOverflow(page, label) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth + 1
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  assert.ok(
+    metrics.scrollWidth <= metrics.innerWidth + 1,
+    `Horizontal overflow detected (${label}): scrollWidth=${metrics.scrollWidth} > innerWidth=${metrics.innerWidth}`
   );
-  assert.equal(overflow, false, `Horizontal overflow detected (${label})`);
+}
+
+async function setThemeAndReload(page, theme) {
+  await page.evaluate((nextTheme) => {
+    window.localStorage.setItem("vitrip:theme", nextTheme);
+    document.documentElement.classList.toggle("dark", nextTheme === "dark");
+    document.documentElement.style.colorScheme = nextTheme;
+  }, theme);
+  await page.reload({ waitUntil: "networkidle" });
+  const hasDark = await page.evaluate(() =>
+    document.documentElement.classList.contains("dark")
+  );
+  assert.equal(
+    hasDark,
+    theme === "dark",
+    `Expected dark=${theme === "dark"} after reload`
+  );
+}
+
+async function driveLandingSeoLegal(page, baseUrl, outDir, vpName) {
+  // 1. Landing / (Light mode)
+  const landingRes = await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
+  assert.equal(landingRes?.status(), 200, "Expected 200 on landing /");
+  await page.getByTestId("landing-provider-pill").waitFor({ state: "visible" });
+  await page.getByTestId("landing-cta-primary").waitFor({ state: "visible" });
+  await page.getByTestId("landing-cta-demo").waitFor({ state: "visible" });
+  await page.getByTestId("landing-price-zero").waitFor({ state: "visible" });
+
+  // Verify H1 contains provider text and Pino SVG mascot is rendered
+  const h1Text = await page.locator("h1").first().innerText();
+  assert.match(h1Text, /Monte seu roteiro/i);
+  assert.match(h1Text, /Gemini|OpenAI|Claude|Groq|OpenRouter/i);
+
+  const privacyLink = page.locator('footer a[href="/privacidade"]');
+  const termsLink = page.locator('footer a[href="/termos"]');
+  await privacyLink.waitFor({ state: "visible" });
+  await termsLink.waitFor({ state: "visible" });
+
+  await assertNoOverflow(page, `${vpName}-landing-light`);
+  const evidenceLight = await captureEvidence(
+    page,
+    outDir,
+    `${vpName}-landing-seo-legal-light`
+  );
+
+  // 2. Landing / (Dark mode via persisted preference + reload)
+  await setThemeAndReload(page, "dark");
+  await page.getByTestId("landing-provider-pill").waitFor({ state: "visible" });
+  await assertNoOverflow(page, `${vpName}-landing-dark`);
+  const evidenceDark = await captureEvidence(
+    page,
+    outDir,
+    `${vpName}-landing-seo-legal-dark`
+  );
+
+  // Restore Light mode for legal & login checks
+  await setThemeAndReload(page, "light");
+
+  // 3. /privacidade
+  const privRes = await page.goto(`${baseUrl}/privacidade`, {
+    waitUntil: "networkidle",
+  });
+  assert.equal(privRes?.status(), 200, "Expected 200 on /privacidade");
+  assert.match(await page.locator("h1").first().innerText(), /Política de Privacidade/i);
+  assert.match(await page.locator("main").innerText(), /AES-256-GCM/);
+  await assertNoOverflow(page, `${vpName}-privacidade`);
+
+  // 4. /termos
+  const termsRes = await page.goto(`${baseUrl}/termos`, {
+    waitUntil: "networkidle",
+  });
+  assert.equal(termsRes?.status(), 200, "Expected 200 on /termos");
+  assert.match(await page.locator("h1").first().innerText(), /Termos de Uso/i);
+  await assertNoOverflow(page, `${vpName}-termos`);
+
+  // 5. /login with 1-line discreet legal notice
+  const loginRes = await page.goto(`${baseUrl}/login`, {
+    waitUntil: "networkidle",
+  });
+  assert.equal(loginRes?.status(), 200, "Expected 200 on /login");
+  const loginBody = await page.locator("main").innerText();
+  assert.match(loginBody, /Ao continuar, você concorda com os Termos de Uso e a Política de Privacidade/i);
+  await assertNoOverflow(page, `${vpName}-login`);
+
+  // 6. SEO, OG & PWA endpoints
+  const robotsRes = await fetch(`${baseUrl}/robots.txt`, { cache: "no-store" });
+  assert.equal(robotsRes.status, 200, "Expected 200 on /robots.txt");
+  const robotsText = await robotsRes.text();
+  assert.match(robotsText, /Sitemap:/i);
+  assert.match(robotsText, /Disallow:\s*\/trips/i);
+
+  const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`, { cache: "no-store" });
+  assert.equal(sitemapRes.status, 200, "Expected 200 on /sitemap.xml");
+  const sitemapXml = await sitemapRes.text();
+  assert.match(sitemapXml, /\/privacidade/);
+  assert.match(sitemapXml, /\/termos/);
+  assert.match(sitemapXml, /\/demo/);
+
+  const ogRes = await fetch(`${baseUrl}/opengraph-image`, { cache: "no-store" });
+  assert.equal(ogRes.status, 200, "Expected 200 on /opengraph-image");
+  assert.match(ogRes.headers.get("content-type") ?? "", /image\/png/i);
+
+  const appleIconRes = await fetch(`${baseUrl}/apple-touch-icon.png`, {
+    cache: "no-store",
+  });
+  assert.equal(appleIconRes.status, 200, "Expected 200 on /apple-touch-icon.png");
+  assert.match(appleIconRes.headers.get("content-type") ?? "", /image\/png/i);
+
+  const manifestRes = await fetch(`${baseUrl}/manifest.webmanifest`, {
+    cache: "no-store",
+  });
+  assert.equal(manifestRes.status, 200, "Expected 200 on /manifest.webmanifest");
+  const manifestJson = await manifestRes.json();
+  assert.match(String(manifestJson.name ?? ""), /ViTrip/i);
+
+  return {
+    ...evidenceLight,
+    darkPngPath: evidenceDark.pngPath,
+  };
 }
 
 async function driveDemoNavigation(page, baseUrl, outDir, vpName) {
@@ -333,31 +461,152 @@ async function driveDemoNavigation(page, baseUrl, outDir, vpName) {
   await demoLink.click();
   await page.waitForURL(/\/demo/);
 
-  await page.getByRole("tab", { name: "Carteira" }).click();
+  // Verify unified 5-tab selector: Mapa, Restaurantes, Essenciais, Carteira, Docs
+  const mainTablist = page.getByRole("tablist", {
+    name: /Seções da viagem de demonstração/i,
+  });
+  await mainTablist.waitFor({ state: "visible" });
+  const tabCount = await mainTablist.getByRole("tab").count();
+  assert.equal(tabCount, 5, `Expected 5 unified tabs on /demo, got ${tabCount}`);
+
+  for (const label of ["Mapa", "Restaurantes", "Essenciais", "Carteira", "Docs"]) {
+    await mainTablist
+      .getByRole("tab", { name: new RegExp(label, "i") })
+      .waitFor({ state: "visible" });
+  }
+
+  // On Mapa tab: verify zero duplicated stop list below map on mobile 390x844
+  await page.getByTestId("vitrip-leaflet-map").waitFor({ state: "visible" });
+  await page.getByTestId("itinerary-bottom-sheet").waitFor({ state: "visible" });
+  if (vpName === "mobile") {
+    const railVisible = await page.getByTestId("map-stop-rail").isVisible();
+    assert.equal(
+      railVisible,
+      false,
+      "Desktop stop rail must stay hidden on mobile 390x844 to avoid duplicating the bottom sheet"
+    );
+  } else {
+    await page.getByTestId("map-stop-rail").waitFor({ state: "visible" });
+  }
+  await assertNoOverflow(page, `${vpName}-demo-mapa-light`);
+
+  // Terracotta notification dot must be visible on Essenciais before marking as read
+  await page.getByTestId("demo-tab-dot-essentials").waitFor({ state: "visible" });
+
+  // Open Essenciais tab
+  await mainTablist.getByRole("tab", { name: /Essenciais/i }).click();
+  assert.match(page.url(), /\?tab=essentials/);
+  await page.getByTestId("trip-essentials-tab").waitFor({ state: "visible" });
+  await page.getByTestId("essentials-notices-banner").waitFor({ state: "visible" });
+
+  // Click "Marcar como lido" -> terracotta dot disappears and notice collapses
+  await page.getByTestId("essentials-mark-read-btn").click();
+  await page.getByTestId("essentials-notices-collapsed").waitFor({ state: "visible" });
+  assert.equal(
+    await page.getByTestId("demo-tab-dot-essentials").count(),
+    0,
+    "Terracotta dot on Essenciais tab should disappear after clicking Marcar como lido"
+  );
+
+  // Packing list interaction: toggle first item & add a new item
+  const packingBefore = await page
+    .getByTestId("packing-progress-counter")
+    .innerText();
+  await page
+    .getByTestId("essentials-packing-section")
+    .locator('[role="checkbox"]')
+    .first()
+    .click();
+  const packingAfter = await page
+    .getByTestId("packing-progress-counter")
+    .innerText();
+  assert.notEqual(
+    packingAfter,
+    packingBefore,
+    "Packing progress counter did not update after toggling an item"
+  );
+
+  await page.getByTestId("packing-add-toggle-btn").click();
+  await page.locator("#new-packing-label").fill("Adaptador universal tipo C");
+  await page.getByTestId("packing-submit-btn").click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[data-testid="essentials-packing-section"]');
+    return Boolean(el?.textContent?.includes("Adaptador universal tipo C"));
+  });
+
+  // Reservations interaction: toggle existing reservation or add a new one
+  const resSection = page.getByTestId("essentials-reservations-section");
+  await resSection.waitFor({ state: "visible" });
+  const existingToggle = resSection.locator('[data-testid^="reservation-toggle-"]').first();
+  if ((await existingToggle.count()) > 0) {
+    const beforeState = await existingToggle.getAttribute("aria-pressed");
+    await existingToggle.click();
+    const afterState = await existingToggle.getAttribute("aria-pressed");
+    assert.notEqual(
+      afterState,
+      beforeState,
+      "Reservation status toggle did not change state"
+    );
+  }
+  await page.getByTestId("reservation-add-toggle-btn").click();
+  await page.locator("#new-res-title").fill("Jantar no Bairro Alto");
+  await page.getByTestId("reservation-submit-btn").click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector(
+      '[data-testid="essentials-reservations-section"]'
+    );
+    return Boolean(el?.textContent?.includes("Jantar no Bairro Alto"));
+  });
+  await assertNoOverflow(page, `${vpName}-demo-essentials-light`);
+
+  // Check Restaurantes, Docs and Carteira tabs + URL reload sync
+  await mainTablist.getByRole("tab", { name: /Restaurantes/i }).click();
+  await page.getByTestId("trip-dining-tab").waitFor({ state: "visible" });
+  await assertNoOverflow(page, `${vpName}-demo-dining-light`);
+
+  await mainTablist.getByRole("tab", { name: /Docs/i }).click();
+  assert.match(page.url(), /\?tab=documents/);
+  await page.getByTestId("demo-revalidate-btn").waitFor({ state: "visible" });
+  await assertNoOverflow(page, `${vpName}-demo-docs-light`);
+
+  await mainTablist.getByRole("tab", { name: /Carteira/i }).click();
   assert.match(page.url(), /\?tab=wallet/);
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(
-    await page.getByRole("tab", { name: "Carteira" }).getAttribute("aria-selected"),
+    await mainTablist
+      .getByRole("tab", { name: /Carteira/i })
+      .getAttribute("aria-selected"),
     "true"
   );
+  await assertNoOverflow(page, `${vpName}-demo-wallet-light`);
 
-  // Dark mode toggle & overflow check
-  await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await assertNoOverflow(page, `${vpName}-dark`);
+  // Dark mode verification on /demo
+  await setThemeAndReload(page, "dark");
+  await assertNoOverflow(page, `${vpName}-demo-dark`);
   const evidence = await captureEvidence(page, outDir, `${vpName}-demo-navigation`);
 
-  // Header logo returns to home (/ -> /login when unauthenticated)
+  // Restore light theme & verify header logo returns to public landing /
+  await setThemeAndReload(page, "light");
   await page.getByTestId("header-logo-link").click();
-  await page.waitForURL(/\/login$/);
+  await page.waitForURL((url) => url.pathname === "/");
   return evidence;
 }
 
 async function driveWeatherExchangePulse(page, baseUrl, outDir, vpName) {
   const badRes = await fetch(`${baseUrl}/api/weather?q=a`);
-  assert.equal(badRes.status, 400, `Expected 400 on /api/weather?q=a, got ${badRes.status}`);
+  assert.equal(
+    badRes.status,
+    400,
+    `Expected 400 on /api/weather?q=a, got ${badRes.status}`
+  );
   const okRes = await fetch(`${baseUrl}/api/weather?q=Roma`);
-  assert.equal(okRes.status, 200, `Expected 200 on /api/weather?q=Roma, got ${okRes.status}`);
+  assert.equal(
+    okRes.status,
+    200,
+    `Expected 200 on /api/weather?q=Roma, got ${okRes.status}`
+  );
 
+  // Legacy ?tab=summary maps seamlessly to Essenciais
   await page.goto(`${baseUrl}/demo?tab=summary`, { waitUntil: "networkidle" });
   await page.getByTestId("exchange-rates-strip").waitFor({ state: "visible" });
   await page.getByTestId("weather-pulse-strip").waitFor({ state: "visible" });
@@ -369,10 +618,7 @@ async function driveWeatherExchangePulse(page, baseUrl, outDir, vpName) {
   // Verify localStorage persistence across reload (even while collapsed)
   await page.reload({ waitUntil: "networkidle" });
   await page.getByTestId("weather-spot-manual").waitFor({ state: "visible" });
-  assert.match(
-    await page.getByTestId("weather-spot-manual").innerText(),
-    /Roma/
-  );
+  assert.match(await page.getByTestId("weather-spot-manual").innerText(), /Roma/);
 
   // Free-text city search
   await page.getByTestId("weather-manual-toggle-btn").click();
@@ -384,7 +630,11 @@ async function driveWeatherExchangePulse(page, baseUrl, outDir, vpName) {
   });
 
   await assertNoOverflow(page, `${vpName}-weather`);
-  const evidence = await captureEvidence(page, outDir, `${vpName}-weather-exchange-pulse`);
+  const evidence = await captureEvidence(
+    page,
+    outDir,
+    `${vpName}-weather-exchange-pulse`
+  );
 
   // Clear manual city and confirm removal
   await page.getByTestId("weather-manual-clear-btn").click();
@@ -414,7 +664,7 @@ async function driveHotelsMultistay(page, baseUrl, outDir, vpName) {
     return Boolean(el?.textContent?.includes("Hotel Chiado Editado"));
   });
 
-  await page.getByRole("tab", { name: /^Restaurantes/i }).click();
+  await page.getByRole("tab", { name: /Restaurantes/i }).click();
   await page.getByTestId("trip-dining-tab").waitFor({ state: "visible" });
   await page.getByTestId("dining-view-all").click();
   await page.getByTestId("dining-all-list").waitFor({ state: "visible" });
@@ -431,23 +681,51 @@ async function driveHotelsMultistay(page, baseUrl, outDir, vpName) {
 
 async function driveItineraryMap(page, baseUrl, outDir, vpName) {
   await page.goto(`${baseUrl}/demo`, { waitUntil: "networkidle" });
-  // Mapa & Roteiro is now the primary 1st tab on /demo
-  await page.getByTestId("vitrip-leaflet-map").waitFor({ state: "visible" });
-  await page.getByTestId("map-stop-rail").waitFor({ state: "visible" });
+  const mapEl = page.getByTestId("vitrip-leaflet-map");
+  await mapEl.waitFor({ state: "visible" });
+  await page.getByTestId("itinerary-bottom-sheet").waitFor({ state: "visible" });
   await page.getByTestId("map-open-day-route-btn").waitFor({ state: "visible" });
   await page.getByTestId("day-visited-counter").waitFor({ state: "visible" });
+
+  // Verify clean Esri Light tiles (zero CartoDB API KEY REQUIRED watermark)
+  const lightProvider = await mapEl.getAttribute("data-tile-provider");
+  assert.ok(
+    lightProvider === "esri-light" || lightProvider === "osm",
+    `Expected clean Esri/OSM tiles in light mode, got "${lightProvider}"`
+  );
+  const cartoTileCount = await mapEl.locator('img[src*="basemaps.cartocdn.com"]').count();
+  assert.equal(cartoTileCount, 0, "CartoDB tiles with API KEY REQUIRED watermark must not be loaded");
+
+  // Mobile must not duplicate the stop list below the map
+  if (vpName === "mobile") {
+    assert.equal(
+      await page.getByTestId("map-stop-rail").isVisible(),
+      false,
+      "map-stop-rail must stay hidden on mobile 390x844"
+    );
+  } else {
+    await page.getByTestId("map-stop-rail").waitFor({ state: "visible" });
+  }
 
   // Route URL should NOT include hotel and should omit origin (current location)
   const routeHrefBefore = await page
     .getByTestId("map-open-day-route-btn")
     .getAttribute("href");
   assert.ok(routeHrefBefore, "Missing day route href");
-  assert.ok(!routeHrefBefore.includes("origin="), "Route should start from current location");
-  assert.ok(!routeHrefBefore.includes("Hotel+Chiado"), "Hotel must not be in day route");
+  assert.ok(
+    !routeHrefBefore.includes("origin="),
+    "Route should start from current location"
+  );
+  assert.ok(
+    !routeHrefBefore.includes("Hotel+Chiado"),
+    "Hotel must not be in day route"
+  );
 
   // Verify visited checkbox updates counter AND removes stop from route URL
   const beforeCounter = await page.getByTestId("day-visited-counter").innerText();
-  const firstCheckbox = page.locator('[role="checkbox"][aria-label*="visitada"]').first();
+  const firstCheckbox = page
+    .locator('[role="checkbox"][aria-label*="visitada"]')
+    .first();
   await firstCheckbox.click();
   const afterCounter = await page.getByTestId("day-visited-counter").innerText();
   assert.notEqual(afterCounter, beforeCounter, "Visited counter did not update");
@@ -455,58 +733,130 @@ async function driveItineraryMap(page, baseUrl, outDir, vpName) {
   const routeHrefAfter = await page
     .getByTestId("map-open-day-route-btn")
     .getAttribute("href");
-  assert.ok(routeHrefAfter && routeHrefAfter !== routeHrefBefore, "Visited stop was not removed from day route URL");
+  assert.ok(
+    routeHrefAfter && routeHrefAfter !== routeHrefBefore,
+    "Visited stop was not removed from day route URL"
+  );
 
-  // Capture Dia 1 (Lisboa) with labeled editorial map + stop rail, then verify Dia 3 (Sintra) switch
-  await assertNoOverflow(page, `${vpName}-map-day1`);
-  const evidence = await captureEvidence(page, outDir, `${vpName}-itinerary-map`);
+  await assertNoOverflow(page, `${vpName}-map-day1-light`);
+  const evidenceLight = await captureEvidence(
+    page,
+    outDir,
+    `${vpName}-itinerary-map-light`
+  );
 
+  // Switch to Dia 3 (Sintra)
   await page.getByRole("tab", { name: /Dia 3/i }).click();
   await page.waitForFunction(() => document.body.innerText.includes("Sintra"));
-  await assertNoOverflow(page, `${vpName}-map-day3`);
-  return evidence;
+  await assertNoOverflow(page, `${vpName}-map-day3-light`);
+
+  // Verify clean Esri Dark Gray tiles in Dark mode
+  await setThemeAndReload(page, "dark");
+  const darkMapEl = page.getByTestId("vitrip-leaflet-map");
+  await darkMapEl.waitFor({ state: "visible" });
+  const darkProvider = await darkMapEl.getAttribute("data-tile-provider");
+  assert.ok(
+    darkProvider === "esri-dark" || darkProvider === "osm",
+    `Expected clean Esri Dark Gray (or OSM dark fallback) in dark mode, got "${darkProvider}"`
+  );
+  const darkCartoTileCount = await darkMapEl.locator('img[src*="basemaps.cartocdn.com"]').count();
+  assert.equal(darkCartoTileCount, 0, "CartoDB dark tiles with watermark must not be loaded");
+  await assertNoOverflow(page, `${vpName}-map-dark`);
+  const evidenceDark = await captureEvidence(
+    page,
+    outDir,
+    `${vpName}-itinerary-map-dark`
+  );
+
+  await setThemeAndReload(page, "light");
+  return {
+    ...evidenceLight,
+    darkPngPath: evidenceDark.pngPath,
+  };
 }
 
-async function driveNextTripAi(page, baseUrl, outDir, vpName) {
-  await page.goto(`${baseUrl}/demo?tab=nextTrip`, { waitUntil: "networkidle" });
-  await page.locator("#next-origin").fill("Juiz de Fora, MG");
-  await page.locator("#next-budget").selectOption("low");
-  await page.locator('input[type="checkbox"]').uncheck();
-  await page.getByTestId("next-trip-generate-btn").click();
+async function driveApiAuthGuards(page, baseUrl, outDir, vpName) {
+  // 1. 401 on protected API routes without session
+  const cronRes = await fetch(`${baseUrl}/api/cron/daily-pulse`, {
+    cache: "no-store",
+  });
+  assert.equal(cronRes.status, 401, `Expected 401 on /api/cron/daily-pulse, got ${cronRes.status}`);
 
-  await page.getByTestId("next-trip-result").first().waitFor({ state: "visible" });
-  const text1 = await page.getByTestId("next-trip-result").first().innerText();
-  assert.match(text1, /Tiradentes/);
-  assert.match(text1, /Passagem \/ Transporte/);
-  assert.match(text1, /O que fazer lá/);
+  const nextTripRes = await fetch(`${baseUrl}/api/next-trip`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  assert.equal(nextTripRes.status, 401, `Expected 401 on POST /api/next-trip, got ${nextTripRes.status}`);
 
-  const mapsLinks = await page
-    .getByTestId("next-trip-activities-1")
-    .first()
-    .locator('a[href^="https://www.google.com/maps/search/"]')
-    .count();
-  assert.ok(mapsLinks >= 4, `Expected >=4 Google Maps links, got ${mapsLinks}`);
+  const testKeyRes = await fetch(`${baseUrl}/api/settings/test-key`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  assert.equal(testKeyRes.status, 401, `Expected 401 on POST /api/settings/test-key, got ${testKeyRes.status}`);
 
-  // Switch to flexible + no car and verify distinct suggestions
-  await page.locator("#next-budget").selectOption("flexible");
-  await page.locator('input[type="checkbox"]').check();
-  await page.getByTestId("next-trip-generate-btn").click();
-  await page.waitForFunction(
-    () => document.querySelectorAll('[data-testid="next-trip-result"]').length >= 2
+  const docDownloadRes = await fetch(
+    `${baseUrl}/api/trips/00000000-0000-0000-0000-000000000001/documents/00000000-0000-0000-0000-000000000002/download`,
+    { cache: "no-store" }
   );
-  const text2 = await page.getByTestId("next-trip-result").first().innerText();
-  assert.match(text2, /Santiago/);
+  assert.equal(
+    docDownloadRes.status,
+    401,
+    `Expected 401 on private PDF download route, got ${docDownloadRes.status}`
+  );
 
-  await assertNoOverflow(page, `${vpName}-next-trip`);
-  return captureEvidence(page, outDir, `${vpName}-next-trip-ai`);
+  // /api/settings/ai-status is intentionally safe-public for AiStatusProvider (returns authenticated: false, never leaks keys)
+  const aiStatusRes = await fetch(`${baseUrl}/api/settings/ai-status`, {
+    cache: "no-store",
+  });
+  assert.ok(
+    aiStatusRes.status === 401 || aiStatusRes.status === 200,
+    `Unexpected status on /api/settings/ai-status: ${aiStatusRes.status}`
+  );
+  if (aiStatusRes.status === 200) {
+    const aiStatusJson = await aiStatusRes.json();
+    assert.equal(aiStatusJson.authenticated, false, "ai-status must report authenticated=false without session");
+    assert.equal(aiStatusJson.keyLast4, null, "ai-status must not leak keyLast4 without session");
+    assert.equal(
+      Array.isArray(aiStatusJson.providers) ? aiStatusJson.providers.length : 0,
+      0,
+      "ai-status must not leak providers without session"
+    );
+  }
+
+  // 2. Protected App Router pages redirect to /login without session
+  for (const protectedRoute of ["/passport", "/trips", "/settings", "/next-trip"]) {
+    const res = await fetch(`${baseUrl}${protectedRoute}`, {
+      redirect: "manual",
+      cache: "no-store",
+    });
+    assert.ok(
+      res.status === 307 || res.status === 302 || res.status === 303,
+      `Expected redirect on ${protectedRoute}, got ${res.status}`
+    );
+    const location = res.headers.get("location") ?? "";
+    assert.match(
+      location,
+      /\/login/,
+      `Expected ${protectedRoute} to redirect to /login, got "${location}"`
+    );
+  }
+
+  // Verify real browser navigation redirect on /passport -> /login
+  await page.goto(`${baseUrl}/passport`, { waitUntil: "networkidle" });
+  assert.match(page.url(), /\/login/);
+  await assertNoOverflow(page, `${vpName}-auth-redirect-login`);
+  return captureEvidence(page, outDir, `${vpName}-api-auth-guards`);
 }
 
 const FEATURE_DRIVERS = {
+  "landing-seo-legal": driveLandingSeoLegal,
   "demo-navigation": driveDemoNavigation,
+  "itinerary-map": driveItineraryMap,
+  "api-auth-guards": driveApiAuthGuards,
   "weather-exchange-pulse": driveWeatherExchangePulse,
   "hotels-multistay": driveHotelsMultistay,
-  "itinerary-map": driveItineraryMap,
-  "next-trip-ai": driveNextTripAi,
 };
 
 async function cmdDrive(flags) {

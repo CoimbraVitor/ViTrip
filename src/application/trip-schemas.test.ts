@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHotelOptionSchema, createTripSchema } from "./trip-schemas";
+import {
+  createHotelOptionSchema,
+  createTripSchema,
+  tripProfileSchema,
+} from "./trip-schemas";
 
 test("createTripSchema rejects endDate earlier than startDate", () => {
   const res = createTripSchema.safeParse({
@@ -94,4 +98,38 @@ test("createTripSchema accepts valid multi-city tripLegs and rejects overlapping
     ],
   });
   assert.equal(overlapping.success, false);
+});
+
+test("tripProfileSchema validates companions, groupSize bounds, pace, mobility and defaults", () => {
+  const withDefaults = tripProfileSchema.safeParse({});
+  assert.equal(withDefaults.success, true);
+  if (withDefaults.success) {
+    assert.equal(withDefaults.data.companions, "couple");
+    assert.equal(withDefaults.data.groupSize, 2);
+    assert.equal(withDefaults.data.pace, "balanced");
+    assert.equal(withDefaults.data.mobility, "moderate");
+    assert.deepEqual(withDefaults.data.interests, []);
+  }
+
+  const fullProfile = tripProfileSchema.safeParse({
+    companions: "family",
+    groupSize: "4",
+    ageRange: "30 a 65 anos",
+    interests: ["Gastronomia", "História"],
+    pace: "light",
+    mobility: "low_effort",
+    dietary: "Sem glúten",
+    notes: "Prefere passeios pela manhã",
+  });
+  assert.equal(fullProfile.success, true);
+  if (fullProfile.success) {
+    assert.equal(fullProfile.data.groupSize, 4);
+    assert.equal(fullProfile.data.mobility, "low_effort");
+  }
+
+  const invalidGroup = tripProfileSchema.safeParse({ groupSize: 0 });
+  assert.equal(invalidGroup.success, false);
+
+  const invalidPace = tripProfileSchema.safeParse({ pace: "turbo" });
+  assert.equal(invalidPace.success, false);
 });

@@ -91,21 +91,13 @@ type InspectedTarget =
   | { kind: "attraction"; id: string }
   | { kind: "dining"; id: string };
 
-const CARTO_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &middot; &copy; <a href="https://carto.com/attributions">CARTO</a>';
-
 const ESRI_ATTRIBUTION =
   '&copy; <a href="https://www.esri.com/">Esri</a> &middot; &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
-type TileProviderId =
-  | "carto-voyager"
-  | "carto-dark-matter"
-  | "esri-light"
-  | "esri-dark"
-  | "osm";
+type TileProviderId = "esri-light" | "esri-dark" | "osm";
 
 const TILE_COMMON: L.TileLayerOptions = {
   maxZoom: 19,
@@ -145,8 +137,6 @@ export default function TripDayMapClient({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const cartoLightTileRef = useRef<L.TileLayer | null>(null);
-  const cartoDarkTileRef = useRef<L.TileLayer | null>(null);
   const esriLightTileRef = useRef<L.TileLayer | null>(null);
   const esriDarkBaseTileRef = useRef<L.TileLayer | null>(null);
   const esriDarkRefTileRef = useRef<L.TileLayer | null>(null);
@@ -158,7 +148,7 @@ export default function TripDayMapClient({
   const [tilesLoading, setTilesLoading] = useState(true);
   const [darkFilterFallback, setDarkFilterFallback] = useState(false);
   const [tileProvider, setTileProvider] = useState<TileProviderId>(
-    isDark ? "carto-dark-matter" : "carto-voyager"
+    isDark ? "esri-dark" : "esri-light"
   );
   const [localTarget, setLocalTarget] = useState<InspectedTarget | null>(null);
 
@@ -358,7 +348,7 @@ export default function TripDayMapClient({
     map.setView([lat, lng], targetZoom, { animate: false });
   }, []);
 
-  // Initialize Leaflet map + CartoDB Voyager / Dark Matter tiles with automatic Esri & OSM fallbacks
+  // Initialize Leaflet map + Esri World Street / Dark Gray tiles (100% free, no API key watermark) with OSM fallback
   useEffect(() => {
     const container = containerRef.current;
     if (!container || mapRef.current) return;
@@ -375,29 +365,10 @@ export default function TripDayMapClient({
     });
     map.attributionControl?.setPrefix(false);
 
-    // Clear any inherited CSS sepia filter so CartoDB Voyager/Dark Matter render natively crisp
     const tilePane = map.getPane("tilePane");
     if (tilePane) {
       tilePane.style.filter = "none";
     }
-
-    cartoLightTileRef.current = L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-      {
-        ...TILE_COMMON,
-        subdomains: "abcd",
-        attribution: CARTO_ATTRIBUTION,
-      }
-    );
-
-    cartoDarkTileRef.current = L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-      {
-        ...TILE_COMMON,
-        subdomains: "abcd",
-        attribution: CARTO_ATTRIBUTION,
-      }
-    );
 
     esriLightTileRef.current = L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
@@ -454,8 +425,6 @@ export default function TripDayMapClient({
       map.stop();
       map.remove();
       mapRef.current = null;
-      cartoLightTileRef.current = null;
-      cartoDarkTileRef.current = null;
       esriLightTileRef.current = null;
       esriDarkBaseTileRef.current = null;
       esriDarkRefTileRef.current = null;
@@ -464,7 +433,7 @@ export default function TripDayMapClient({
     };
   }, []);
 
-  // Keep tilePane filter clean (no sepia on CartoDB; apply dark inversion only on OSM dark fallback)
+  // Keep tilePane filter clean (apply dark inversion only on OSM dark fallback)
   useEffect(() => {
     const tilePane = mapRef.current?.getPane("tilePane");
     if (!tilePane) return;
@@ -473,19 +442,15 @@ export default function TripDayMapClient({
       : "none";
   }, [darkFilterFallback]);
 
-  // Swap CartoDB Voyager / Dark Matter cleanly on theme switch with automatic Esri & OSM fallbacks
+  // Swap Esri Light / Dark Gray cleanly on theme switch with automatic OSM fallback
   useEffect(() => {
     const map = mapRef.current;
-    const cartoLight = cartoLightTileRef.current;
-    const cartoDark = cartoDarkTileRef.current;
     const esriLight = esriLightTileRef.current;
     const esriDarkBase = esriDarkBaseTileRef.current;
     const esriDarkRef = esriDarkRefTileRef.current;
     const osmFallback = osmFallbackTileRef.current;
     if (
       !map ||
-      !cartoLight ||
-      !cartoDark ||
       !esriLight ||
       !esriDarkBase ||
       !esriDarkRef ||
@@ -495,12 +460,9 @@ export default function TripDayMapClient({
     }
 
     let primaryErrors = 0;
-    let secondaryErrors = 0;
     let stallTimer: ReturnType<typeof setTimeout> | null = null;
 
     const allTileLayers = [
-      cartoLight,
-      cartoDark,
       esriLight,
       esriDarkBase,
       esriDarkRef,
@@ -516,19 +478,9 @@ export default function TripDayMapClient({
     };
     const onLoading = () => setTilesLoading(true);
 
-    const onCartoLightError = () => {
-      primaryErrors += 1;
-      if (primaryErrors >= 2 && map.hasLayer(cartoLight)) {
-        map.removeLayer(cartoLight);
-        setTileProvider("esri-light");
-        if (!map.hasLayer(esriLight)) esriLight.addTo(map);
-        setTilesLoading(false);
-      }
-    };
-
     const onEsriLightError = () => {
-      secondaryErrors += 1;
-      if (secondaryErrors >= 2 && map.hasLayer(esriLight)) {
+      primaryErrors += 1;
+      if (primaryErrors >= 2 && map.hasLayer(esriLight)) {
         map.removeLayer(esriLight);
         setTileProvider("osm");
         if (!map.hasLayer(osmFallback)) osmFallback.addTo(map);
@@ -536,20 +488,9 @@ export default function TripDayMapClient({
       }
     };
 
-    const onCartoDarkError = () => {
-      primaryErrors += 1;
-      if (primaryErrors >= 2 && map.hasLayer(cartoDark)) {
-        map.removeLayer(cartoDark);
-        setTileProvider("esri-dark");
-        if (!map.hasLayer(esriDarkBase)) esriDarkBase.addTo(map);
-        if (!map.hasLayer(esriDarkRef)) esriDarkRef.addTo(map);
-        setTilesLoading(false);
-      }
-    };
-
     const onEsriDarkError = () => {
-      secondaryErrors += 1;
-      if (secondaryErrors >= 2) {
+      primaryErrors += 1;
+      if (primaryErrors >= 2) {
         if (map.hasLayer(esriDarkBase)) map.removeLayer(esriDarkBase);
         if (map.hasLayer(esriDarkRef)) map.removeLayer(esriDarkRef);
         setTileProvider("osm");
@@ -563,23 +504,20 @@ export default function TripDayMapClient({
     setTilesLoading(true);
 
     if (isDark) {
-      setTileProvider("carto-dark-matter");
-      cartoDark.on("load", onLoad);
-      cartoDark.on("loading", onLoading);
-      cartoDark.on("tileerror", onCartoDarkError);
+      setTileProvider("esri-dark");
       esriDarkBase.on("load", onLoad);
+      esriDarkBase.on("loading", onLoading);
       esriDarkBase.on("tileerror", onEsriDarkError);
       osmFallback.on("load", onLoad);
-      cartoDark.addTo(map);
+      esriDarkBase.addTo(map);
+      esriDarkRef.addTo(map);
     } else {
-      setTileProvider("carto-voyager");
-      cartoLight.on("load", onLoad);
-      cartoLight.on("loading", onLoading);
-      cartoLight.on("tileerror", onCartoLightError);
+      setTileProvider("esri-light");
       esriLight.on("load", onLoad);
+      esriLight.on("loading", onLoading);
       esriLight.on("tileerror", onEsriLightError);
       osmFallback.on("load", onLoad);
-      cartoLight.addTo(map);
+      esriLight.addTo(map);
     }
 
     stallTimer = setTimeout(() => setTilesLoading(false), 3200);
@@ -587,15 +525,11 @@ export default function TripDayMapClient({
 
     return () => {
       if (stallTimer) clearTimeout(stallTimer);
-      cartoLight.off("load", onLoad);
-      cartoLight.off("loading", onLoading);
-      cartoLight.off("tileerror", onCartoLightError);
-      cartoDark.off("load", onLoad);
-      cartoDark.off("loading", onLoading);
-      cartoDark.off("tileerror", onCartoDarkError);
       esriLight.off("load", onLoad);
+      esriLight.off("loading", onLoading);
       esriLight.off("tileerror", onEsriLightError);
       esriDarkBase.off("load", onLoad);
+      esriDarkBase.off("loading", onLoading);
       esriDarkBase.off("tileerror", onEsriDarkError);
       osmFallback.off("load", onLoad);
     };
